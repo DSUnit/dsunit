@@ -1,0 +1,68 @@
+import type { Server as HttpServer } from "node:http";
+import { serve } from "@hono/node-server";
+import { builtinVendorQuirks } from "@dsunit/ext-vendors";
+import { createApiApp } from "./api/routes.js";
+import { DefaultPowerArbiter, LocalAuthResolver } from "./engine/auth-power.js";
+import { InMemoryEventBus } from "./engine/event-bus.js";
+import { OcppGateway } from "./gateway/ocpp-gateway.js";
+import { TraceInspector } from "./inspector/trace-stream.js";
+import { JsonFileRepository } from "./storage/json-repository.js";
+
+async function main() {
+  const port = Number(process.env.PORT ?? 3000);
+  const dataFile = process.env.DATA_FILE ?? "./data/dsunit-state.json";
+  const maxChargersPerOrg = Number(process.env.MAX_CHARGERS_PER_ORG ?? 2);
+  const electricityRate = Number(process.env.ELECTRICITY_RATE ?? 0.28);
+
+  const repo = new JsonFileRepository(dataFile);
+  await repo.init();
+
+  const eventBus = new InMemoryEventBus();
+  const inspector = new TraceInspector(repo);
+  const powerArbiter = new DefaultPowerArbiter();
+
+  const gateway = new OcppGateway(repo, inspector, eventBus, powerArbiter, {
+    maxChargersPerOrg,
+    electricityRate,
+  });
+
+  // Wire default authorization resolver & community vendor quirks
+  gateway.registerAuthResolver(new LocalAuthResolver(repo));
+  for (const quirk of builtinVendorQuirks) {
+    gateway.registerVendorQuirk(quirk);
+  }
+
+  // Example internal event subscribers (demonstrating anti-rewrite EventBus)
+  eventBus.subscribe("charger.faulted", (evt) => {
+    console.warn(
+      `[EventBus] FAULT on ${evt.chargePointId} connector #${evt.payload.connectorId}: ${evt.payload.errorCode}` +
+        (evt.payload.remediationHint ? ` | Hint: ${evt.payload.remediationHint}` : "")
+    );
+  });
+
+  eventBus.subscribe("session.stopped", (evt) => {
+    const kwh = (evt.payload.totalEnergyWh / 1000).toFixed(3);
+    console.info(
+      `[EventBus] Session #${evt.payload.transactionId} stopped on ${evt.chargePointId}: ${kwh} kWh (source=${evt.payload.triggerSource})`
+    );
+  });
+
+  const app = createApiApp(repo, gateway, inspector);
+
+  const server = serve({
+    fetch: app.fetch,
+    port,
+  });
+
+  (server as HttpServer).on("upgrade", (request, socket, head) => {
+    gateway.handleUpgrade(request, socket, head);
+  });
+
+  console.info(`DSUnit v0.1 server listening on http://localhost:${port}`);
+  console.info(`OCPP 1.6J endpoint: ws://localhost:${port}/ocpp/1.6/{orgId}/{cpId}`);
+}
+
+main().catch((err) => {
+  console.error("Fatal error starting DSUnit server:", err);
+  process.exit(1);
+});

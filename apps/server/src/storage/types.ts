@@ -1,0 +1,119 @@
+import type { SessionTriggerSource } from "@dsunit/ocpp-core";
+
+export type AuthMode = "whitelist" | "free" | "tap_to_add";
+
+export interface ChaosConfig {
+  /** Artificial response delay in milliseconds */
+  delayMs: number;
+  /** Force OCPP handlers to return Rejected / Invalid */
+  forceReject: boolean;
+  /** Randomly or deterministically drop WebSocket on next inbound message */
+  dropNextMessage: boolean;
+}
+
+export interface ConnectorState {
+  connectorId: number;
+  status: string;
+  errorCode: string;
+  info?: string;
+  vendorErrorCode?: string;
+  updatedAt: string;
+}
+
+export interface ChargerRecord {
+  id: string;
+  organizationId: string;
+  chargePointId: string;
+  name: string;
+  vendor?: string;
+  model?: string;
+  firmwareVersion?: string;
+  authMode: AuthMode;
+  online: boolean;
+  lastHeartbeatAt?: string;
+  connectedAt?: string;
+  connectors: Record<number, ConnectorState>;
+  chaosConfig: ChaosConfig;
+}
+
+export interface IdTagRecord {
+  id: string;
+  organizationId: string;
+  tagId: string;
+  label: string;
+  active: boolean;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  organizationId: string;
+  chargePointId: string;
+  transactionId: number;
+  connectorId: number;
+  idTag: string;
+  triggerSource: SessionTriggerSource;
+  externalRefId?: string;
+  meterStartWh: number;
+  meterStopWh?: number;
+  lastMeterWh: number;
+  currentPowerW?: number;
+  startedAt: string;
+  stoppedAt?: string;
+  stopReason?: string;
+  estimatedCost?: number;
+}
+
+export interface ValidationIssue {
+  field: string;
+  severity: "error" | "warning";
+  message: string;
+  remediation: string;
+}
+
+export interface OcppTraceEntry {
+  id: string;
+  organizationId: string;
+  chargePointId: string;
+  direction: "inbound" | "outbound";
+  messageType: "CALL" | "CALLRESULT" | "CALLERROR";
+  messageId: string;
+  action: string;
+  payload: unknown;
+  validationIssues: ValidationIssue[];
+  quirkApplied?: string;
+  timestamp: string;
+}
+
+/**
+ * Storage Repository Contract.
+ * v0.1 uses JsonFileRepository (in-memory + debounced JSON file persistence).
+ * v0.2 can swap in DrizzleSqliteRepository or PostgresRepository without touching OCPP logic.
+ */
+export interface StorageRepository {
+  init(): Promise<void>;
+
+  // Chargers
+  listChargers(organizationId?: string): ChargerRecord[];
+  getCharger(organizationId: string, chargePointId: string): ChargerRecord | undefined;
+  upsertCharger(charger: ChargerRecord): ChargerRecord;
+
+  // ID Tags (RFID Whitelist)
+  listIdTags(organizationId: string): IdTagRecord[];
+  getIdTag(organizationId: string, tagId: string): IdTagRecord | undefined;
+  upsertIdTag(tag: IdTagRecord): IdTagRecord;
+  deleteIdTag(organizationId: string, tagId: string): boolean;
+
+  // Sessions
+  listSessions(organizationId?: string): SessionRecord[];
+  getSessionByTransactionId(transactionId: number): SessionRecord | undefined;
+  getActiveSession(organizationId: string, chargePointId: string, connectorId: number): SessionRecord | undefined;
+  nextTransactionId(): number;
+  upsertSession(session: SessionRecord): SessionRecord;
+
+  // OCPP Traces (Ring Buffer)
+  appendTrace(entry: OcppTraceEntry): void;
+  listTraces(organizationId?: string, chargePointId?: string, limit?: number): OcppTraceEntry[];
+  clearTraces(organizationId?: string, chargePointId?: string): void;
+}
