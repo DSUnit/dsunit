@@ -1,0 +1,19 @@
+{
+  "name": "dsunit-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source OCPP 1.6J sandbox, protocol inspector, and Lite CSMS for EV charger OEMs, small CPOs, and enthusiasts.",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "license": "Apache-2.0"
+}

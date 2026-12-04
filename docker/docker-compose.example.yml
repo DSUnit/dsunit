@@ -1,0 +1,16 @@
+services:
+  dsunit:
+    image: ghcr.io/dsunit/dsunit:latest
+    container_name: dsunit
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/data/dsunit.db
+      - MAX_CHARGERS_PER_ORG=0 # 0 = unlimited for self-hosted instances
+    volumes:
+      - dsunit_data:/data
+
+volumes:
+  dsunit_data:

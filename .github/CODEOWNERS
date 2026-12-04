@@ -1,0 +1,7 @@
+# DSUnit Architecture Governance
+# Core contracts, docs, and CI pipelines require maintainer review.
+
+* @dsunit-admin
+/packages/ocpp-core/ @dsunit-admin
+/docs/ @dsunit-admin
+/.github/ @dsunit-admin
