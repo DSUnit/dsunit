@@ -1,5 +1,5 @@
 {
-  "nextTransactionId": 1035,
+  "nextTransactionId": 1037,
   "chargers": [
     {
       "id": "eb42986f-15d7-47e9-8186-a3d2c59a05d1",
@@ -7,14 +7,14 @@
       "chargePointId": "MEIZHOU-AC-01",
       "name": "MEIZHOU-AC-01",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-05T22:40:33.011Z",
+      "online": true,
+      "connectedAt": "2026-12-05T23:19:22.634Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-05T22:40:33.015Z"
+          "updatedAt": "2026-12-05T23:20:35.906Z"
         }
       },
       "chaosConfig": {
@@ -24,8 +24,8 @@
       },
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
-      "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-05T22:40:33.014Z"
+      "firmwareVersion": "1.6J-MZ-SIM",
+      "lastHeartbeatAt": "2026-12-05T23:19:22.639Z"
     },
     {
       "id": "6c481aac-6696-4ac8-a161-9329311f53cd",
@@ -866,6 +866,42 @@
       "stoppedAt": "2026-12-05T22:41:08.086Z",
       "stopReason": "Local",
       "estimatedCost": 4.2
+    },
+    {
+      "id": "55b91e3f-2493-4b3f-a49e-78ceb5eef15b",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "transactionId": 1036,
+      "connectorId": 1,
+      "idTag": "WX_715781",
+      "triggerSource": "payment_kiosk",
+      "externalRefId": "DS1223715781",
+      "meterStartWh": 10000,
+      "lastMeterWh": 34000,
+      "startedAt": "2026-12-05T23:10:37.158Z",
+      "currentPowerW": 0,
+      "meterStopWh": 34000,
+      "stoppedAt": "2026-12-05T23:11:09.291Z",
+      "stopReason": "Local",
+      "estimatedCost": 6.72
+    },
+    {
+      "id": "3bd90fb0-121a-4c6f-8b32-1ac902d2da81",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "transactionId": 1037,
+      "connectorId": 1,
+      "idTag": "WX_443486",
+      "triggerSource": "payment_kiosk",
+      "externalRefId": "DS1282443486",
+      "meterStartWh": 10000,
+      "lastMeterWh": 17500,
+      "startedAt": "2026-12-05T23:20:24.436Z",
+      "currentPowerW": 0,
+      "meterStopWh": 17500,
+      "stoppedAt": "2026-12-05T23:20:35.904Z",
+      "stopReason": "Remote",
+      "estimatedCost": 2.1
     }
   ],
   "traces": [
@@ -37862,6 +37898,1388 @@
       },
       "validationIssues": [],
       "timestamp": "2026-12-05T22:41:08.091Z"
+    },
+    {
+      "id": "e58a539b-c9c8-43ef-9683-d47d443e1a63",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "732f8f77-67b2-4726-9bbf-79e10515b538",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-SIM"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:22.251Z"
+    },
+    {
+      "id": "3132c7b3-e6ee-42c7-abd9-41f4291cc91f",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "732f8f77-67b2-4726-9bbf-79e10515b538",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-05T23:10:22.252Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:22.253Z"
+    },
+    {
+      "id": "cb419896-98f6-4427-8d6e-aa27ef784bd3",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "2cc852d0-524d-4dea-8a68-0806702dabc4",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-05T23:10:22.253Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:22.257Z"
+    },
+    {
+      "id": "113da019-0517-45f4-9e98-afbf4f35e1b2",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "2cc852d0-524d-4dea-8a68-0806702dabc4",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:22.258Z"
+    },
+    {
+      "id": "61422cf7-0196-4fbf-981f-fb6e80fc5579",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "e46c3ca3-56f2-4e90-95bb-aaaa26655119",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "WX_715781"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.157Z"
+    },
+    {
+      "id": "1580cfaa-c751-4620-a076-4db7950d8d52",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e46c3ca3-56f2-4e90-95bb-aaaa26655119",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.158Z"
+    },
+    {
+      "id": "3c61a100-951c-49a7-b0a0-5dc05dddd6b4",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "2f632a0c-4d65-4e1f-b84d-ff3780c960b8",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-05T23:10:37.158Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.159Z"
+    },
+    {
+      "id": "511800db-cf08-4678-a79d-0f5c64a3ff75",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ecb211f3-a011-4d18-9a61-927b36cacd63",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "WX_715781",
+        "meterStart": 10000,
+        "timestamp": "2026-12-05T23:10:37.158Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.160Z"
+    },
+    {
+      "id": "9b4c645c-60ea-4095-b49c-c263b2922bf4",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "2f632a0c-4d65-4e1f-b84d-ff3780c960b8",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.161Z"
+    },
+    {
+      "id": "c4c1ae7d-41e0-43df-a623-6c4db666375a",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ecb211f3-a011-4d18-9a61-927b36cacd63",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1036,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:37.161Z"
+    },
+    {
+      "id": "31f6d0cb-e89d-42f8-8029-18161bd7fc18",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e53cabc4-d091-4991-be7a-57601c82698c",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:39.162Z",
+            "sampledValue": [
+              {
+                "value": "11500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:39.162Z"
+    },
+    {
+      "id": "6c5dbdd2-6e95-47e8-b264-5d88530156d4",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e53cabc4-d091-4991-be7a-57601c82698c",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:39.164Z"
+    },
+    {
+      "id": "7d044ba2-bcfe-46a8-938d-d8746af135e4",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "9d1e2eeb-d674-4a38-8753-968d8c29e139",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:41.165Z",
+            "sampledValue": [
+              {
+                "value": "13000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:41.165Z"
+    },
+    {
+      "id": "03f952b2-0559-4884-8fbf-ed9ae4386479",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "9d1e2eeb-d674-4a38-8753-968d8c29e139",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:41.166Z"
+    },
+    {
+      "id": "94b2b0c0-855e-4c08-a717-9eadf141f8f1",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "4c5bdace-49c8-484b-a751-0baabb958747",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:43.167Z",
+            "sampledValue": [
+              {
+                "value": "14500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:43.169Z"
+    },
+    {
+      "id": "9603dee0-1f75-4fe5-b1f3-8cb82358f566",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "4c5bdace-49c8-484b-a751-0baabb958747",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:43.170Z"
+    },
+    {
+      "id": "fcf39d4a-f37a-4b0d-8f98-b656c2a94076",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "23ea58ba-80fc-4559-9f49-a1e9938ddf08",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:45.170Z",
+            "sampledValue": [
+              {
+                "value": "16000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:45.170Z"
+    },
+    {
+      "id": "7e9aa92a-fbcb-4a0a-bbe0-9043d04385e3",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "23ea58ba-80fc-4559-9f49-a1e9938ddf08",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:45.171Z"
+    },
+    {
+      "id": "d5783eb7-9aef-4cbc-9fb5-e115b4636030",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b685cf11-1d31-4a70-8ee0-799b92d00dc0",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:47.169Z",
+            "sampledValue": [
+              {
+                "value": "17500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:47.170Z"
+    },
+    {
+      "id": "0ba1eed3-9ac5-447b-b66a-c9d4fbe20f95",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b685cf11-1d31-4a70-8ee0-799b92d00dc0",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:47.171Z"
+    },
+    {
+      "id": "ea099cde-e8d3-4660-969f-4d8d4dfe6265",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "88068de8-b14f-40d9-a56a-0cb94efa71f7",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:49.172Z",
+            "sampledValue": [
+              {
+                "value": "19000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:49.172Z"
+    },
+    {
+      "id": "99d14e38-ede3-4999-bd2b-145fd9324032",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "88068de8-b14f-40d9-a56a-0cb94efa71f7",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:49.173Z"
+    },
+    {
+      "id": "0614f875-6740-46e4-8a0a-67073a5ea8b7",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "78184d73-94a4-41be-a2ce-9bc866071bd3",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:51.175Z",
+            "sampledValue": [
+              {
+                "value": "20500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:51.175Z"
+    },
+    {
+      "id": "e2d90787-fe87-4c0a-b8a5-0ff2d3a432a7",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "78184d73-94a4-41be-a2ce-9bc866071bd3",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:51.176Z"
+    },
+    {
+      "id": "87ebe06d-f78d-47cf-81f6-0ae1fb2fb245",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "08f1402e-6a42-4a32-bddc-f18231f34957",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:53.177Z",
+            "sampledValue": [
+              {
+                "value": "22000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:53.178Z"
+    },
+    {
+      "id": "0a7cc463-cf01-478f-a2ce-bb63d16acde3",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "08f1402e-6a42-4a32-bddc-f18231f34957",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:53.178Z"
+    },
+    {
+      "id": "f56cc31e-18bb-44b0-9f2e-e665bc209d55",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "23d83267-8fc2-4da4-9ab6-759a88862cb9",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:55.178Z",
+            "sampledValue": [
+              {
+                "value": "23500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:55.179Z"
+    },
+    {
+      "id": "df6d9c94-7393-4b9c-9a47-70f468986e0a",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "23d83267-8fc2-4da4-9ab6-759a88862cb9",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:55.179Z"
+    },
+    {
+      "id": "8f699042-da2c-4d8c-a2b5-533a99b9aedd",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "7b5fc497-2e69-4c14-93d8-68e13f17a5fd",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:57.181Z",
+            "sampledValue": [
+              {
+                "value": "25000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:57.181Z"
+    },
+    {
+      "id": "3a45ff1f-bb1e-4a62-a922-366cf3f61d07",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "7b5fc497-2e69-4c14-93d8-68e13f17a5fd",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:57.182Z"
+    },
+    {
+      "id": "24c92705-018f-4436-b6bf-030d6c91ab9c",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "80e7c468-8a67-4f18-93da-5f6087fd4857",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:10:59.184Z",
+            "sampledValue": [
+              {
+                "value": "26500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:59.184Z"
+    },
+    {
+      "id": "2c8c457c-614f-47bf-a497-ab6c72844453",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "80e7c468-8a67-4f18-93da-5f6087fd4857",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:10:59.185Z"
+    },
+    {
+      "id": "5174b7f4-f0dd-441a-a945-eb77d3647bfe",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b92e4160-e994-4ba6-b2ff-6c9837e7170b",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:11:01.185Z",
+            "sampledValue": [
+              {
+                "value": "28000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:01.185Z"
+    },
+    {
+      "id": "856b7fce-2632-468e-8a3d-c35c2ff2a7ca",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b92e4160-e994-4ba6-b2ff-6c9837e7170b",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:01.185Z"
+    },
+    {
+      "id": "f430549d-6bc6-473e-97dd-73f8691c0acb",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "2896f359-fb88-4239-bf81-a8109799c268",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:11:03.185Z",
+            "sampledValue": [
+              {
+                "value": "29500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:03.186Z"
+    },
+    {
+      "id": "540ef2b9-2ad4-4acd-9b75-b0934c130b9b",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "2896f359-fb88-4239-bf81-a8109799c268",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:03.186Z"
+    },
+    {
+      "id": "04a6558b-750f-4bee-b3b8-370ca01d5c1a",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "060bf09f-8fba-4df1-8064-326e396b677e",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:11:05.187Z",
+            "sampledValue": [
+              {
+                "value": "31000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:05.188Z"
+    },
+    {
+      "id": "026df94c-a0fb-4386-9357-1b1f0ec2a171",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "060bf09f-8fba-4df1-8064-326e396b677e",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:05.188Z"
+    },
+    {
+      "id": "01f79cab-f551-4415-ab12-67b1fc001ff3",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "973c5fde-dc11-4517-b3c2-03b6ef011867",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:11:07.190Z",
+            "sampledValue": [
+              {
+                "value": "32500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:07.190Z"
+    },
+    {
+      "id": "b2aaf286-0428-417f-9108-b9eec43411ce",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "973c5fde-dc11-4517-b3c2-03b6ef011867",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:07.191Z"
+    },
+    {
+      "id": "2ef5fbbb-b0b5-42ee-8a1f-c6b3aa1dcd16",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "0f3df939-21d5-48dd-a96c-b9d986efa91a",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1036,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:11:09.192Z",
+            "sampledValue": [
+              {
+                "value": "34000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.192Z"
+    },
+    {
+      "id": "89e5196c-b7bb-419f-a995-66662e9890b0",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "0f3df939-21d5-48dd-a96c-b9d986efa91a",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.193Z"
+    },
+    {
+      "id": "04d35aa4-e645-4e7a-a5a6-7b666064ee48",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "150d05d6-a559-4f81-a5ff-668eaeb84d40",
+      "action": "StopTransaction",
+      "payload": {
+        "transactionId": 1036,
+        "meterStop": 34000,
+        "timestamp": "2026-12-05T23:11:09.291Z",
+        "reason": "Local"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.291Z"
+    },
+    {
+      "id": "04486529-1760-41c8-8bd6-e030a98b5825",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "150d05d6-a559-4f81-a5ff-668eaeb84d40",
+      "action": "StopTransaction",
+      "payload": {
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.292Z"
+    },
+    {
+      "id": "76e14afa-a7cc-45a5-a620-14b466d51262",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "c540b821-4be2-45ec-a8cb-2f3ee5f0a9e4",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-05T23:11:09.291Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.293Z"
+    },
+    {
+      "id": "d640592f-833c-4909-85f2-ee223f8100ef",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "c540b821-4be2-45ec-a8cb-2f3ee5f0a9e4",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:11:09.293Z"
+    },
+    {
+      "id": "28b5970a-f24e-4aa8-9cdc-69b12d42c97c",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d507e5d1-ffda-4c55-bb1d-fac830fc8d58",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-SIM"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:19:22.638Z"
+    },
+    {
+      "id": "778cda15-8fb1-4b19-ae25-3281218f0fa9",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d507e5d1-ffda-4c55-bb1d-fac830fc8d58",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-05T23:19:22.639Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:19:22.640Z"
+    },
+    {
+      "id": "c1ec9237-65b0-4652-b9a3-b3ccb4fc50bd",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e2ce5469-f7e5-4fde-9927-bb80f28a6759",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-05T23:19:22.641Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:19:22.643Z"
+    },
+    {
+      "id": "750a406a-a9c0-468c-b680-ed96ac3ee9cd",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e2ce5469-f7e5-4fde-9927-bb80f28a6759",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:19:22.643Z"
+    },
+    {
+      "id": "1196ad15-5432-435c-ba64-aaf16530175e",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "3240bb05-e04c-41c2-81dd-eda4236bfc4f",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "WX_443486"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.435Z"
+    },
+    {
+      "id": "57535d8c-c594-4b21-ac56-258876a5dcc9",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "3240bb05-e04c-41c2-81dd-eda4236bfc4f",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.438Z"
+    },
+    {
+      "id": "26d62cd8-bb6f-4df7-b963-b7a4b5a6531b",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "568559a4-1332-4839-8112-0f5c2986b588",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-05T23:20:24.435Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.438Z"
+    },
+    {
+      "id": "6f6e2adb-382c-4df5-afec-cbb019546b8a",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "4e53c449-0b6d-42d1-bea1-686b53ac3496",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "WX_443486",
+        "meterStart": 10000,
+        "timestamp": "2026-12-05T23:20:24.436Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.439Z"
+    },
+    {
+      "id": "93935b2f-4bda-4d43-a811-e09e7c472a7e",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "568559a4-1332-4839-8112-0f5c2986b588",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.440Z"
+    },
+    {
+      "id": "cf1627b5-67b9-4857-ac73-29fb510472be",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "4e53c449-0b6d-42d1-bea1-686b53ac3496",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1037,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:24.440Z"
+    },
+    {
+      "id": "bef9f140-8a19-4b09-b094-117b6b738de2",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d0c5b7c1-5263-4100-ae16-8bb627c8f553",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1037,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:20:26.443Z",
+            "sampledValue": [
+              {
+                "value": "11500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:26.443Z"
+    },
+    {
+      "id": "cbc1a24e-1086-4103-98be-a1a941e28565",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d0c5b7c1-5263-4100-ae16-8bb627c8f553",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:26.444Z"
+    },
+    {
+      "id": "027ad55a-5abe-4b38-a69a-888d7cba76fd",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e9c962a2-9ce5-42e5-9148-aaeb6f561e07",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1037,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:20:28.444Z",
+            "sampledValue": [
+              {
+                "value": "13000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:28.444Z"
+    },
+    {
+      "id": "829f2e9d-e791-4e52-8c99-c1fde0570553",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e9c962a2-9ce5-42e5-9148-aaeb6f561e07",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:28.445Z"
+    },
+    {
+      "id": "6f3cf165-bb49-4b63-a6a2-239fe0d19335",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "378bd827-92ca-4128-8940-1909cb2b1d07",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1037,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:20:30.447Z",
+            "sampledValue": [
+              {
+                "value": "14500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:30.448Z"
+    },
+    {
+      "id": "3123bacb-7789-459b-bdce-71b7a4646192",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "378bd827-92ca-4128-8940-1909cb2b1d07",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:30.451Z"
+    },
+    {
+      "id": "9b30927c-45a5-4085-b783-2f8d17c1a35f",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "7910305f-feba-4cb3-b6df-ab584d0c6195",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1037,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:20:32.450Z",
+            "sampledValue": [
+              {
+                "value": "16000",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:32.450Z"
+    },
+    {
+      "id": "d5ae6fcd-0c28-4cde-a207-f4baef867c94",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "7910305f-feba-4cb3-b6df-ab584d0c6195",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:32.451Z"
+    },
+    {
+      "id": "0ff2d342-5292-4d4a-a45e-498f5e6d4ec9",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d10ad31c-d074-4ff9-a485-61da7e7c1942",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1037,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-05T23:20:34.452Z",
+            "sampledValue": [
+              {
+                "value": "17500",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7000",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:34.453Z"
+    },
+    {
+      "id": "483bc175-dd91-4563-a67a-fa81ba4639ae",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d10ad31c-d074-4ff9-a485-61da7e7c1942",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:34.454Z"
+    },
+    {
+      "id": "7f2c38eb-46fc-4384-90fe-ac25be2e1853",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "d8b57b82-4edc-48b6-a6a3-55059ee4d855",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "transactionId": 1037
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.904Z"
+    },
+    {
+      "id": "498dd6de-9015-49cd-9b1f-03a126ef9d52",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d8b57b82-4edc-48b6-a6a3-55059ee4d855",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.905Z"
+    },
+    {
+      "id": "91101e2f-cada-4e2c-b41d-3292191d56d2",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e648c521-6bf7-490d-acc0-57300889248a",
+      "action": "StopTransaction",
+      "payload": {
+        "transactionId": 1037,
+        "meterStop": 17500,
+        "timestamp": "2026-12-05T23:20:35.904Z",
+        "reason": "Remote"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.905Z"
+    },
+    {
+      "id": "2f00d055-13b7-4731-92c2-38650dfbeb67",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "f12009fe-6097-41c5-8218-346da61917e7",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-05T23:20:35.904Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.906Z"
+    },
+    {
+      "id": "50feb70e-cd9f-4c98-81af-c0d92cd26528",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "f12009fe-6097-41c5-8218-346da61917e7",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.906Z"
+    },
+    {
+      "id": "9ac7ba62-a200-4efa-8225-9d0da629b7ee",
+      "organizationId": "default-org",
+      "chargePointId": "MEIZHOU-AC-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e648c521-6bf7-490d-acc0-57300889248a",
+      "action": "StopTransaction",
+      "payload": {
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-05T23:20:35.906Z"
     }
   ]
 }

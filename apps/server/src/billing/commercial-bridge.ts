@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Hono } from "hono";
 import type { EventBus } from "@dsunit/ocpp-core";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
 import type { StorageRepository } from "../storage/types.js";
-import type { TariffSnapshot } from "../db/schema.js";
+import type { TariffSnapshot, TariffSlotRule } from "../db/schema.js";
 import {
   applyMeterSample,
   calculateMonthlySiteSettlement,
@@ -16,6 +18,7 @@ import {
   type BillingSliceAccumulator,
 } from "./slice-engine.js";
 import { renderOpsDashboardHtml } from "../api/ops-ui.js";
+import { renderMobilePayHtml } from "../api/mobile-pay-ui.js";
 
 export type OrderStatus =
   | "PENDING_PAY"
@@ -56,6 +59,7 @@ export interface PaymentOrderState {
 export interface RefundRecordState {
   outRefundNo: string;
   outTradeNo: string;
+  organizationId: string;
   refundFen: number;
   reason: "START_FAILED" | "SETTLEMENT_CHANGE" | "STALE_FORCE_CLOSE";
   status: "PENDING" | "SUCCESS" | "FAILED";
@@ -63,10 +67,78 @@ export interface RefundRecordState {
   completedAt?: string;
 }
 
+export interface CommercialRuleConfig {
+  safetyBufferFen: number;
+  minFeePerChargerFen: number;
+  b2bUnitRateLi: number;
+}
+
+interface PersistedCommercialConfig {
+  tariff: TariffSnapshot;
+  rules: CommercialRuleConfig;
+  updatedAt: string;
+}
+
 interface FrozenSessionSnapshot {
   meterStopWh: number;
   stoppedAt: string;
   stopReason: string;
+}
+
+const PRESET_ORGS: Array<{ id: string; name: string }> = [
+  { id: "default-org", name: "梅州东山优能 · 试点1号场 (default-org)" },
+  { id: "meizhou-gov-01", name: "梅州某单位内部车棚 (B2B托管)" },
+  { id: "meizhou-hotel-01", name: "梅州客天下酒店停车场 (B2C自营)" },
+];
+
+const CONFIG_FILE = process.env.COMMERCIAL_CONFIG_FILE ?? "./data/dsunit-commercial-config.json";
+
+function createDefaultOrgConfig(orgId: string): PersistedCommercialConfig {
+  const isB2b = orgId.includes("gov");
+  return {
+    tariff: createMeizhouCommercialTariff(
+      isB2b ? 150 : 200,
+      isB2b ? "梅州单位内部48时段(B2B托管)" : "梅州工商业48时段(B2C标准)"
+    ),
+    rules: {
+      safetyBufferFen: 300,
+      minFeePerChargerFen: 5000,
+      b2bUnitRateLi: 150,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function loadAllOrgConfigs(): Map<string, PersistedCommercialConfig> {
+  const map = new Map<string, PersistedCommercialConfig>();
+  try {
+    const raw = readFileSync(CONFIG_FILE, "utf-8");
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (parsed.byOrg && typeof parsed.byOrg === "object") {
+      for (const [orgId, val] of Object.entries(parsed.byOrg as Record<string, PersistedCommercialConfig>)) {
+        if (val?.tariff?.slots?.length === 48 && val.rules) {
+          map.set(orgId, val);
+        }
+      }
+    } else if (parsed.tariff && parsed.rules) {
+      // 兼容旧版单租户配置文件，自动迁移到 default-org
+      map.set("default-org", parsed as unknown as PersistedCommercialConfig);
+    }
+  } catch {
+    // ignore missing file
+  }
+  return map;
+}
+
+function saveAllOrgConfigs(map: Map<string, PersistedCommercialConfig>): void {
+  try {
+    mkdirSync(dirname(CONFIG_FILE), { recursive: true });
+    const byOrg: Record<string, PersistedCommercialConfig> = {};
+    for (const [k, v] of map.entries()) byOrg[k] = v;
+    writeFileSync(CONFIG_FILE, JSON.stringify({ byOrg }, null, 2), "utf-8");
+  } catch (err) {
+    console.error("[CommercialConfig] Failed to persist config:", err);
+  }
 }
 
 export function mountCommercialRoutes(
@@ -83,8 +155,31 @@ export function mountCommercialRoutes(
   const startTimers = new Map<string, NodeJS.Timeout>();
   const stopTimers = new Map<string, NodeJS.Timeout>();
 
-  // 默认梅州工商业 48 时段模板（服务费默认 0.20 元/度 用于 B2C 扫码演示）
-  const defaultTariff = createMeizhouCommercialTariff(200, "梅州工商业48时段(B2C演示)");
+  const orgConfigs = loadAllOrgConfigs();
+
+  function getOrgConfig(orgId: string): PersistedCommercialConfig {
+    let cfg = orgConfigs.get(orgId);
+    if (!cfg) {
+      cfg = createDefaultOrgConfig(orgId);
+      orgConfigs.set(orgId, cfg);
+    }
+    return cfg;
+  }
+
+  function listOrganizations(): Array<{ id: string; name: string }> {
+    const known = new Map<string, string>();
+    for (const item of PRESET_ORGS) known.set(item.id, item.name);
+    for (const cp of repo.listChargers()) {
+      if (!known.has(cp.organizationId)) {
+        known.set(cp.organizationId, `${cp.organizationId} (自动发现场站)`);
+      }
+    }
+    return Array.from(known.entries()).map(([id, name]) => ({ id, name }));
+  }
+
+  function getSiteName(orgId: string): string {
+    return listOrganizations().find((o) => o.id === orgId)?.name ?? orgId;
+  }
 
   function triggerRefund(
     order: PaymentOrderState,
@@ -92,7 +187,7 @@ export function mountCommercialRoutes(
     reason: RefundRecordState["reason"]
   ): void {
     const outRefundNo = `RF_${order.outTradeNo}`;
-    if (refunds.has(outRefundNo)) return; // 唯一键防重退
+    if (refunds.has(outRefundNo)) return;
 
     order.status = "REFUNDING";
     order.refundFen = refundFen;
@@ -100,6 +195,7 @@ export function mountCommercialRoutes(
     const record: RefundRecordState = {
       outRefundNo,
       outTradeNo: order.outTradeNo,
+      organizationId: order.organizationId,
       refundFen,
       reason,
       status: "PENDING",
@@ -107,7 +203,6 @@ export function mountCommercialRoutes(
     };
     refunds.set(outRefundNo, record);
 
-    // 模拟微信支付原路退款异步回调（1.2 秒后到账）
     setTimeout(() => {
       record.status = "SUCCESS";
       record.completedAt = new Date().toISOString();
@@ -128,7 +223,7 @@ export function mountCommercialRoutes(
     stopTimers.set(order.outTradeNo, timer);
   }
 
-  // 1. 监听 session.started：绑定外部支付订单，拦截超时后延迟启桩
+  // 1. 监听 session.started
   eventBus.subscribe("session.started", async (evt) => {
     const { transactionId, meterStartWh, externalRefId, connectorId } = evt.payload;
     const acc = createAccumulator(meterStartWh, new Date(evt.occurredAt));
@@ -144,7 +239,6 @@ export function mountCommercialRoutes(
       startTimers.delete(order.outTradeNo);
     }
 
-    // 逆向拦截：若订单已超时失败并退款，立刻强停防止白充
     if (order.status === "START_FAILED" || order.status === "REFUNDING" || order.status === "COMPLETED") {
       console.warn(`[PayBridge] Intercepted late StartTransaction for refunded order ${order.outTradeNo}, forcing stop.`);
       await gateway
@@ -159,21 +253,24 @@ export function mountCommercialRoutes(
     order.status = "CHARGING";
     order.startedAt = evt.occurredAt;
     txToOrderNo.set(transactionId, order.outTradeNo);
-    console.info(`[PayBridge] Order ${order.outTradeNo} -> CHARGING (tx=${transactionId}, conn=${connectorId})`);
+    console.info(
+      `[PayBridge] Order ${order.outTradeNo} -> CHARGING (org=${evt.organizationId}, tx=${transactionId}, conn=${connectorId})`
+    );
   });
 
-  // 2. 监听 session.meter_updated：实时 48 时段切片计费 + 3 元安全垫自动停机
+  // 2. 监听 session.meter_updated
   eventBus.subscribe("session.meter_updated", async (evt) => {
     const { transactionId } = evt.payload;
-    if (frozenSessions.has(transactionId)) return; // 已强结会话忽略迟到电表帧
+    if (frozenSessions.has(transactionId)) return;
 
     const session = repo.getSessionByTransactionId(transactionId);
     const acc = accumulators.get(transactionId);
     if (!acc || !session) return;
 
+    const orgCfg = getOrgConfig(session.organizationId);
     const orderNo = txToOrderNo.get(transactionId);
     const order = orderNo ? orders.get(orderNo) : undefined;
-    const snapshot = order?.tariffSnapshot ?? defaultTariff;
+    const snapshot = order?.tariffSnapshot ?? orgCfg.tariff;
 
     const breakdown = applyMeterSample(acc, snapshot, session.lastMeterWh, new Date(evt.occurredAt));
 
@@ -183,14 +280,11 @@ export function mountCommercialRoutes(
       order.svcFeeFen = breakdown.svcFeeFen;
       order.actualFen = breakdown.totalFen;
 
-      // 3 元安全垫防欠费自动停机
-      if (order.status === "CHARGING" && shouldTriggerLowBalanceStop(order.prepaidFen, breakdown.totalFen, 300)) {
+      const bufferFen = orgCfg.rules.safetyBufferFen;
+      if (order.status === "CHARGING" && shouldTriggerLowBalanceStop(order.prepaidFen, breakdown.totalFen, bufferFen)) {
         order.status = "STOPPING";
         order.stopReason = "LOW_BALANCE_AUTO_STOP";
         armStopTimeout(order);
-        console.info(
-          `[PayBridge] Order ${order.outTradeNo} hit 3.00 CNY safety buffer (used=${breakdown.totalFen} fen). Auto-stopping...`
-        );
         await gateway
           .sendCommand(order.organizationId, order.chargePointId, "RemoteStopTransaction", {
             transactionId,
@@ -203,11 +297,10 @@ export function mountCommercialRoutes(
     }
   });
 
-  // 3. 监听 session.stopped：最终核算与触发部分退款（防迟到停机帧覆写已强结账单）
+  // 3. 监听 session.stopped
   eventBus.subscribe("session.stopped", (evt) => {
     const { transactionId, meterStopWh, stopReason } = evt.payload;
 
-    // 若该会话已被后台强结冻结，恢复冻结时的电量与时间，防止迟到报文覆写
     const frozen = frozenSessions.get(transactionId);
     if (frozen) {
       const session = repo.getSessionByTransactionId(transactionId);
@@ -218,7 +311,6 @@ export function mountCommercialRoutes(
         repo.upsertSession(session);
       }
       accumulators.delete(transactionId);
-      console.info(`[PayBridge] Ignored late StopTransaction for force-closed session #${transactionId}`);
       return;
     }
 
@@ -263,12 +355,137 @@ export function mountCommercialRoutes(
   // --- 商业运营后台页面 ---
   app.get("/ops", (c) => c.html(renderOpsDashboardHtml()));
 
-  // --- 运营总览 API ---
+  // --- 车主微信扫码 H5 页面 ---
+  app.get("/m/pay/:cpId", (c) => {
+    const cpId = c.req.param("cpId");
+    const orgId = c.req.query("orgId") ?? "default-org";
+    return c.html(renderMobilePayHtml({ orgId, siteName: getSiteName(orgId), cpId }));
+  });
+
+  // --- 手机 H5 实时状态轮询接口 ---
+  app.get("/api/mobile/charger-state", (c) => {
+    const orgId = c.req.query("orgId") ?? "default-org";
+    const cpId = c.req.query("cpId") ?? "";
+    const orderNo = c.req.query("orderNo");
+
+    const charger = repo.getCharger(orgId, cpId);
+    const cfg = getOrgConfig(orgId);
+    const nowSlot = getSlotIndex(new Date(), cfg.tariff.timezoneOffsetMinutes);
+    const currentSlot = cfg.tariff.slots[nowSlot];
+
+    let activeOrder: PaymentOrderState | undefined;
+    if (orderNo) {
+      activeOrder = orders.get(orderNo);
+    } else {
+      // 若页面刷新，自动寻找该桩当前仍在充电/停机中的订单
+      const list = Array.from(orders.values()).reverse();
+      activeOrder = list.find(
+        (o) =>
+          o.organizationId === orgId &&
+          o.chargePointId === cpId &&
+          (o.status === "STARTING" || o.status === "CHARGING" || o.status === "STOPPING" || o.status === "REFUNDING")
+      );
+    }
+
+    return c.json({
+      orgId,
+      siteName: getSiteName(orgId),
+      charger,
+      currentSlot,
+      tariffVersion: cfg.tariff.version,
+      safetyBufferFen: cfg.rules.safetyBufferFen,
+      activeOrder: activeOrder ?? null,
+    });
+  });
+
+  // --- 获取指定租户费率与商业规则 ---
+  app.get("/api/ops/tariff", (c) => {
+    const orgId = c.req.query("orgId") ?? "default-org";
+    return c.json(getOrgConfig(orgId));
+  });
+
+  // --- 保存指定租户费率与商业规则 ---
+  app.post("/api/ops/tariff", async (c) => {
+    const orgId = c.req.query("orgId") ?? "default-org";
+    const currentCfg = getOrgConfig(orgId);
+    const body = (await c.req.json()) as {
+      name?: string;
+      slots?: TariffSlotRule[];
+      idleGraceSec?: number;
+      idlePricePerMinLi?: number;
+      idleCapFen?: number;
+      idleFreeStartHour?: number;
+      idleFreeEndHour?: number;
+      flatFeeFen?: number;
+      rules?: Partial<CommercialRuleConfig>;
+    };
+
+    if (!Array.isArray(body.slots) || body.slots.length !== 48) {
+      return c.json({ ok: false, error: "必须提供完整的 48 个时段配置" }, 400);
+    }
+
+    const validPeriods = new Set(["valley", "flat", "peak", "super_peak"]);
+    const sanitizedSlots: TariffSlotRule[] = body.slots.map((s, idx) => ({
+      slot: idx,
+      period: validPeriods.has(s.period) ? s.period : "flat",
+      elecPriceLi: Math.max(0, Math.round(Number(s.elecPriceLi) || 0)),
+      svcPriceLi: Math.max(0, Math.round(Number(s.svcPriceLi) || 0)),
+    }));
+
+    const nextVersion = currentCfg.tariff.version + 1;
+    const nextCfg: PersistedCommercialConfig = {
+      tariff: {
+        ...currentCfg.tariff,
+        version: nextVersion,
+        name: (body.name ?? currentCfg.tariff.name).trim() || "自定义48时段模板",
+        slots: sanitizedSlots,
+        idleGraceSec: Math.max(0, Math.round(Number(body.idleGraceSec ?? currentCfg.tariff.idleGraceSec))),
+        idlePricePerMinLi: Math.max(
+          0,
+          Math.round(Number(body.idlePricePerMinLi ?? currentCfg.tariff.idlePricePerMinLi))
+        ),
+        idleCapFen: Math.max(0, Math.round(Number(body.idleCapFen ?? currentCfg.tariff.idleCapFen))),
+        idleFreeStartHour: Math.min(
+          23,
+          Math.max(0, Math.round(Number(body.idleFreeStartHour ?? currentCfg.tariff.idleFreeStartHour)))
+        ),
+        idleFreeEndHour: Math.min(
+          23,
+          Math.max(0, Math.round(Number(body.idleFreeEndHour ?? currentCfg.tariff.idleFreeEndHour)))
+        ),
+        flatFeeFen: Math.max(0, Math.round(Number(body.flatFeeFen ?? currentCfg.tariff.flatFeeFen))),
+      },
+      rules: {
+        safetyBufferFen: Math.max(
+          0,
+          Math.round(Number(body.rules?.safetyBufferFen ?? currentCfg.rules.safetyBufferFen))
+        ),
+        minFeePerChargerFen: Math.max(
+          0,
+          Math.round(Number(body.rules?.minFeePerChargerFen ?? currentCfg.rules.minFeePerChargerFen))
+        ),
+        b2bUnitRateLi: Math.max(
+          1,
+          Math.round(Number(body.rules?.b2bUnitRateLi ?? currentCfg.rules.b2bUnitRateLi))
+        ),
+      },
+      updatedAt: new Date().toISOString(),
+    };
+
+    orgConfigs.set(orgId, nextCfg);
+    saveAllOrgConfigs(orgConfigs);
+    console.info(`[CommercialConfig] Saved tariff for ${orgId} -> v${nextVersion}`);
+
+    return c.json({ ok: true, config: nextCfg });
+  });
+
+  // --- 运营总览 API（按 orgId 强隔离） ---
   app.get("/api/ops/overview", (c) => {
     const orgId = c.req.query("orgId") ?? "default-org";
     const chargerCountParam = Number(c.req.query("chargerCount") ?? 10);
     const simulatedExtraKwh = Number(c.req.query("extraKwh") ?? 0);
 
+    const cfg = getOrgConfig(orgId);
     const chargers = repo.listChargers(orgId);
     const sessions = repo.listSessions(orgId);
     const idTags = repo.listIdTags(orgId);
@@ -305,20 +522,35 @@ export function mountCommercialRoutes(
     const settlement = calculateMonthlySiteSettlement({
       chargerCount: Math.max(1, chargerCountParam),
       totalEnergyWh: totalRecordedWh + Math.round(simulatedExtraKwh * 1000),
-      minFeePerChargerFen: 5000,
-      unitRateLi: 150,
+      minFeePerChargerFen: cfg.rules.minFeePerChargerFen,
+      unitRateLi: cfg.rules.b2bUnitRateLi,
     });
 
-    const nowSlot = getSlotIndex(new Date(), 480);
-    const currentRule = defaultTariff.slots[nowSlot];
+    const nowSlot = getSlotIndex(new Date(), cfg.tariff.timezoneOffsetMinutes);
+    const currentRule = cfg.tariff.slots[nowSlot];
+
+    const orgOrders = Array.from(orders.values())
+      .filter((o) => o.organizationId === orgId)
+      .reverse();
+    const orgRefunds = Array.from(refunds.values())
+      .filter((r) => r.organizationId === orgId)
+      .reverse();
 
     return c.json({
       now: new Date().toISOString(),
+      orgId,
+      organizations: listOrganizations(),
       currentSlot: currentRule,
+      tariffMeta: {
+        version: cfg.tariff.version,
+        name: cfg.tariff.name,
+        updatedAt: cfg.updatedAt,
+      },
+      rules: cfg.rules,
       chargers,
       sessions: sessions.slice(0, 20),
-      orders: Array.from(orders.values()).reverse(),
-      refunds: Array.from(refunds.values()).reverse(),
+      orders: orgOrders,
+      refunds: orgRefunds,
       idTags,
       unrecognizedSwipes: Array.from(unrecognizedMap.values()),
       settlement,
@@ -338,6 +570,7 @@ export function mountCommercialRoutes(
     const connectorId = body.connectorId ?? 1;
     const prepaidFen = Math.round((body.prepaidYuan || 50) * 100);
     const outTradeNo = `DS${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`;
+    const orgCfg = getOrgConfig(organizationId);
 
     const order: PaymentOrderState = {
       outTradeNo,
@@ -353,7 +586,7 @@ export function mountCommercialRoutes(
       refundFen: 0,
       writeOffFen: 0,
       totalEnergyWh: 0,
-      tariffSnapshot: structuredClone(defaultTariff),
+      tariffSnapshot: structuredClone(orgCfg.tariff),
       createdAt: new Date().toISOString(),
     };
     orders.set(outTradeNo, order);
@@ -413,7 +646,7 @@ export function mountCommercialRoutes(
     return c.json({ ok: true, order });
   });
 
-  // --- 幽灵订单 / 会话强制结单并退差（同步下发停机 + 冻结防覆写） ---
+  // --- 幽灵订单 / 会话强制结单并退差 ---
   app.post("/api/ops/pay/force-close", async (c) => {
     const body = (await c.req.json()) as { outTradeNo?: string; transactionId?: number };
     const nowIso = new Date().toISOString();
@@ -441,7 +674,6 @@ export function mountCommercialRoutes(
         session.stopReason = snapshot.stopReason;
         repo.upsertSession(session);
 
-        // 同步下发 RemoteStopTransaction，让仍在线的桩端/模拟器真正停机
         void gateway
           .sendCommand(session.organizationId, session.chargePointId, "RemoteStopTransaction", {
             transactionId: txId,
@@ -474,7 +706,7 @@ export function mountCommercialRoutes(
     return c.json({ ok: true, order, transactionId: txId });
   });
 
-  // --- 零成本 RFID 手动录入（自动三态变体）或一键认领 ---
+  // --- 零成本 RFID 录入/认领 ---
   app.post("/api/ops/rfid/add", async (c) => {
     const body = (await c.req.json()) as {
       organizationId?: string;
