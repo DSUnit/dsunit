@@ -16,6 +16,7 @@
     "@dsunit/ext-vendors": "workspace:*",
     "@dsunit/ocpp-core": "workspace:*",
     "@hono/node-server": "^1.13.7",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.6.14",
     "ws": "^8.18.0"
   },

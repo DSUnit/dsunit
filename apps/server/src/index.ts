@@ -7,6 +7,7 @@ import { InMemoryEventBus } from "./engine/event-bus.js";
 import { OcppGateway } from "./gateway/ocpp-gateway.js";
 import { TraceInspector } from "./inspector/trace-stream.js";
 import { JsonFileRepository } from "./storage/json-repository.js";
+import { mountCommercialRoutes } from "./billing/commercial-bridge.js";
 
 async function main() {
   const port = Number(process.env.PORT ?? 3000);
@@ -48,6 +49,7 @@ async function main() {
   });
 
   const app = createApiApp(repo, gateway, inspector);
+  mountCommercialRoutes(app, repo, gateway, eventBus); // 新增这一行
 
   const server = serve({
     fetch: app.fetch,
