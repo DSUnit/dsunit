@@ -14,6 +14,8 @@ class VirtualCharger {
   private ws: WebSocket | null = null;
   private activeTxId: number | null = null;
   private meterWh = 10000 + Math.floor(Math.random() * 5000);
+  private currentLimitA = 32;
+  private faulted = false;
   private meterTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private destroyed = false;
@@ -25,6 +27,10 @@ class VirtualCharger {
 
   public isCharging(): boolean {
     return this.activeTxId !== null;
+  }
+
+  public isFaulted(): boolean {
+    return this.faulted;
   }
 
   public connect(): void {
@@ -64,7 +70,7 @@ class VirtualCharger {
     });
 
     ws.on("error", () => {
-      // close event will handle reconnect
+      // close event handles reconnect
     });
   }
 
@@ -76,7 +82,7 @@ class VirtualCharger {
   }
 
   public swipeRfidAndCharge(idTag = "DEADBEEF01"): void {
-    if (this.ws?.readyState !== WebSocket.OPEN || this.activeTxId !== null) return;
+    if (this.ws?.readyState !== WebSocket.OPEN || this.activeTxId !== null || this.faulted) return;
     this.sendCall("Authorize", { idTag });
     this.startCharging(idTag);
   }
@@ -86,6 +92,21 @@ class VirtualCharger {
     const fakeCard = `A1B2${Math.floor(1000 + Math.random() * 8999)}`;
     console.info(`[${this.cpId}] 模拟未登记员工贴卡: ${fakeCard}`);
     this.sendCall("Authorize", { idTag: fakeCard });
+  }
+
+  public triggerFault(): void {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    if (this.activeTxId !== null) {
+      this.stopCharging("EmergencyStop");
+    }
+    this.faulted = true;
+    console.warn(`[${this.cpId}] 🚨 模拟硬件故障上报 (Faulted: HighTemperature)`);
+    this.sendCall("StatusNotification", {
+      connectorId: 1,
+      errorCode: "HighTemperature",
+      status: "Faulted",
+      timestamp: new Date().toISOString(),
+    });
   }
 
   public stopCharging(reason = "Local", fallbackTxId?: number): void {
@@ -103,7 +124,7 @@ class VirtualCharger {
         reason,
       });
     }
-    if (this.ws?.readyState === WebSocket.OPEN) {
+    if (this.ws?.readyState === WebSocket.OPEN && !this.faulted) {
       this.sendCall("StatusNotification", {
         connectorId: 1,
         errorCode: "NoError",
@@ -136,7 +157,7 @@ class VirtualCharger {
         this.sendCall("StatusNotification", {
           connectorId: 1,
           errorCode: "NoError",
-          status: "Available",
+          status: this.faulted ? "Faulted" : "Available",
           timestamp: new Date().toISOString(),
         });
       }
@@ -145,7 +166,9 @@ class VirtualCharger {
         this.clearMeterTimer();
         this.meterTimer = setInterval(() => {
           if (this.activeTxId === null || this.ws?.readyState !== WebSocket.OPEN) return;
-          this.meterWh += STEP_WH;
+          const scaledStep = Math.max(200, Math.round(STEP_WH * (this.currentLimitA / 32)));
+          const livePowerW = Math.round(this.currentLimitA * 220);
+          this.meterWh += scaledStep;
           this.sendCall("MeterValues", {
             connectorId: 1,
             transactionId: this.activeTxId,
@@ -154,7 +177,7 @@ class VirtualCharger {
                 timestamp: new Date().toISOString(),
                 sampledValue: [
                   { value: String(this.meterWh), measurand: "Energy.Active.Import.Register", unit: "Wh" },
-                  { value: "7000", measurand: "Power.Active.Import", unit: "W" },
+                  { value: String(livePowerW), measurand: "Power.Active.Import", unit: "W" },
                 ],
               },
             ],
@@ -167,11 +190,41 @@ class VirtualCharger {
       const payload = (frame[3] ?? {}) as Record<string, unknown>;
 
       if (action === "RemoteStartTransaction") {
-        this.sendResult(msgId, { status: "Accepted" });
-        this.startCharging(String(payload.idTag ?? "WX_GUEST"));
+        if (this.faulted) {
+          this.sendResult(msgId, { status: "Rejected" });
+        } else {
+          this.sendResult(msgId, { status: "Accepted" });
+          this.startCharging(String(payload.idTag ?? "WX_GUEST"));
+        }
       } else if (action === "RemoteStopTransaction") {
         this.sendResult(msgId, { status: "Accepted" });
         this.stopCharging("Remote", Number(payload.transactionId));
+      } else if (action === "SetChargingProfile") {
+        const profiles = payload.csChargingProfiles as Record<string, unknown> | undefined;
+        const schedule = profiles?.chargingSchedule as Record<string, unknown> | undefined;
+        const periods = schedule?.chargingSchedulePeriod as Array<{ limit?: number }> | undefined;
+        const newLimit = periods?.[0]?.limit;
+        if (typeof newLimit === "number" && newLimit > 0) {
+          this.currentLimitA = newLimit;
+          console.info(`[${this.cpId}] ⚡ 收到防跳闸限流指令 -> ${this.currentLimitA}A (${((this.currentLimitA * 220) / 1000).toFixed(1)} kW)`);
+        }
+        this.sendResult(msgId, { status: "Accepted" });
+      } else if (action === "UnlockConnector") {
+        console.info(`[${this.cpId}] 🔓 收到远程解锁指令，枪口电子锁已弹开`);
+        this.sendResult(msgId, { status: "Unlocked" });
+      } else if (action === "Reset") {
+        console.info(`[${this.cpId}] 🔄 收到远程软重启指令，正在自检恢复...`);
+        this.sendResult(msgId, { status: "Accepted" });
+        if (this.activeTxId !== null) this.stopCharging("SoftReset");
+        this.faulted = false;
+        this.currentLimitA = 32;
+        setTimeout(() => {
+          this.sendCall("BootNotification", {
+            chargePointVendor: "DongshanYouneng",
+            chargePointModel: "DS-AC7K-3C",
+            firmwareVersion: "1.6J-MZ-FLEET",
+          });
+        }, 1500);
       } else {
         this.sendResult(msgId, { status: "Accepted" });
       }
@@ -200,8 +253,9 @@ class VirtualCharger {
 const fleet: VirtualCharger[] = [];
 console.info(`\n⚡ 正在启动梅州 ${COUNT} 桩群控模拟器 (${CP_PREFIX}-01 ~ ${CP_PREFIX}-${String(COUNT).padStart(2, "0")})`);
 console.info("快捷键:");
-console.info("  [a] 随机让 4 台空闲桩同时 RFID 刷卡充电（模拟上班高峰）");
-console.info("  [o] 随机让 1 台充电中的桩本地停机（测试错峰分批停机）");
+console.info("  [a] 随机让 4 台空闲桩同时 RFID 刷卡充电（测动态负载均衡）");
+console.info("  [o] 随机让 1 台充电中的桩本地停机（观察其余桩自动提速恢复）");
+console.info("  [f] 随机触发 1 台桩过温故障告警（测后台远程急救重启）");
 console.info("  [u] 随机 1 台桩模拟新员工刷未登记门禁卡");
 console.info("  [s] 停止全部剩余正在充电的模拟桩");
 console.info("  [Ctrl+C] 退出群控\n");
@@ -221,7 +275,7 @@ process.stdin.on("keypress", (_, key: { name?: string; ctrl?: boolean }) => {
     process.exit(0);
   }
   if (key.name === "a") {
-    const idle = fleet.filter((c) => !c.isCharging());
+    const idle = fleet.filter((c) => !c.isCharging() && !c.isFaulted());
     const batch = idle.sort(() => Math.random() - 0.5).slice(0, 4);
     console.info(`[FLEET] 启动 ${batch.length} 台桩并发 RFID 刷卡充电: ${batch.map((c) => c.cpId).join(", ")}`);
     for (const c of batch) c.swipeRfidAndCharge("DEADBEEF01");
@@ -231,9 +285,11 @@ process.stdin.on("keypress", (_, key: { name?: string; ctrl?: boolean }) => {
     if (pick) {
       console.info(`[FLEET] 单桩本地停机: ${pick.cpId}`);
       pick.stopCharging("Local");
-    } else {
-      console.info("[FLEET] 当前没有正在充电的桩");
     }
+  } else if (key.name === "f") {
+    const healthy = fleet.filter((c) => !c.isFaulted());
+    const pick = healthy[Math.floor(Math.random() * healthy.length)];
+    pick?.triggerFault();
   } else if (key.name === "u") {
     const pick = fleet[Math.floor(Math.random() * fleet.length)];
     pick?.swipeUnregistered();

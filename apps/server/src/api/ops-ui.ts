@@ -4,13 +4,13 @@ export function renderOpsDashboardHtml(): string {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>东山优能 · DSUnit 商业运营中控 MVP</title>
+<title>东山优能 · DSUnit 商业运营中控台</title>
 <style>
   :root { --blue: #1B4D89; --blue-light: #EEF4FA; --bg: #F6F8FB; --card: #FFFFFF; --text: #1E293B; --muted: #64748B; --border: #E2E8F0; --green: #16A34A; --amber: #D97706; --red: #DC2626; }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; background: var(--bg); color: var(--text); }
   header { background: var(--blue); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; display: flex; align-items: center; gap: 10px; }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .badge { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
   .org-select { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .org-select option { color: #0F172A; background: #fff; }
@@ -19,7 +19,7 @@ export function renderOpsDashboardHtml(): string {
   .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
   main { max-width: 1280px; margin: 20px auto; padding: 0 20px 40px; }
   .hidden { display: none !important; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); margin-bottom: 16px; }
   .kpis .card { margin-bottom: 0; }
   .kpi-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -37,7 +37,8 @@ export function renderOpsDashboardHtml(): string {
   .btn:hover { opacity: 0.9; }
   .btn-outline { background: var(--blue-light); color: var(--blue); }
   .btn-green { background: #07C160; color: #fff; }
-  .btn-danger { background: var(--red); }
+  .btn-warn { background: var(--amber); color: #fff; }
+  .btn-danger { background: var(--red); color: #fff; }
   .btn-sm { padding: 4px 8px; font-size: 11px; }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
   .pill-ok { background: #DCFCE7; color: #166534; }
@@ -49,6 +50,16 @@ export function renderOpsDashboardHtml(): string {
   .muted { color: var(--muted); font-size: 12px; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
+  /* 故障告警横幅 */
+  .alert-banner { background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+  .alert-title { color: #991B1B; font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+
+  /* 负载均衡进度条 */
+  .lb-bar-wrap { background: #E2E8F0; border-radius: 999px; height: 12px; overflow: hidden; margin: 10px 0 6px; }
+  .lb-bar { height: 100%; background: var(--blue); transition: width 0.3s ease; }
+  .lb-bar.throttled { background: var(--amber); }
+
+  /* 48 时段画笔 */
   .brush-btn { border: 2px solid transparent; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
   .brush-btn.active { border-color: #0F172A; box-shadow: 0 0 0 2px rgba(27,77,137,0.2); }
   .p-valley { background: #DCFCE7; color: #166534; }
@@ -64,34 +75,52 @@ export function renderOpsDashboardHtml(): string {
   .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .field input { width: 100%; }
 
+  /* 财务分账单 */
+  .fin-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+  .fin-row:last-child { border-bottom: none; }
+
   /* 二维码弹窗 */
   .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; z-index: 100; }
   .modal-card { background: #fff; border-radius: 14px; padding: 22px; width: 340px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
   .qr-img { width: 200px; height: 200px; margin: 12px auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #fff; }
+
+  @media print {
+    header, .nav-tabs, .no-print { display: none !important; }
+    body { background: #fff; }
+    .card { box-shadow: none; border: 1px solid #CBD5E1; break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <span>⚡ 东山优能 · DSUnit 商业运营中控台</span>
-    <select id="orgSelector" class="org-select" onchange="onOrgChange()">
-      <option value="default-org">梅州东山优能 · 试点1号场 (default-org)</option>
-    </select>
+    <span>⚡ 东山优能 · DSUnit 运营中控台</span>
+    <select id="orgSelector" class="org-select hidden" onchange="onOrgChange()"></select>
+    <span id="lockedOrgBadge" class="badge hidden"></span>
   </div>
   <div class="row">
     <span id="slotBadge" class="badge">当前时段加载中...</span>
-    <a href="/" style="color:#fff;font-size:12px;text-decoration:underline;">切换 OCPP 抓包沙盒</a>
+    <span id="userBadge" class="badge">加载账号中...</span>
+    <a href="/" style="color:#fff;font-size:12px;text-decoration:underline;">抓包沙盒</a>
+    <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);" onclick="logout()">退出登录</button>
   </div>
 </header>
 
 <div class="nav-tabs">
   <button id="tabBtnOps" class="tab-btn active" onclick="switchTab('ops')">运营中控</button>
+  <button id="tabBtnReports" class="tab-btn" onclick="switchTab('reports')">员工分卡报表 & 利润分账单</button>
   <button id="tabBtnTariff" class="tab-btn" onclick="switchTab('tariff')">费用与费率设置</button>
 </div>
 
 <main>
   <!-- ==================== TAB 1: 运营中控 ==================== -->
   <div id="viewOps">
+    <!-- 实时故障告警横幅（有故障桩时自动弹出） -->
+    <div id="faultBanner" class="alert-banner hidden">
+      <div class="alert-title">🚨 检测到充电桩硬件故障告警（模拟器按 f 键触发，支持 5 秒远程急救恢复）</div>
+      <div id="faultList"></div>
+    </div>
+
     <div class="kpis">
       <div class="card"><div class="kpi-title">在线充电桩</div><div id="kpiOnline" class="kpi-val">0 / 0</div><div id="kpiOrgSub" class="kpi-sub">租户: default-org</div></div>
       <div class="card"><div class="kpi-title">累计实测电量</div><div id="kpiKwh" class="kpi-val">0.00 kWh</div><div class="kpi-sub">含刷卡 + 扫码全部会话</div></div>
@@ -99,9 +128,32 @@ export function renderOpsDashboardHtml(): string {
       <div class="card"><div class="kpi-title">微信预付 / 退款笔数</div><div id="kpiOrders" class="kpi-val">0 / 0</div><div id="kpiBufferSub" class="kpi-sub">3.00 元安全垫自动停机已启用</div></div>
     </div>
 
+    <!-- 动态负载均衡防跳闸看板 -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <h3 style="margin:0;">场站动态负载均衡（防变压器跳闸 · SetChargingProfile）</h3>
+          <span id="lbStatusPill" class="pill pill-ok">正常满速 32A</span>
+        </div>
+        <div class="row">
+          <label class="muted">配电红线上限(kW):</label>
+          <input id="lbMaxKw" type="number" min="7" max="200" step="7" value="35" style="width:78px;" />
+          <label class="muted" style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input id="lbEnabled" type="checkbox" checked /> 启用自动防跳闸
+          </label>
+          <button class="btn btn-sm" onclick="applyLoadBalance()">保存并立即重算</button>
+        </div>
+      </div>
+      <div class="lb-bar-wrap"><div id="lbBar" class="lb-bar" style="width:0%;"></div></div>
+      <div class="row" style="justify-content:space-between;">
+        <span id="lbSummary" class="muted">当前在充 0 台 · 实时总功率 0.0 kW / 配电红线 35 kW</span>
+        <span class="muted">演示提示：把红线设为 <strong>21 kW</strong>，模拟器按 <strong>a</strong> 同时拉起 4 台桩，系统自动将单桩从 32A 降至 23A 防跳闸</span>
+      </div>
+    </div>
+
     <div class="grid-2">
       <div class="card">
-        <h3>在线桩控 · 微信扫码 H5 入口</h3>
+        <h3>在线桩控 · 扫码 H5 与远程急救</h3>
         <div id="chargerList" class="muted">等待 7kW 模拟器连接...</div>
       </div>
 
@@ -148,7 +200,7 @@ export function renderOpsDashboardHtml(): string {
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h3 style="margin:0;">充电会话明细（含 RFID 员工刷卡 / 微信扫码）</h3>
-        <a id="csvExportLink" href="/api/sessions/export.csv?orgId=default-org" class="btn btn-outline">导出对账 CSV</a>
+        <a id="csvExportLink" href="/api/sessions/export.csv?orgId=default-org" class="btn btn-outline">导出全量会话 CSV</a>
       </div>
       <table>
         <thead><tr><th>会话ID</th><th>充电桩</th><th>来源 / 卡号</th><th>充电电量</th><th>开始 / 结束时间</th><th>状态</th></tr></thead>
@@ -157,7 +209,50 @@ export function renderOpsDashboardHtml(): string {
     </div>
   </div>
 
-  <!-- ==================== TAB 2: 费用与费率设置 ==================== -->
+  <!-- ==================== TAB 2: 员工分卡报表 & 利润分账单 ==================== -->
+  <div id="viewReports" class="hidden">
+    <div class="row no-print" style="justify-content:space-between;margin-bottom:14px;">
+      <div>
+        <strong style="font-size:16px;color:var(--blue);" id="reportSiteTitle">场站月度财务与员工用电报表</strong>
+        <span class="muted" style="margin-left:8px;">支持直接打印盖章对账或导出 Excel/CSV</span>
+      </div>
+      <div class="row">
+        <a id="empCsvLink" href="/api/ops/reports/employees.csv?orgId=default-org" class="btn btn-outline">导出员工用电 CSV</a>
+        <button class="btn" onclick="window.print()">打印月度对账单</button>
+      </div>
+    </div>
+
+    <div class="grid-eq">
+      <div class="card">
+        <h3>B2C 扫码月度利润分账单（含 0.6% 微信通道费）</h3>
+        <div id="financeB2cBox" class="muted">加载中...</div>
+      </div>
+
+      <div class="card">
+        <h3>B2B 全场打包月度保底结算单</h3>
+        <div id="financeB2bBox" class="muted">加载中...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>单位员工 RFID 分卡用电明细汇总</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>员工卡号</th>
+            <th>姓名 / 备注</th>
+            <th>本月充电次数</th>
+            <th>累计充电电量</th>
+            <th>参考基础电费</th>
+            <th>最近一次充电</th>
+          </tr>
+        </thead>
+        <tbody id="empReportRows"><tr><td colspan="6" class="muted">暂无员工刷卡记录</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 3: 费用与费率设置 ==================== -->
   <div id="viewTariff" class="hidden">
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
@@ -181,13 +276,7 @@ export function renderOpsDashboardHtml(): string {
 
       <table>
         <thead>
-          <tr>
-            <th>时段类型</th>
-            <th>基础电费 (元/度)</th>
-            <th>充电服务费 (元/度)</th>
-            <th>合计单价 (元/度)</th>
-            <th>当前已分配时段数</th>
-          </tr>
+          <tr><th>时段类型</th><th>基础电费 (元/度)</th><th>充电服务费 (元/度)</th><th>合计单价 (元/度)</th><th>已分配时段数</th></tr>
         </thead>
         <tbody>
           <tr>
@@ -224,7 +313,7 @@ export function renderOpsDashboardHtml(): string {
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
         <div class="row" style="justify-content:space-between;">
           <div class="row">
-            <strong style="font-size:13px;">选择时段画笔（点击或按住拖动下方 48 个半小时格子涂色）：</strong>
+            <strong style="font-size:13px;">选择时段画笔（点击或拖动下方 48 个半小时格子涂色）：</strong>
             <button id="brush_valley" class="brush-btn p-valley active" onclick="selectBrush('valley')">低谷</button>
             <button id="brush_flat" class="brush-btn p-flat" onclick="selectBrush('flat')">平段</button>
             <button id="brush_peak" class="brush-btn p-peak" onclick="selectBrush('peak')">高峰</button>
@@ -238,22 +327,12 @@ export function renderOpsDashboardHtml(): string {
 
     <div class="grid-eq">
       <div class="card">
-        <h3>微信预付风控 & 占位费规则</h3>
+        <h3>微信预付风控 & 分账参数</h3>
         <div class="form-grid">
           <div class="field"><label>防欠费自动停机安全垫 (元)</label><input id="cfgSafetyYuan" type="number" step="0.5" min="0" /></div>
+          <div class="field"><label>场地甲方服务费分成比例 (%)</label><input id="cfgHostSharePct" type="number" step="5" min="0" max="100" /></div>
+          <div class="field"><label>微信支付通道费率 (%)</label><input id="cfgWxFeePct" type="number" step="0.1" min="0" max="5" /></div>
           <div class="field"><label>单次固定启动费 (元)</label><input id="cfgFlatFeeYuan" type="number" step="0.1" min="0" /></div>
-          <div class="field"><label>充满后占位豁免时长 (分钟)</label><input id="cfgIdleGraceMin" type="number" step="5" min="0" /></div>
-          <div class="field"><label>超时占位单价 (元/分钟，0为关闭)</label><input id="cfgIdlePriceYuan" type="number" step="0.05" min="0" /></div>
-          <div class="field"><label>单次占位费封顶 (元)</label><input id="cfgIdleCapYuan" type="number" step="1" min="0" /></div>
-          <div class="field">
-            <label>夜间免占位时段 (起 - 止小时)</label>
-            <div class="row">
-              <input id="cfgIdleFreeStart" type="number" min="0" max="23" style="width:70px;" />
-              <span class="muted">点 至 次日</span>
-              <input id="cfgIdleFreeEnd" type="number" min="0" max="23" style="width:70px;" />
-              <span class="muted">点</span>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -270,17 +349,17 @@ export function renderOpsDashboardHtml(): string {
 </main>
 
 <!-- 扫码二维码弹窗 -->
-<div id="qrModal" class="modal-mask hidden" onclick="closeQrModal(event)">
+<div id="qrModal" class="modal-mask hidden" onclick="closeQrModal()">
   <div class="modal-card" onclick="event.stopPropagation()">
     <div style="font-size:16px;font-weight:800;color:var(--blue);">⚡ 微信扫码充电演示</div>
     <div id="qrCpTitle" class="muted" style="margin-top:4px;"></div>
     <img id="qrImg" class="qr-img" alt="扫码充电二维码" />
     <div class="muted" style="line-height:1.6;margin-bottom:12px;">
-      若用真手机扫码：请先在 VS Code <strong>Ports</strong> 里将 3000 端口 Visibility 设为 <strong>Public</strong>
+      正式上云绑定 dsunit.cn 后微信扫一扫直接秒开
     </div>
     <div class="row" style="justify-content:center;">
       <a id="qrDirectLink" href="#" target="_blank" class="btn btn-green">在浏览器直接打开 H5</a>
-      <button class="btn btn-outline" onclick="document.getElementById('qrModal').classList.add('hidden')">关闭</button>
+      <button class="btn btn-outline" onclick="closeQrModal()">关闭</button>
     </div>
   </div>
 </div>
@@ -296,15 +375,24 @@ export function renderOpsDashboardHtml(): string {
   let isMouseDown = false;
   let editorSlots = [];
   let editorLoadedOrg = null;
+  let lbInputsInitialized = false;
 
   document.addEventListener("mouseup", () => { isMouseDown = false; });
+
+  async function logout() {
+    await fetch("/api/ops/auth/logout", { method: "POST" });
+    window.location.href = "/ops/login";
+  }
 
   function onOrgChange() {
     currentOrgId = document.getElementById("orgSelector").value;
     document.getElementById("kpiOrgSub").textContent = "租户: " + currentOrgId;
     document.getElementById("csvExportLink").href = "/api/sessions/export.csv?orgId=" + encodeURIComponent(currentOrgId);
+    document.getElementById("empCsvLink").href = "/api/ops/reports/employees.csv?orgId=" + encodeURIComponent(currentOrgId);
     editorLoadedOrg = null;
+    lbInputsInitialized = false;
     if (currentTab === "tariff") loadTariffEditor();
+    if (currentTab === "reports") loadReports();
     refresh();
   }
 
@@ -323,33 +411,116 @@ export function renderOpsDashboardHtml(): string {
   function switchTab(tab) {
     currentTab = tab;
     document.getElementById("viewOps").classList.toggle("hidden", tab !== "ops");
+    document.getElementById("viewReports").classList.toggle("hidden", tab !== "reports");
     document.getElementById("viewTariff").classList.toggle("hidden", tab !== "tariff");
     document.getElementById("tabBtnOps").classList.toggle("active", tab === "ops");
+    document.getElementById("tabBtnReports").classList.toggle("active", tab === "reports");
     document.getElementById("tabBtnTariff").classList.toggle("active", tab === "tariff");
-    if (tab === "tariff" && editorLoadedOrg !== currentOrgId) {
-      loadTariffEditor();
+    if (tab === "tariff" && editorLoadedOrg !== currentOrgId) loadTariffEditor();
+    if (tab === "reports") loadReports();
+  }
+
+  async function applyLoadBalance() {
+    const siteMaxPowerKw = Number(document.getElementById("lbMaxKw").value) || 35;
+    const loadBalanceEnabled = document.getElementById("lbEnabled").checked;
+    const res = await fetch("/api/ops/load-balance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: currentOrgId, siteMaxPowerKw, loadBalanceEnabled })
+    });
+    if (res.status === 401) { window.location.href = "/ops/login"; return; }
+    refresh();
+  }
+
+  async function remoteUnlock(cpId) {
+    const res = await fetch("/api/ops/charger/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: currentOrgId, chargePointId: cpId })
+    });
+    const data = await res.json();
+    if (!data.ok) alert("解锁失败：" + data.error);
+    else alert("已向 " + cpId + " 下发远程解锁指令 (UnlockConnector -> Unlocked)");
+    refresh();
+  }
+
+  async function remoteReset(cpId) {
+    if (!confirm("确认对 " + cpId + " 下发远程软重启指令 (Reset)？")) return;
+    const res = await fetch("/api/ops/charger/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: currentOrgId, chargePointId: cpId })
+    });
+    const data = await res.json();
+    if (!data.ok) alert("重启失败：" + data.error);
+    else alert("已下发软重启，" + cpId + " 将在 2 秒内自检恢复上线");
+    refresh();
+  }
+
+  async function loadReports() {
+    const cCount = document.getElementById("siteChargers").value || 10;
+    const extra = document.getElementById("extraKwh").value || 0;
+    const res = await fetch("/api/ops/reports?orgId=" + encodeURIComponent(currentOrgId) + "&chargerCount=" + cCount + "&extraKwh=" + extra);
+    if (res.status === 401) { window.location.href = "/ops/login"; return; }
+    const data = await res.json();
+
+    document.getElementById("reportSiteTitle").textContent = data.siteName + " · 月度财务与员工用电报表";
+    document.getElementById("empCsvLink").href = "/api/ops/reports/employees.csv?orgId=" + encodeURIComponent(currentOrgId);
+
+    const f = data.finance;
+    document.getElementById("financeB2cBox").innerHTML =
+      '<div class="fin-row"><span>扫码有效订单数 / 充电电量</span><strong>' + f.b2cOrderCount + ' 笔 / ' + f.scanTotalKwh + ' kWh</strong></div>' +
+      '<div class="fin-row"><span>车主实付总额（电费 + 服务费）</span><strong>' + fen(f.b2cActualFen) + '</strong></div>' +
+      '<div class="fin-row"><span>其中：代收基础电费（归场站电表）</span><span>' + fen(f.b2cElecFen) + '</span></div>' +
+      '<div class="fin-row"><span>其中：毛服务费收入</span><span>' + fen(f.b2cSvcFen) + '</span></div>' +
+      '<div class="fin-row"><span>扣减：微信支付通道费 (' + (f.wxFeeRateBp / 100).toFixed(2) + '%)</span><span style="color:var(--red);">-' + fen(f.wxFeeFen) + '</span></div>' +
+      '<div class="fin-row"><span>场地甲方/酒店服务费分成 (' + f.hostSharePct + '%)</span><strong style="color:var(--green);">' + fen(f.hostShareFen) + '</strong></div>' +
+      '<div class="fin-row"><span>东山优能净服务费留存</span><strong style="color:var(--blue);font-size:16px;">' + fen(f.dsunitNetFen) + '</strong></div>';
+
+    const st = f.b2bSettlement;
+    document.getElementById("financeB2bBox").innerHTML =
+      '<div class="fin-row"><span>场站托管规模</span><strong>' + st.chargerCount + ' 台 7kW 交流桩</strong></div>' +
+      '<div class="fin-row"><span>员工 RFID 刷卡实测电量</span><strong>' + f.rfidTotalKwh + ' kWh</strong></div>' +
+      '<div class="fin-row"><span>账单计费总电量（含叠加模拟）</span><strong>' + st.totalKwh.toFixed(2) + ' kWh</strong></div>' +
+      '<div class="fin-row"><span>合同保底线 / 临界电量</span><span>' + fen(st.siteMinGuaranteeFen) + ' / ' + st.thresholdKwh + ' 度</span></div>' +
+      '<div class="fin-row"><span>按度实结折算金额</span><span>' + fen(st.actualByEnergyFen) + '</span></div>' +
+      '<div class="fin-row"><span>本月 B2B 应收服务费</span><strong style="color:var(--blue);font-size:16px;">' + fen(st.payableFen) + ' ' +
+      (st.triggeredMinimum ? '<span class="pill pill-warn">触发保底</span>' : '<span class="pill pill-ok">按实结</span>') + '</strong></div>';
+
+    const empEl = document.getElementById("empReportRows");
+    if (!data.employeeReport.length) {
+      empEl.innerHTML = '<tr><td colspan="6" class="muted">当前场站暂无员工 RFID 刷卡充电记录（在模拟器按 a 键可批量模拟员工刷卡）</td></tr>';
+    } else {
+      empEl.innerHTML = data.employeeReport.map(e =>
+        '<tr>' +
+          '<td class="mono"><strong>' + e.idTag + '</strong></td>' +
+          '<td>' + e.label + '</td>' +
+          '<td>' + e.sessionCount + ' 次</td>' +
+          '<td><strong>' + e.totalKwh.toFixed(2) + ' kWh</strong></td>' +
+          '<td>' + fen(e.estElecFen) + '</td>' +
+          '<td class="muted">' + new Date(e.lastChargedAt).toLocaleString() + '</td>' +
+        '</tr>'
+      ).join("");
     }
   }
 
   function selectBrush(p) {
     activeBrush = p;
-    periods.forEach(item => {
-      document.getElementById("brush_" + item).classList.toggle("active", item === p);
-    });
+    periods.forEach(item => document.getElementById("brush_" + item).classList.toggle("active", item === p));
   }
 
   function formatSlotTime(idx) {
     const h = String(Math.floor(idx / 2)).padStart(2, "0");
-    const m = idx % 2 === 0 ? "00" : "30";
-    return h + ":" + m;
+    return h + ":" + (idx % 2 === 0 ? "00" : "30");
   }
 
   function getPeriodPricesLi() {
     const map = {};
     periods.forEach(p => {
-      const elec = Math.max(0, Math.round((Number(document.getElementById("p_" + p + "_elec").value) || 0) * 1000));
-      const svc = Math.max(0, Math.round((Number(document.getElementById("p_" + p + "_svc").value) || 0) * 1000));
-      map[p] = { elecPriceLi: elec, svcPriceLi: svc };
+      map[p] = {
+        elecPriceLi: Math.max(0, Math.round((Number(document.getElementById("p_" + p + "_elec").value) || 0) * 1000)),
+        svcPriceLi: Math.max(0, Math.round((Number(document.getElementById("p_" + p + "_svc").value) || 0) * 1000))
+      };
     });
     return map;
   }
@@ -357,8 +528,7 @@ export function renderOpsDashboardHtml(): string {
   function syncPeriodPrices() {
     const priceMap = getPeriodPricesLi();
     editorSlots = editorSlots.map((s, idx) => ({
-      slot: idx,
-      period: s.period,
+      slot: idx, period: s.period,
       elecPriceLi: priceMap[s.period].elecPriceLi,
       svcPriceLi: priceMap[s.period].svcPriceLi
     }));
@@ -368,8 +538,7 @@ export function renderOpsDashboardHtml(): string {
   function paintSlot(idx) {
     const priceMap = getPeriodPricesLi();
     editorSlots[idx] = {
-      slot: idx,
-      period: activeBrush,
+      slot: idx, period: activeBrush,
       elecPriceLi: priceMap[activeBrush].elecPriceLi,
       svcPriceLi: priceMap[activeBrush].svcPriceLi
     };
@@ -382,34 +551,28 @@ export function renderOpsDashboardHtml(): string {
     editorSlots.forEach(s => { counts[s.period] = (counts[s.period] || 0) + 1; });
 
     periods.forEach(p => {
-      const sumYuan = ((priceMap[p].elecPriceLi + priceMap[p].svcPriceLi) / 1000).toFixed(3);
-      document.getElementById("p_" + p + "_sum").textContent = "¥" + sumYuan;
+      document.getElementById("p_" + p + "_sum").textContent = "¥" + ((priceMap[p].elecPriceLi + priceMap[p].svcPriceLi) / 1000).toFixed(3);
       document.getElementById("p_" + p + "_cnt").textContent = counts[p] + " 格 (" + (counts[p] * 0.5).toFixed(1) + "h)";
     });
 
-    const grid = document.getElementById("slotGrid");
-    grid.innerHTML = editorSlots.map((s, idx) => {
+    document.getElementById("slotGrid").innerHTML = editorSlots.map((s, idx) => {
       const totalYuan = ((s.elecPriceLi + s.svcPriceLi) / 1000).toFixed(2);
-      return '<div class="slot-cell p-' + s.period + '" ' +
-        'onmousedown="isMouseDown=true;paintSlot(' + idx + ')" ' +
-        'onmouseenter="if(isMouseDown)paintSlot(' + idx + ')">' +
-        '<div class="slot-time">' + formatSlotTime(idx) + '</div>' +
-        '<div class="slot-price">¥' + totalYuan + '</div>' +
-      '</div>';
+      return '<div class="slot-cell p-' + s.period + '" onmousedown="isMouseDown=true;paintSlot(' + idx + ')" onmouseenter="if(isMouseDown)paintSlot(' + idx + ')">' +
+        '<div class="slot-time">' + formatSlotTime(idx) + '</div><div class="slot-price">¥' + totalYuan + '</div></div>';
     }).join("");
   }
 
   function updateB2bPreview() {
     const minPer = Number(document.getElementById("cfgMinPerChargerYuan").value) || 0;
     const rate = Number(document.getElementById("cfgB2bRateYuan").value) || 0.15;
-    const tenMin = (minPer * 10).toFixed(2);
     const threshold = rate > 0 ? ((minPer * 10) / rate).toFixed(1) : "0";
     document.getElementById("b2bRuleHint").innerHTML =
-      '<strong>10 桩标准场站测算：</strong>全场月保底 <strong>¥' + tenMin + '</strong>，当月总电量超过 <strong>' + threshold + ' 度</strong> 后自动切换按 <strong>¥' + rate.toFixed(2) + '/度</strong> 实结。';
+      '<strong>10 桩标准场站测算：</strong>全场月保底 <strong>¥' + (minPer * 10).toFixed(2) + '</strong>，超过 <strong>' + threshold + ' 度</strong> 后按 <strong>¥' + rate.toFixed(2) + '/度</strong> 实结。';
   }
 
   async function loadTariffEditor() {
     const res = await fetch("/api/ops/tariff?orgId=" + encodeURIComponent(currentOrgId));
+    if (res.status === 401) { window.location.href = "/ops/login"; return; }
     const cfg = await res.json();
     const t = cfg.tariff;
     const r = cfg.rules;
@@ -419,29 +582,21 @@ export function renderOpsDashboardHtml(): string {
     document.getElementById("saveMsg").textContent = "";
 
     const defaults = {
-      valley: { elec: 0.317, svc: 0.20 },
-      flat: { elec: 0.679, svc: 0.20 },
-      peak: { elec: 1.088, svc: 0.20 },
-      super_peak: { elec: 1.360, svc: 0.20 }
+      valley: { elec: 0.317, svc: 0.20 }, flat: { elec: 0.679, svc: 0.20 },
+      peak: { elec: 1.088, svc: 0.20 }, super_peak: { elec: 1.360, svc: 0.20 }
     };
     periods.forEach(p => {
       const found = t.slots.find(s => s.period === p);
-      if (found) {
-        defaults[p].elec = found.elecPriceLi / 1000;
-        defaults[p].svc = found.svcPriceLi / 1000;
-      }
+      if (found) { defaults[p].elec = found.elecPriceLi / 1000; defaults[p].svc = found.svcPriceLi / 1000; }
       document.getElementById("p_" + p + "_elec").value = defaults[p].elec.toFixed(3);
       document.getElementById("p_" + p + "_svc").value = defaults[p].svc.toFixed(2);
     });
 
     editorSlots = t.slots.map(s => ({ ...s }));
     document.getElementById("cfgSafetyYuan").value = (r.safetyBufferFen / 100).toFixed(2);
+    document.getElementById("cfgHostSharePct").value = r.hostSharePct ?? 30;
+    document.getElementById("cfgWxFeePct").value = ((r.wxFeeRateBp ?? 60) / 100).toFixed(2);
     document.getElementById("cfgFlatFeeYuan").value = (t.flatFeeFen / 100).toFixed(2);
-    document.getElementById("cfgIdleGraceMin").value = Math.round(t.idleGraceSec / 60);
-    document.getElementById("cfgIdlePriceYuan").value = (t.idlePricePerMinLi / 1000).toFixed(2);
-    document.getElementById("cfgIdleCapYuan").value = (t.idleCapFen / 100).toFixed(2);
-    document.getElementById("cfgIdleFreeStart").value = t.idleFreeStartHour;
-    document.getElementById("cfgIdleFreeEnd").value = t.idleFreeEndHour;
     document.getElementById("cfgMinPerChargerYuan").value = (r.minFeePerChargerFen / 100).toFixed(0);
     document.getElementById("cfgB2bRateYuan").value = (r.b2bUnitRateLi / 1000).toFixed(2);
 
@@ -454,15 +609,10 @@ export function renderOpsDashboardHtml(): string {
     if (type === "meizhou_b2c" || type === "meizhou_b2b") {
       const svc = type === "meizhou_b2c" ? "0.20" : "0.15";
       document.getElementById("cfgName").value = type === "meizhou_b2c" ? "梅州工商业48时段(B2C标准)" : "梅州单位内部48时段(B2B托管)";
-      document.getElementById("p_valley_elec").value = "0.317";
-      document.getElementById("p_valley_svc").value = svc;
-      document.getElementById("p_flat_elec").value = "0.679";
-      document.getElementById("p_flat_svc").value = svc;
-      document.getElementById("p_peak_elec").value = "1.088";
-      document.getElementById("p_peak_svc").value = svc;
-      document.getElementById("p_super_peak_elec").value = "1.360";
-      document.getElementById("p_super_peak_svc").value = svc;
-
+      document.getElementById("p_valley_elec").value = "0.317"; document.getElementById("p_valley_svc").value = svc;
+      document.getElementById("p_flat_elec").value = "0.679"; document.getElementById("p_flat_svc").value = svc;
+      document.getElementById("p_peak_elec").value = "1.088"; document.getElementById("p_peak_svc").value = svc;
+      document.getElementById("p_super_peak_elec").value = "1.360"; document.getElementById("p_super_peak_svc").value = svc;
       const priceMap = getPeriodPricesLi();
       editorSlots = Array.from({ length: 48 }, (_, slot) => {
         const h = Math.floor(slot / 2);
@@ -473,14 +623,10 @@ export function renderOpsDashboardHtml(): string {
       });
     } else if (type === "flat_single") {
       document.getElementById("cfgName").value = "全天单一一口价(1.00元/度)";
-      document.getElementById("p_flat_elec").value = "0.700";
-      document.getElementById("p_flat_svc").value = "0.30";
+      document.getElementById("p_flat_elec").value = "0.700"; document.getElementById("p_flat_svc").value = "0.30";
       const priceMap = getPeriodPricesLi();
       editorSlots = Array.from({ length: 48 }, (_, slot) => ({
-        slot,
-        period: "flat",
-        elecPriceLi: priceMap.flat.elecPriceLi,
-        svcPriceLi: priceMap.flat.svcPriceLi
+        slot, period: "flat", elecPriceLi: priceMap.flat.elecPriceLi, svcPriceLi: priceMap.flat.svcPriceLi
       }));
     }
     renderSlotGrid();
@@ -493,13 +639,10 @@ export function renderOpsDashboardHtml(): string {
       name: document.getElementById("cfgName").value.trim(),
       slots: editorSlots,
       flatFeeFen: Math.round((Number(document.getElementById("cfgFlatFeeYuan").value) || 0) * 100),
-      idleGraceSec: Math.round((Number(document.getElementById("cfgIdleGraceMin").value) || 0) * 60),
-      idlePricePerMinLi: Math.round((Number(document.getElementById("cfgIdlePriceYuan").value) || 0) * 1000),
-      idleCapFen: Math.round((Number(document.getElementById("cfgIdleCapYuan").value) || 0) * 100),
-      idleFreeStartHour: Number(document.getElementById("cfgIdleFreeStart").value) || 22,
-      idleFreeEndHour: Number(document.getElementById("cfgIdleFreeEnd").value) || 8,
       rules: {
         safetyBufferFen: Math.round((Number(document.getElementById("cfgSafetyYuan").value) || 0) * 100),
+        hostSharePct: Number(document.getElementById("cfgHostSharePct").value) || 30,
+        wxFeeRateBp: Math.round((Number(document.getElementById("cfgWxFeePct").value) || 0.6) * 100),
         minFeePerChargerFen: Math.round((Number(document.getElementById("cfgMinPerChargerYuan").value) || 0) * 100),
         b2bUnitRateLi: Math.round((Number(document.getElementById("cfgB2bRateYuan").value) || 0.15) * 1000)
       }
@@ -598,23 +741,82 @@ export function renderOpsDashboardHtml(): string {
     const cCount = document.getElementById("siteChargers").value || 10;
     const extra = document.getElementById("extraKwh").value || 0;
     const res = await fetch("/api/ops/overview?orgId=" + encodeURIComponent(currentOrgId) + "&chargerCount=" + cCount + "&extraKwh=" + extra);
+    if (res.status === 401) { window.location.href = "/ops/login"; return; }
     const data = await res.json();
 
-    // 动态同步租户下拉框选项
-    if (Array.isArray(data.organizations)) {
-      const sel = document.getElementById("orgSelector");
+    // 同步登录身份与租户权限（甲方锁定场站，总控可切换）
+    currentOrgId = data.orgId;
+    document.getElementById("userBadge").textContent = "👤 " + data.user.displayName;
+    document.getElementById("kpiOrgSub").textContent = "租户: " + currentOrgId;
+    document.getElementById("csvExportLink").href = "/api/sessions/export.csv?orgId=" + encodeURIComponent(currentOrgId);
+
+    const sel = document.getElementById("orgSelector");
+    const lockedBadge = document.getElementById("lockedOrgBadge");
+    if (data.user.role === "super_admin") {
+      sel.classList.remove("hidden");
+      lockedBadge.classList.add("hidden");
       const existingIds = Array.from(sel.options).map(o => o.value).join(",");
       const newIds = data.organizations.map(o => o.id).join(",");
       if (existingIds !== newIds) {
         sel.innerHTML = data.organizations.map(o => '<option value="' + o.id + '">' + o.name + '</option>').join("");
-        sel.value = currentOrgId;
       }
+      sel.value = currentOrgId;
+    } else {
+      sel.classList.add("hidden");
+      lockedBadge.classList.remove("hidden");
+      lockedBadge.textContent = "🔒 " + data.siteName;
     }
 
     if (data.currentSlot && data.tariffMeta) {
       const s = data.currentSlot;
       document.getElementById("slotBadge").textContent =
         "v" + data.tariffMeta.version + " · 时段 #" + s.slot + " (" + (periodName[s.period] || s.period) + ") · 电" + (s.elecPriceLi/1000).toFixed(3) + " + 服" + (s.svcPriceLi/1000).toFixed(2) + " 元/度";
+    }
+
+    // 负载均衡看板
+    const lb = data.loadBalance;
+    if (lb) {
+      if (!lbInputsInitialized) {
+        document.getElementById("lbMaxKw").value = lb.siteMaxPowerKw;
+        document.getElementById("lbEnabled").checked = lb.enabled;
+        lbInputsInitialized = true;
+      }
+      const pct = Math.min(100, Math.round((lb.estimatedTotalKw / Math.max(1, lb.siteMaxPowerKw)) * 100));
+      const bar = document.getElementById("lbBar");
+      bar.style.width = pct + "%";
+      bar.classList.toggle("throttled", lb.throttled);
+
+      const pill = document.getElementById("lbStatusPill");
+      if (!lb.enabled) {
+        pill.className = "pill pill-err";
+        pill.textContent = "已关闭限流（无跳闸保护）";
+      } else if (lb.throttled) {
+        pill.className = "pill pill-warn";
+        pill.textContent = "⚡ 防跳闸限流中：单桩 " + lb.targetAmpsPerCharger + "A";
+      } else {
+        pill.className = "pill pill-ok";
+        pill.textContent = "功率充裕：满速 32A";
+      }
+      document.getElementById("lbSummary").textContent =
+        "当前在充 " + lb.activeChargerCount + " 台 · 实时总功率 " + lb.estimatedTotalKw.toFixed(1) + " kW / 配电红线 " + lb.siteMaxPowerKw + " kW（单桩配额 " + lb.targetAmpsPerCharger + "A）";
+    }
+
+    // 故障告警横幅
+    const faulted = data.chargers.filter(cp => cp.connectors && cp.connectors[1] && cp.connectors[1].status === "Faulted");
+    const banner = document.getElementById("faultBanner");
+    if (faulted.length) {
+      banner.classList.remove("hidden");
+      document.getElementById("faultList").innerHTML = faulted.map(cp =>
+        '<div class="row" style="justify-content:space-between;background:#fff;padding:8px 12px;border-radius:8px;margin-top:6px;">' +
+          '<span><strong>' + cp.chargePointId + '</strong> · 枪口状态 <span class="pill pill-err">Faulted (过温/急停)</span></span>' +
+          '<div class="row">' +
+            '<button class="btn btn-warn btn-sm" onclick="remoteUnlock(\\'' + cp.chargePointId + '\\')">🔓 远程解锁枪口</button>' +
+            '<button class="btn btn-danger btn-sm" onclick="remoteReset(\\'' + cp.chargePointId + '\\')">🔄 远程软重启急救</button>' +
+          '</div>' +
+        '</div>'
+      ).join("");
+    } else {
+      banner.classList.add("hidden");
     }
 
     const onlineCount = data.chargers.filter(c => c.online).length;
@@ -632,24 +834,30 @@ export function renderOpsDashboardHtml(): string {
         "梅州 B2B 全场打包月度账单模拟（" + (data.rules.minFeePerChargerFen / 100).toFixed(0) + "元/桩保底 · 超额按" + (data.rules.b2bUnitRateLi / 1000).toFixed(2) + "元/度）";
     }
 
-    // 充电桩卡片（带手机 H5 与二维码入口）
+    // 充电桩卡片
     const cEl = document.getElementById("chargerList");
     if (!data.chargers.length) {
       cEl.innerHTML = '<div class="muted">当前场站 (' + currentOrgId + ') 暂无连接设备。可使用 ORG_ID=' + currentOrgId + ' 启动群控模拟器接入。</div>';
     } else {
       cEl.innerHTML = data.chargers.map(cp => {
         const conn1 = cp.connectors && cp.connectors[1] ? cp.connectors[1].status : "Unknown";
+        const isFault = conn1 === "Faulted";
         const h5Url = "/m/pay/" + encodeURIComponent(cp.chargePointId) + "?orgId=" + encodeURIComponent(currentOrgId);
-        return '<div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;">' +
+        const powerBadge = cp.livePowerKw > 0
+          ? ' <span class="pill ' + (cp.allocatedAmps < 32 ? 'pill-warn' : 'pill-ok') + '">' + cp.allocatedAmps + 'A · ' + cp.livePowerKw + 'kW</span>'
+          : '';
+        return '<div style="border:1.5px solid ' + (isFault ? '#FCA5A5' : 'var(--border)') + ';background:' + (isFault ? '#FEF2F2' : '#fff') + ';border-radius:8px;padding:12px;margin-bottom:10px;">' +
           '<div class="row" style="justify-content:space-between;margin-bottom:8px;">' +
             '<strong>' + cp.chargePointId + '</strong>' +
-            '<span>' + (cp.online ? '<span class="pill pill-ok">在线</span>' : '<span class="pill pill-err">离线</span>') + ' <span class="pill pill-blue">' + conn1 + '</span></span>' +
+            '<span>' + (cp.online ? '<span class="pill pill-ok">在线</span>' : '<span class="pill pill-err">离线</span>') +
+            ' <span class="pill ' + (isFault ? 'pill-err' : 'pill-blue') + '">' + conn1 + '</span>' + powerBadge + '</span>' +
           '</div>' +
           '<div class="row">' +
-            '<a class="btn btn-green btn-sm" href="' + h5Url + '" target="_blank">📱 打开扫码 H5</a>' +
+            '<a class="btn btn-green btn-sm" href="' + h5Url + '" target="_blank">📱 扫码 H5</a>' +
             '<button class="btn btn-outline btn-sm" onclick="openQrModal(\\'' + cp.chargePointId + '\\')">二维码</button>' +
-            '<button class="btn btn-sm" onclick="prepay(\\'' + cp.chargePointId + '\\', 10)">后台直测 ¥10</button>' +
-            '<button class="btn btn-outline btn-sm" onclick="prepay(\\'' + cp.chargePointId + '\\', 50)">¥50</button>' +
+            '<button class="btn btn-sm" onclick="prepay(\\'' + cp.chargePointId + '\\', 10)">直测 ¥10</button>' +
+            '<button class="btn btn-outline btn-sm" onclick="remoteUnlock(\\'' + cp.chargePointId + '\\')">解锁</button>' +
+            '<button class="btn btn-outline btn-sm" onclick="remoteReset(\\'' + cp.chargePointId + '\\')">重启</button>' +
           '</div>' +
         '</div>';
       }).join("");
@@ -658,7 +866,7 @@ export function renderOpsDashboardHtml(): string {
     // 订单表
     const oEl = document.getElementById("orderRows");
     if (!data.orders.length) {
-      oEl.innerHTML = '<tr><td colspan="5" class="muted">点击左侧「📱 打开扫码 H5」体验完整车主扫码支付流程</td></tr>';
+      oEl.innerHTML = '<tr><td colspan="5" class="muted">点击左侧「📱 扫码 H5」体验车主扫码支付流程</td></tr>';
     } else {
       oEl.innerHTML = data.orders.map(o => {
         const remain = Math.max(0, o.prepaidFen - o.actualFen);
@@ -732,6 +940,8 @@ export function renderOpsDashboardHtml(): string {
         '</tr>';
       }).join("");
     }
+
+    if (currentTab === "reports") loadReports();
   }
 
   refresh();

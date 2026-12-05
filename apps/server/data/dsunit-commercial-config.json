@@ -1,0 +1,320 @@
+{
+  "byOrg": {
+    "default-org": {
+      "tariff": {
+        "tariffId": "tariff-meizhou-default",
+        "version": 1,
+        "name": "梅州工商业48时段(B2C标准)",
+        "timezoneOffsetMinutes": 480,
+        "slots": [
+          {
+            "slot": 0,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 1,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 2,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 3,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 4,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 5,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 6,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 7,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 8,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 9,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 10,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 11,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 12,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 13,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 14,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 15,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 16,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 17,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 18,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 19,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 20,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 21,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 22,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 23,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 24,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 25,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 26,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 27,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 28,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 29,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 30,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 31,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 32,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 33,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 34,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 35,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 36,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 37,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 38,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 39,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 40,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 41,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 42,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 43,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 44,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 45,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 46,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          },
+          {
+            "slot": 47,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 200
+          }
+        ],
+        "timeStepSec": 0,
+        "timeStepPriceLi": 0,
+        "idleGraceSec": 1800,
+        "idlePricePerMinLi": 0,
+        "idleCapFen": 2000,
+        "idleFreeStartHour": 22,
+        "idleFreeEndHour": 8,
+        "flatFeeFen": 0
+      },
+      "rules": {
+        "safetyBufferFen": 300,
+        "minFeePerChargerFen": 5000,
+        "b2bUnitRateLi": 150,
+        "siteMaxPowerKw": 21,
+        "loadBalanceEnabled": true,
+        "wxFeeRateBp": 60,
+        "hostSharePct": 30
+      },
+      "updatedAt": "2026-12-05T23:50:06.982Z"
+    }
+  }
+}
