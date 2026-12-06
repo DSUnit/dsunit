@@ -1,0 +1,12 @@
+:80 {
+	@ocpp path /ocpp/*
+	reverse_proxy @ocpp app:{$PORT:3000}
+	reverse_proxy app:{$PORT:3000}
+}
+
+# For production with public DNS, publish ports 80 and 443 in docker-compose.yml
+# and replace :80 with dsunit.cn. Caddy will automatically issue and renew HTTPS:
+#
+# dsunit.cn {
+#     reverse_proxy app:{$PORT:3000}
+# }
