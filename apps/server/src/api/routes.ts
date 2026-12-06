@@ -4,7 +4,6 @@ import type { OcppGateway } from "../gateway/ocpp-gateway.js";
 import type { TraceInspector } from "../inspector/trace-stream.js";
 import type { AuthMode, StorageRepository } from "../storage/types.js";
 import { AuthSessionStore, installPartnerApiGuard } from "./auth-session.js";
-import { DEBUG_CONSOLE_HTML } from "./debug-ui.js";
 import { hasWebBuild, readWebIndex } from "../web-frontend.js";
 
 export function createApiApp(
@@ -17,7 +16,9 @@ export function createApiApp(
   installPartnerApiGuard(app, authSessions);
 
   app.get("/", (c) =>
-    hasWebBuild() ? c.html(readWebIndex()) : c.html(DEBUG_CONSOLE_HTML)
+    hasWebBuild()
+      ? c.html(readWebIndex())
+      : c.json({ status: "ok", service: "dsunit-server" })
   );
 
   app.get("/health", (c) =>

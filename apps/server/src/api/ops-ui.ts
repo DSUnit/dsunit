@@ -800,7 +800,7 @@ ${isPlatformAdmin ? `<!-- 弹窗 2: 登记新桩 -->
     if (!cp) return;
     const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = wsProto + "//" + window.location.host + "/ocpp/1.6/" + encodeURIComponent(currentOrgId) + "/" + encodeURIComponent(cp.chargePointId);
-    const simCmd = "OCPP_URL=ws://localhost:3000/ocpp/1.6/" + currentOrgId + "/" + cp.chargePointId + " npx tsx apps/server/src/simulator/meizhou-7kw-sim.ts";
+    const simCmd = "OCPP_URL=ws://localhost:3000/ocpp/1.6/" + currentOrgId + "/" + cp.chargePointId + " npx tsx apps/server/src/simulator/meizhou-fleet-sim.ts";
 
     document.getElementById("provMeta").textContent =
       "场站：" + currentSiteName + " | 桩号：" + cp.chargePointId + " | 车位：" + cp.spotLabel + " (" + cp.model + " · " + cp.ratedKw + "kW)";
