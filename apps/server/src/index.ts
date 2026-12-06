@@ -6,9 +6,14 @@ import { AuthSessionStore } from "./api/auth-session.js";
 import { DefaultPowerArbiter, LocalAuthResolver } from "./engine/auth-power.js";
 import { InMemoryEventBus } from "./engine/event-bus.js";
 import { OcppGateway } from "./gateway/ocpp-gateway.js";
+import { LabOcppGateway } from "./gateway/lab-ocpp-gateway.js";
 import { TraceInspector } from "./inspector/trace-stream.js";
+import { mountLabRoutes } from "./api/lab-routes.js";
 import { JsonFileRepository } from "./storage/json-repository.js";
+import { JsonLabRepository } from "./storage/lab-json-repository.js";
+import { PostgresLabRepository } from "./storage/lab-postgres-repository.js";
 import { PostgresRepository } from "./storage/postgres-repository.js";
+import type { LabRepository } from "./storage/lab-types.js";
 import type { StorageRepository } from "./storage/types.js";
 import { mountCommercialRoutes } from "./billing/commercial-bridge.js";
 
@@ -23,6 +28,10 @@ async function main() {
     ? new PostgresRepository(databaseUrl)
     : new JsonFileRepository(dataFile);
   await repo.init();
+  const labRepo: LabRepository = databaseUrl
+    ? new PostgresLabRepository(databaseUrl)
+    : new JsonLabRepository(process.env.LAB_DATA_FILE ?? `${dataFile}.lab.json`);
+  await labRepo.init();
 
   const eventBus = new InMemoryEventBus();
   const inspector = new TraceInspector(repo);
@@ -32,6 +41,7 @@ async function main() {
     maxChargersPerOrg,
     electricityRate,
   });
+  const labGateway = new LabOcppGateway(labRepo);
 
   // Wire default authorization resolver & community vendor quirks
   gateway.registerAuthResolver(new LocalAuthResolver(repo));
@@ -56,6 +66,7 @@ async function main() {
 
   const authSessions = new AuthSessionStore();
   const app = createApiApp(repo, gateway, inspector, authSessions);
+  mountLabRoutes(app, labRepo, labGateway, authSessions);
   mountCommercialRoutes(app, repo, gateway, eventBus, authSessions);
 
   const server = serve({
@@ -63,11 +74,14 @@ async function main() {
     port,
   });
 
-  if (repo instanceof PostgresRepository) {
+  if (repo instanceof PostgresRepository || labRepo instanceof PostgresLabRepository) {
     const close = () => {
       server.close(() => {
-        void repo.close().catch((error: unknown) => {
-          console.error("Failed to close PostgreSQL connection pool:", error);
+        void Promise.all([
+          repo instanceof PostgresRepository ? repo.close() : Promise.resolve(),
+          labRepo.close?.() ?? Promise.resolve(),
+        ]).catch((error: unknown) => {
+          console.error("Failed to close PostgreSQL connection pools:", error);
           process.exitCode = 1;
         });
       });
@@ -77,11 +91,20 @@ async function main() {
   }
 
   (server as HttpServer).on("upgrade", (request, socket, head) => {
+    if (request.url?.startsWith("/ocpp-lab/1.6/")) {
+      void labGateway.handleUpgrade(request, socket, head).catch((error: unknown) => {
+        console.error("[LabOCPP] WebSocket upgrade failed:", error);
+        socket.write("HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n");
+        socket.destroy();
+      });
+      return;
+    }
     gateway.handleUpgrade(request, socket, head);
   });
 
   console.info(`DSUnit v0.1 server listening on http://localhost:${port}`);
   console.info(`OCPP 1.6J endpoint: ws://localhost:${port}/ocpp/1.6/{orgId}/{cpId}`);
+  console.info(`OCPP Lab endpoint: ws://localhost:${port}/ocpp-lab/1.6/{sessionId}/{cpId}`);
 }
 
 main().catch((err) => {

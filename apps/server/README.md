@@ -38,6 +38,37 @@ When `DATABASE_URL` is set, the server creates its PostgreSQL tables on startup 
 charger, session, RFID, work-order, payment, refund, and commercial configuration data. Without
 it, the server continues to use the JSON repository for local development and tests.
 
+## OEM Protocol Test Lab
+
+The Lab runs on a separate OCPP endpoint and never creates production charger or charging-session
+records. Create an isolated test session with:
+
+```http
+POST /api/lab/sessions
+Content-Type: application/json
+
+{"vendor":"Example OEM","model":"AC-01","firmwareVersion":"1.0.0"}
+```
+
+The response contains a session-specific `websocketUrl`. Connect with OCPP 1.6J and run the
+`BootNotification`, `Heartbeat`, `Authorize`, `StartTransaction`, and `MeterValues` tests. The
+server can actively test `SetChargingProfile` and `Reset` by calling
+`POST /api/lab/sessions/:id/commands` with `{"action":"Reset"}` or
+`{"action":"SetChargingProfile"}` (custom OCPP payloads are also accepted). Session details and
+the seven-case pass rate are available at `GET /api/lab/sessions/:id`.
+
+Submit a test result to create an immutable report snapshot:
+`POST /api/lab/sessions/:id/submit`. Reports are reviewed by the super administrator through
+`GET /api/ops/lab-reports` and
+`POST /api/ops/lab-reports/:id/review` with `{"decision":"approve","comment":"..."}` or
+`{"decision":"reject","comment":"..."}`. Reviews are append-only audit entries; the report
+snapshot and its SHA-256 integrity hash are not updated.
+
+With JSON persistence, Lab state is written to `LAB_DATA_FILE` or
+`<DATA_FILE>.lab.json`, independently of production state. With PostgreSQL, Lab sessions,
+reports, and immutable review history use dedicated `lab_sessions`, `lab_reports`, and
+`lab_report_audits` tables.
+
 ## Service Work Orders
 
 The demo electrician account is `partner_mz` / `123456`. It uses the normal

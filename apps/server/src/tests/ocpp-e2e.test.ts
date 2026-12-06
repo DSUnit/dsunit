@@ -197,6 +197,78 @@ class VirtualCharger {
   }
 }
 
+class LabCharger {
+  private readonly ws: WebSocket;
+  private readonly pendingCalls = new Map<string, PendingCall>();
+  readonly serverActions: string[] = [];
+  readonly ready: Promise<void>;
+
+  constructor(url: string) {
+    this.ws = new WebSocket(url, "ocpp1.6");
+    this.ws.on("message", (raw) => {
+      const frame = JSON.parse(raw.toString()) as unknown[];
+      if (frame[0] === 3) {
+        const pending = this.pendingCalls.get(String(frame[1]));
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        this.pendingCalls.delete(String(frame[1]));
+        pending.resolve((frame[2] ?? {}) as JsonRecord);
+        return;
+      }
+      if (frame[0] !== 2) return;
+      this.serverActions.push(String(frame[2]));
+      this.ws.send(JSON.stringify([3, frame[1], { status: "Accepted" }]));
+    });
+    this.ws.on("error", (error) => {
+      for (const pending of this.pendingCalls.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(error);
+      }
+      this.pendingCalls.clear();
+    });
+    this.ready = new Promise<void>((resolve, reject) => {
+      this.ws.once("open", resolve);
+      this.ws.once("error", reject);
+    });
+  }
+
+  async connect(): Promise<void> {
+    await this.ready;
+  }
+
+  call(action: string, payload: JsonRecord): Promise<JsonRecord> {
+    const messageId = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingCalls.delete(messageId);
+        reject(new Error(`Timed out waiting for Lab ${action} response`));
+      }, 5000);
+      this.pendingCalls.set(messageId, { resolve, reject, timer });
+      this.ws.send(JSON.stringify([2, messageId, action, payload]), (error) => {
+        if (!error) return;
+        clearTimeout(timer);
+        this.pendingCalls.delete(messageId);
+        reject(error);
+      });
+    });
+  }
+
+  async close(): Promise<void> {
+    if (this.ws.readyState === WebSocket.CLOSED) return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.ws.terminate();
+        resolve();
+      }, 1000);
+      this.ws.once("close", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      this.ws.close();
+    });
+  }
+}
+
 async function reservePort(): Promise<number> {
   const probe = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -459,6 +531,115 @@ describe("OCPP 1.6J end-to-end flows", () => {
       await charger.close();
     }
   }, 15_000);
+
+  it("runs isolated Lab OCPP checks, creates immutable reports, and supports both audit decisions", async () => {
+    const created = await requestJson("/api/lab/sessions", {
+      vendor: "DSUnit Lab OEM",
+      model: "Lab Charger One",
+      firmwareVersion: "2.4.1",
+    });
+    const sessionId = String(created.id);
+    const chargePointId = String(created.chargePointId);
+    expect(created.websocketUrl).toContain(
+      `/ocpp-lab/1.6/${sessionId}/${chargePointId}`
+    );
+
+    const charger = new LabCharger(String(created.websocketUrl));
+    try {
+      await charger.connect();
+      await charger.call("BootNotification", {
+        chargePointVendor: "DSUnit Lab OEM",
+        chargePointModel: "Lab Charger One",
+        firmwareVersion: "2.4.1",
+      });
+      await charger.call("Heartbeat", {});
+      await charger.call("Authorize", { idTag: "LAB-TAG-001" });
+      const started = await charger.call("StartTransaction", {
+        connectorId: 1,
+        idTag: "LAB-TAG-001",
+        meterStart: 1200,
+        timestamp: new Date().toISOString(),
+      });
+      expect((started.idTagInfo as JsonRecord).status).toBe("Accepted");
+      await charger.call("MeterValues", {
+        connectorId: 1,
+        transactionId: started.transactionId as number,
+        meterValue: [{ sampledValue: [{ value: "1350", measurand: "Energy.Active.Import.Register" }] }],
+      });
+
+      for (const action of ["SetChargingProfile", "Reset"]) {
+        const command = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}/commands`, {
+          method: "POST",
+          headers: {
+            cookie: authCookie,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ action }),
+        });
+        expect(command.status).toBe(200);
+      }
+      expect(charger.serverActions).toEqual(["SetChargingProfile", "Reset"]);
+
+      const labSessionResponse = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}`, {
+        headers: { cookie: authCookie },
+      });
+      const labSession = (await labSessionResponse.json()) as JsonRecord;
+      const cases = labSession.cases as Array<JsonRecord>;
+      expect(cases).toHaveLength(7);
+      expect(cases.every((testCase) => testCase.status === "PASSED")).toBe(true);
+      expect((labSession.messages as Array<JsonRecord>).some((message) => message.sha256)).toBe(true);
+
+      const productionChargersResponse = await fetch(`${baseUrl}/api/chargers`, {
+        headers: { cookie: authCookie },
+      });
+      const productionChargers = (await productionChargersResponse.json()) as Array<JsonRecord>;
+      expect(productionChargers.some((item) => item.chargePointId === chargePointId)).toBe(false);
+      const productionSessionsResponse = await fetch(`${baseUrl}/api/sessions`, {
+        headers: { cookie: authCookie },
+      });
+      const productionSessions = (await productionSessionsResponse.json()) as Array<JsonRecord>;
+      expect(productionSessions.some((item) => item.chargePointId === chargePointId)).toBe(false);
+
+      const submitted = await requestJson(`/api/lab/sessions/${sessionId}/submit`, {});
+      expect(submitted).toMatchObject({
+        status: "PENDING_AUDIT",
+        passRate: 100,
+        passedCount: 7,
+        totalCount: 7,
+      });
+      const integrityHash = submitted.integrityHash;
+      const duplicateSubmit = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}/submit`, {
+        method: "POST",
+      });
+      expect(duplicateSubmit.status).toBe(409);
+
+      const unauthenticatedReports = await fetch(`${baseUrl}/api/ops/lab-reports`);
+      expect(unauthenticatedReports.status).toBe(401);
+      const approved = await requestJson(`/api/ops/lab-reports/${submitted.id}/review`, {
+        decision: "approve",
+        comment: "All seven protocol checks passed.",
+      });
+      expect(approved).toMatchObject({
+        status: "APPROVED",
+        integrityHash,
+        audits: [expect.objectContaining({ comment: "All seven protocol checks passed." })],
+      });
+    } finally {
+      await charger.close();
+    }
+
+    const rejectedSession = await requestJson("/api/lab/sessions", {
+      vendor: "DSUnit Lab OEM",
+      model: "Lab Charger Two",
+      firmwareVersion: "1.0",
+    });
+    const pending = await requestJson(`/api/lab/sessions/${rejectedSession.id}/submit`, {});
+    const rejected = await requestJson(`/api/ops/lab-reports/${pending.id}/review`, {
+      decision: "reject",
+      comment: "MeterValues evidence is incomplete.",
+    });
+    expect(rejected.status).toBe("REJECTED");
+  }, 20_000);
 
   it("authenticates the demo partner and isolates the complete work-order flow", async () => {
     const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
