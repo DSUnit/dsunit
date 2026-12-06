@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import type { Context, Hono } from "hono";
 import type { EventBus } from "@dsunit/ocpp-core";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
-import type { StorageRepository } from "../storage/types.js";
+import type { CardBillingMode, StorageRepository } from "../storage/types.js";
 import type { TariffSnapshot, TariffSlotRule } from "../db/schema.js";
 import {
   applyMeterSample,
@@ -98,6 +98,16 @@ interface FrozenSessionSnapshot {
   meterStopWh: number;
   stoppedAt: string;
   stopReason: string;
+}
+
+interface ActiveCardSessionTracker {
+  organizationId: string;
+  chargePointId: string;
+  tagId: string;
+  tariffSnapshot: TariffSnapshot;
+  lastActualFen: number;
+  autoStopTriggered: boolean;
+  settled: boolean;
 }
 
 interface OpsUserAccount {
@@ -285,6 +295,7 @@ export function mountCommercialRoutes(
   const txToOrderNo = new Map<number, string>();
   const accumulators = new Map<number, BillingSliceAccumulator>();
   const frozenSessions = new Map<number, FrozenSessionSnapshot>();
+  const cardSessions = new Map<number, ActiveCardSessionTracker>();
   const startTimers = new Map<string, NodeJS.Timeout>();
   const stopTimers = new Map<string, NodeJS.Timeout>();
   const authSessions = new Map<string, AuthSession>();
@@ -337,6 +348,51 @@ export function mountCommercialRoutes(
 
   function getAllAccounts(): OpsUserAccount[] {
     return [...DEMO_ACCOUNTS, ...store.customAccounts];
+  }
+
+  // --- 结算储值/补贴卡扣款并释放并发锁 ---
+  function settlePrepaidCardSession(
+    transactionId: number,
+    finalActualFen: number,
+    stopReasonText: string
+  ): void {
+    const tracker = cardSessions.get(transactionId);
+    if (!tracker || tracker.settled) return;
+    tracker.settled = true;
+
+    const tag = repo.getIdTag(tracker.organizationId, tracker.tagId);
+    if (tag) {
+      const prevBalance = Math.round(Number(tag.balanceFen ?? 0));
+      const mode: CardBillingMode = tag.billingMode ?? "postpaid";
+      let nextBalance = prevBalance;
+
+      if (mode === "prepaid") {
+        const debitFen = Math.max(0, Math.min(prevBalance, Math.round(finalActualFen)));
+        nextBalance = Math.max(0, prevBalance - debitFen);
+        if (debitFen > 0) {
+          repo.appendRfidLedger({
+            id: `ldg-${Date.now()}-${transactionId}`,
+            organizationId: tracker.organizationId,
+            tagId: tag.tagId,
+            type: "CONSUME",
+            deltaFen: -debitFen,
+            balanceAfterFen: nextBalance,
+            refTxId: transactionId,
+            operator: "system_billing",
+            remark: `充电会话 #${transactionId} 扣减 (${stopReasonText})`,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      repo.upsertIdTag({
+        ...tag,
+        balanceFen: nextBalance,
+        activeTxId: null,
+      });
+    }
+
+    cardSessions.delete(transactionId);
   }
 
   // --- 动态负载均衡引擎（防跳闸，最低支持 6A / 1.5kW） ---
@@ -445,13 +501,33 @@ export function mountCommercialRoutes(
     stopTimers.set(order.outTradeNo, timer);
   }
 
-  // 1. 监听 session.started
+  // 1. 监听 session.started：绑定支付订单或储值卡会话 + 触发动态负载均衡
   eventBus.subscribe("session.started", async (evt) => {
-    const { transactionId, meterStartWh, externalRefId, connectorId } = evt.payload;
+    const { transactionId, meterStartWh, externalRefId, connectorId, idTag, triggerSource } = evt.payload;
     const acc = createAccumulator(meterStartWh, new Date(evt.occurredAt));
     accumulators.set(transactionId, acc);
 
     void rebalanceSiteLoad(evt.organizationId);
+
+    if (triggerSource === "rfid" && idTag) {
+      const orgCfg = getOrgConfig(evt.organizationId);
+      const tag = repo.getIdTag(evt.organizationId, idTag);
+      if (tag) {
+        repo.upsertIdTag({
+          ...tag,
+          activeTxId: transactionId,
+        });
+      }
+      cardSessions.set(transactionId, {
+        organizationId: evt.organizationId,
+        chargePointId: evt.chargePointId,
+        tagId: idTag.toUpperCase(),
+        tariffSnapshot: structuredClone(orgCfg.tariff),
+        lastActualFen: 0,
+        autoStopTriggered: false,
+        settled: false,
+      });
+    }
 
     if (!externalRefId) return;
     const order = orders.get(externalRefId);
@@ -481,7 +557,7 @@ export function mountCommercialRoutes(
     );
   });
 
-  // 2. 监听 session.meter_updated
+  // 2. 监听 session.meter_updated：实时切片计费 + 安全垫自动停机（扫码预付 & 储值卡双支持）
   eventBus.subscribe("session.meter_updated", async (evt) => {
     const { transactionId } = evt.payload;
     if (frozenSessions.has(transactionId)) return;
@@ -493,9 +569,11 @@ export function mountCommercialRoutes(
     const orgCfg = getOrgConfig(session.organizationId);
     const orderNo = txToOrderNo.get(transactionId);
     const order = orderNo ? orders.get(orderNo) : undefined;
-    const snapshot = order?.tariffSnapshot ?? orgCfg.tariff;
+    const cardTracker = cardSessions.get(transactionId);
+    const snapshot = order?.tariffSnapshot ?? cardTracker?.tariffSnapshot ?? orgCfg.tariff;
 
     const breakdown = applyMeterSample(acc, snapshot, session.lastMeterWh, new Date(evt.occurredAt));
+    const bufferFen = orgCfg.rules.safetyBufferFen;
 
     if (order) {
       order.totalEnergyWh = acc.totalEnergyWh;
@@ -503,7 +581,6 @@ export function mountCommercialRoutes(
       order.svcFeeFen = breakdown.svcFeeFen;
       order.actualFen = breakdown.totalFen;
 
-      const bufferFen = orgCfg.rules.safetyBufferFen;
       if (order.status === "CHARGING" && shouldTriggerLowBalanceStop(order.prepaidFen, breakdown.totalFen, bufferFen)) {
         order.status = "STOPPING";
         order.stopReason = "LOW_BALANCE_AUTO_STOP";
@@ -517,10 +594,30 @@ export function mountCommercialRoutes(
             order.status = "STALE_SESSION";
           });
       }
+    } else if (cardTracker) {
+      cardTracker.lastActualFen = breakdown.totalFen;
+      const tag = repo.getIdTag(session.organizationId, cardTracker.tagId);
+      if (
+        tag &&
+        (tag.billingMode ?? "postpaid") === "prepaid" &&
+        !cardTracker.autoStopTriggered &&
+        !session.stoppedAt &&
+        shouldTriggerLowBalanceStop(Number(tag.balanceFen ?? 0), breakdown.totalFen, bufferFen)
+      ) {
+        cardTracker.autoStopTriggered = true;
+        console.info(
+          `[CardBilling] Card ${cardTracker.tagId} hit safety buffer (bal=${tag.balanceFen} fen, used=${breakdown.totalFen} fen). Auto-stopping tx #${transactionId}...`
+        );
+        await gateway
+          .sendCommand(session.organizationId, session.chargePointId, "RemoteStopTransaction", {
+            transactionId,
+          })
+          .catch(() => undefined);
+      }
     }
   });
 
-  // 3. 监听 session.stopped
+  // 3. 监听 session.stopped：最终核算、卡片原子扣款与释放功率
   eventBus.subscribe("session.stopped", (evt) => {
     const { transactionId, meterStopWh, stopReason } = evt.payload;
     void rebalanceSiteLoad(evt.organizationId);
@@ -534,11 +631,22 @@ export function mountCommercialRoutes(
         session.stopReason = frozen.stopReason;
         repo.upsertSession(session);
       }
+      const cardTracker = cardSessions.get(transactionId);
+      const finalFen = cardTracker?.lastActualFen ?? 0;
+      settlePrepaidCardSession(transactionId, finalFen, frozen.stopReason);
       accumulators.delete(transactionId);
       return;
     }
 
     const acc = accumulators.get(transactionId);
+    const cardTracker = cardSessions.get(transactionId);
+    let cardFinalFen = cardTracker?.lastActualFen ?? 0;
+    if (acc && cardTracker) {
+      const finalCardCost = applyMeterSample(acc, cardTracker.tariffSnapshot, meterStopWh, new Date(evt.occurredAt));
+      cardFinalFen = finalCardCost.totalFen;
+    }
+    settlePrepaidCardSession(transactionId, cardFinalFen, stopReason ?? "Normal");
+
     const orderNo = txToOrderNo.get(transactionId);
     const order = orderNo ? orders.get(orderNo) : undefined;
 
@@ -741,6 +849,112 @@ export function mountCommercialRoutes(
     return c.json({ ok: true });
   });
 
+  // ==================== RFID 卡管理、充值与流水 API ====================
+  app.post("/api/ops/rfid/add", async (c) => {
+    const auth = getAuthSession(c);
+    if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
+
+    const body = (await c.req.json()) as {
+      organizationId?: string;
+      rawTag: string;
+      label: string;
+      billingMode?: CardBillingMode;
+      initialBalanceYuan?: number;
+    };
+    const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
+    const variants = generateRfidVariants(body.rawTag);
+    const billingMode: CardBillingMode = body.billingMode === "prepaid" ? "prepaid" : "postpaid";
+    const initFen =
+      billingMode === "prepaid" ? Math.max(0, Math.round((Number(body.initialBalanceYuan) || 0) * 100)) : 0;
+
+    const existing = repo.getIdTag(orgId, variants.tagRaw);
+    const saved = repo.upsertIdTag({
+      id: existing?.id ?? `rfid-${Date.now()}`,
+      organizationId: orgId,
+      tagId: variants.tagRaw,
+      label: body.label || existing?.label || `员工卡 (${variants.tagHexBe})`,
+      active: true,
+      billingMode,
+      balanceFen: existing ? existing.balanceFen ?? 0 : initFen,
+      activeTxId: existing?.activeTxId ?? null,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    });
+
+    if (!existing && initFen > 0) {
+      repo.appendRfidLedger({
+        id: `ldg-${Date.now()}-init`,
+        organizationId: orgId,
+        tagId: saved.tagId,
+        type: "TOPUP",
+        deltaFen: initFen,
+        balanceAfterFen: saved.balanceFen ?? initFen,
+        operator: auth.username,
+        remark: "建卡初始发放额度",
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return c.json({ ok: true, saved, variants });
+  });
+
+  app.post("/api/ops/rfid/topup", async (c) => {
+    const auth = getAuthSession(c);
+    if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
+
+    const body = (await c.req.json()) as {
+      organizationId?: string;
+      tagId: string;
+      deltaYuan: number;
+      remark?: string;
+    };
+    const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
+    const tagId = (body.tagId ?? "").trim().toUpperCase();
+    const tag = repo.getIdTag(orgId, tagId);
+    if (!tag) {
+      return c.json({ ok: false, error: "未找到该 RFID 卡" }, 404);
+    }
+
+    const deltaFen = Math.round((Number(body.deltaYuan) || 0) * 100);
+    if (deltaFen === 0) {
+      return c.json({ ok: false, error: "变动金额不能为 0" }, 400);
+    }
+
+    const prevBalance = Math.round(Number(tag.balanceFen ?? 0));
+    const nextBalance = prevBalance + deltaFen;
+    if (nextBalance < 0) {
+      return c.json({ ok: false, error: "扣减金额超出当前可用余额" }, 400);
+    }
+
+    const updated = repo.upsertIdTag({
+      ...tag,
+      billingMode: "prepaid",
+      balanceFen: nextBalance,
+    });
+
+    const ledgerEntry = repo.appendRfidLedger({
+      id: `ldg-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+      organizationId: orgId,
+      tagId: updated.tagId,
+      type: deltaFen > 0 ? "TOPUP" : "REFUND",
+      deltaFen,
+      balanceAfterFen: nextBalance,
+      operator: auth.username,
+      remark: (body.remark ?? "").trim() || (deltaFen > 0 ? "后台充值/发放补贴" : "后台余额冲减"),
+      createdAt: new Date().toISOString(),
+    });
+
+    return c.json({ ok: true, tag: updated, ledger: ledgerEntry });
+  });
+
+  app.get("/api/ops/rfid/ledger", (c) => {
+    const auth = getAuthSession(c);
+    if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const orgId = resolveAuthorizedOrgId(auth, c.req.query("orgId"));
+    const tagId = c.req.query("tagId");
+    const list = repo.listRfidLedger(orgId, tagId, 100);
+    return c.json({ ok: true, entries: list });
+  });
+
   // ==================== 公开车主扫码 H5 路由 ====================
   app.get("/m/pay/:cpId", (c) => {
     const cpId = c.req.param("cpId");
@@ -916,11 +1130,22 @@ export function mountCommercialRoutes(
     const cfg = getOrgConfig(orgId);
     const sessions = repo.listSessions(orgId);
     const idTags = repo.listIdTags(orgId);
-    const tagLabelMap = new Map(idTags.map((t) => [t.tagId.toUpperCase(), t.label]));
+    const ledger = repo.listRfidLedger(orgId, undefined, 2000);
+    const tagMap = new Map(idTags.map((t) => [t.tagId.toUpperCase(), t]));
 
     const empMap = new Map<
       string,
-      { idTag: string; label: string; sessionCount: number; totalWh: number; lastChargedAt: string }
+      {
+        idTag: string;
+        label: string;
+        billingMode: CardBillingMode;
+        currentBalanceFen: number;
+        topupFen: number;
+        consumedFen: number;
+        sessionCount: number;
+        totalWh: number;
+        lastChargedAt: string;
+      }
     >();
     let rfidTotalWh = 0;
     let scanTotalWh = 0;
@@ -930,6 +1155,7 @@ export function mountCommercialRoutes(
       if (s.triggerSource === "rfid") {
         rfidTotalWh += wh;
         const key = s.idTag.toUpperCase();
+        const tRec = tagMap.get(key);
         const cur = empMap.get(key);
         if (cur) {
           cur.sessionCount += 1;
@@ -938,7 +1164,11 @@ export function mountCommercialRoutes(
         } else {
           empMap.set(key, {
             idTag: key,
-            label: tagLabelMap.get(key) ?? "未命名员工卡",
+            label: tRec?.label ?? "未命名员工卡",
+            billingMode: tRec?.billingMode ?? "postpaid",
+            currentBalanceFen: Math.round(Number(tRec?.balanceFen ?? 0)),
+            topupFen: 0,
+            consumedFen: 0,
             sessionCount: 1,
             totalWh: wh,
             lastChargedAt: s.startedAt,
@@ -946,6 +1176,31 @@ export function mountCommercialRoutes(
         }
       } else {
         scanTotalWh += wh;
+      }
+    }
+
+    for (const entry of ledger) {
+      const key = entry.tagId.toUpperCase();
+      const tRec = tagMap.get(key);
+      let item = empMap.get(key);
+      if (!item) {
+        item = {
+          idTag: key,
+          label: tRec?.label ?? "未命名员工卡",
+          billingMode: tRec?.billingMode ?? "prepaid",
+          currentBalanceFen: Math.round(Number(tRec?.balanceFen ?? 0)),
+          topupFen: 0,
+          consumedFen: 0,
+          sessionCount: 0,
+          totalWh: 0,
+          lastChargedAt: entry.createdAt,
+        };
+        empMap.set(key, item);
+      }
+      if (entry.deltaFen > 0) {
+        item.topupFen += entry.deltaFen;
+      } else if (entry.deltaFen < 0) {
+        item.consumedFen += Math.abs(entry.deltaFen);
       }
     }
 
@@ -1012,7 +1267,7 @@ export function mountCommercialRoutes(
     if (!session) return c.text("Unauthorized", 401);
     const orgId = resolveAuthorizedOrgId(session, c.req.query("orgId"));
     const sessions = repo.listSessions(orgId).filter((s) => s.triggerSource === "rfid");
-    const tagMap = new Map(repo.listIdTags(orgId).map((t) => [t.tagId.toUpperCase(), t.label]));
+    const tagMap = new Map(repo.listIdTags(orgId).map((t) => [t.tagId.toUpperCase(), t]));
 
     const agg = new Map<string, { count: number; wh: number; lastAt: string }>();
     for (const s of sessions) {
@@ -1028,10 +1283,13 @@ export function mountCommercialRoutes(
       }
     }
 
-    const lines = ["\uFEFF卡号,员工姓名/备注,充电次数,累计电量(kWh),最近充电时间"];
+    const lines = ["\uFEFF卡号,员工姓名/备注,计费模式,当前余额(元),充电次数,累计电量(kWh),最近充电时间"];
     for (const [idTag, v] of agg.entries()) {
-      const label = (tagMap.get(idTag) ?? "未命名员工卡").replaceAll(",", " ");
-      lines.push(`${idTag},${label},${v.count},${(v.wh / 1000).toFixed(2)},${v.lastAt}`);
+      const tRec = tagMap.get(idTag);
+      const label = (tRec?.label ?? "未命名员工卡").replaceAll(",", " ");
+      const mode = (tRec?.billingMode ?? "postpaid") === "prepaid" ? "储值/补贴扣费" : "月结/免费统付";
+      const balYuan = ((Number(tRec?.balanceFen ?? 0)) / 100).toFixed(2);
+      lines.push(`${idTag},${label},${mode},${balYuan},${v.count},${(v.wh / 1000).toFixed(2)},${v.lastAt}`);
     }
     c.header("Content-Type", "text/csv; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="employees-${orgId}.csv"`);
@@ -1334,6 +1592,8 @@ export function mountCommercialRoutes(
           })
           .catch(() => undefined);
       }
+      const cardTracker = cardSessions.get(txId);
+      settlePrepaidCardSession(txId, cardTracker?.lastActualFen ?? 0, "FORCE_CLOSED_BY_OPS");
       accumulators.delete(txId);
     }
 
@@ -1366,27 +1626,5 @@ export function mountCommercialRoutes(
     }
 
     return c.json({ ok: true, order, transactionId: txId });
-  });
-
-  app.post("/api/ops/rfid/add", async (c) => {
-    const auth = getAuthSession(c);
-    if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
-
-    const body = (await c.req.json()) as {
-      organizationId?: string;
-      rawTag: string;
-      label: string;
-    };
-    const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
-    const variants = generateRfidVariants(body.rawTag);
-    const saved = repo.upsertIdTag({
-      id: `rfid-${Date.now()}`,
-      organizationId: orgId,
-      tagId: variants.tagRaw,
-      label: body.label || `员工卡 (${variants.tagHexBe})`,
-      active: true,
-      createdAt: new Date().toISOString(),
-    });
-    return c.json({ ok: true, saved, variants });
   });
 }

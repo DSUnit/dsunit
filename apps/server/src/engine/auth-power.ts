@@ -13,7 +13,8 @@ import type { StorageRepository } from "../storage/types.js";
  * Local Authorization Resolver supporting:
  * - free: Free Vending mode (accepts any idTag)
  * - tap_to_add: Automatically registers the presented RFID tag and accepts it
- * - whitelist: Accepts only active, non-expired tags in StorageRepository
+ * - whitelist: Accepts only active, non-expired tags in StorageRepository,
+ *   enforcing balance and single-session lock for prepaid cards
  */
 export class LocalAuthResolver implements AuthResolver {
   public readonly id = "local-auth-resolver";
@@ -39,6 +40,9 @@ export class LocalAuthResolver implements AuthResolver {
           tagId: request.idTag,
           label: `Tap-to-Add (${request.chargePointId})`,
           active: true,
+          billingMode: "postpaid",
+          balanceFen: 0,
+          activeTxId: null,
           createdAt: new Date().toISOString(),
         });
       }
@@ -52,7 +56,22 @@ export class LocalAuthResolver implements AuthResolver {
       return { status: "Blocked", resolvedBy: `${this.id}:whitelist` };
     }
     if (existing.expiresAt && Date.parse(existing.expiresAt) < Date.now()) {
-      return { status: "Expired", expiryDate: existing.expiresAt, resolvedBy: `${this.id}:whitelist` };
+      return {
+        status: "Expired",
+        expiryDate: existing.expiresAt,
+        resolvedBy: `${this.id}:whitelist`,
+      };
+    }
+
+    // 储值/定额扣费模式卡：校验并发占用与最低可用余额（安全垫 3.00 元）
+    if (existing.billingMode === "prepaid") {
+      if (existing.activeTxId !== null && existing.activeTxId !== undefined) {
+        return { status: "ConcurrentTx", resolvedBy: `${this.id}:prepaid_concurrent` };
+      }
+      const balanceFen = existing.balanceFen ?? 0;
+      if (balanceFen <= 300) {
+        return { status: "Blocked", resolvedBy: `${this.id}:prepaid_insufficient_balance` };
+      }
     }
 
     return {
@@ -63,11 +82,6 @@ export class LocalAuthResolver implements AuthResolver {
   }
 }
 
-/**
- * Deterministic Minimum-Safe Power Arbiter.
- * Tracks active limits per source and selects the strictest (lowest) safe limit
- * when multiple sources compete, with grid_safety always respected.
- */
 export class DefaultPowerArbiter implements PowerArbiter {
   private activeLimits = new Map<string, Map<PowerLimitSource, PowerLimitRequest>>();
 

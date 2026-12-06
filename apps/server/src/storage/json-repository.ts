@@ -4,6 +4,7 @@ import type {
   ChargerRecord,
   IdTagRecord,
   OcppTraceEntry,
+  RfidLedgerEntry,
   SessionRecord,
   StorageRepository,
 } from "./types.js";
@@ -12,20 +13,19 @@ interface PersistedState {
   nextTransactionId: number;
   chargers: ChargerRecord[];
   idTags: IdTagRecord[];
+  rfidLedger?: RfidLedgerEntry[];
   sessions: SessionRecord[];
   traces: OcppTraceEntry[];
 }
 
 const MAX_TRACES_PER_CHARGER = 1000;
+const MAX_LEDGER_ENTRIES = 5000;
 
-/**
- * Lightweight In-Memory + Debounced JSON File Repository (v0.1 Option A).
- * Zero native C++ dependencies; human-readable state file for effortless debugging.
- */
 export class JsonFileRepository implements StorageRepository {
   private readonly filePath: string;
   private chargers = new Map<string, ChargerRecord>();
   private idTags = new Map<string, IdTagRecord>();
+  private rfidLedger: RfidLedgerEntry[] = [];
   private sessions = new Map<number, SessionRecord>();
   private traces: OcppTraceEntry[] = [];
   private txCounter = 1000;
@@ -43,6 +43,16 @@ export class JsonFileRepository implements StorageRepository {
     return `${orgId}::${tagId.toUpperCase()}`;
   }
 
+  private normalizeTagRecord(tag: IdTagRecord): IdTagRecord {
+    return {
+      ...tag,
+      tagId: tag.tagId.toUpperCase(),
+      billingMode: tag.billingMode ?? "postpaid",
+      balanceFen: Math.round(Number(tag.balanceFen ?? 0)),
+      activeTxId: tag.activeTxId ?? null,
+    };
+  }
+
   async init(): Promise<void> {
     try {
       const raw = await readFile(this.filePath, "utf-8");
@@ -50,27 +60,30 @@ export class JsonFileRepository implements StorageRepository {
       this.txCounter = typeof parsed.nextTransactionId === "number" ? parsed.nextTransactionId : 1000;
 
       for (const charger of parsed.chargers ?? []) {
-        // Reset online state on server boot
         this.chargers.set(this.chargerKey(charger.organizationId, charger.chargePointId), {
           ...charger,
           online: false,
         });
       }
       for (const tag of parsed.idTags ?? []) {
-        this.idTags.set(this.tagKey(tag.organizationId, tag.tagId), tag);
+        const norm = this.normalizeTagRecord(tag);
+        this.idTags.set(this.tagKey(norm.organizationId, norm.tagId), norm);
       }
+      this.rfidLedger = Array.isArray(parsed.rfidLedger) ? parsed.rfidLedger : [];
       for (const session of parsed.sessions ?? []) {
         this.sessions.set(session.transactionId, session);
       }
       this.traces = Array.isArray(parsed.traces) ? parsed.traces : [];
     } catch {
-      // Seed a default demo RFID tag for quick testing
       this.upsertIdTag({
         id: "seed-tag-1",
         organizationId: "default-org",
         tagId: "DEADBEEF01",
         label: "Default Test RFID Card",
         active: true,
+        billingMode: "postpaid",
+        balanceFen: 0,
+        activeTxId: null,
         createdAt: new Date().toISOString(),
       });
     }
@@ -90,6 +103,7 @@ export class JsonFileRepository implements StorageRepository {
       nextTransactionId: this.txCounter,
       chargers: Array.from(this.chargers.values()),
       idTags: Array.from(this.idTags.values()),
+      rfidLedger: this.rfidLedger.slice(-MAX_LEDGER_ENTRIES),
       sessions: Array.from(this.sessions.values()),
       traces: this.traces.slice(-2000),
     };
@@ -114,16 +128,19 @@ export class JsonFileRepository implements StorageRepository {
   }
 
   listIdTags(organizationId: string): IdTagRecord[] {
-    return Array.from(this.idTags.values()).filter((t) => t.organizationId === organizationId);
+    return Array.from(this.idTags.values())
+      .filter((t) => t.organizationId === organizationId)
+      .map((t) => this.normalizeTagRecord(t));
   }
 
   getIdTag(organizationId: string, tagId: string): IdTagRecord | undefined {
-    return this.idTags.get(this.tagKey(organizationId, tagId));
+    const found = this.idTags.get(this.tagKey(organizationId, tagId));
+    return found ? this.normalizeTagRecord(found) : undefined;
   }
 
   upsertIdTag(tag: IdTagRecord): IdTagRecord {
-    const normalized: IdTagRecord = { ...tag, tagId: tag.tagId.toUpperCase() };
-    this.idTags.set(this.tagKey(tag.organizationId, normalized.tagId), normalized);
+    const normalized = this.normalizeTagRecord(tag);
+    this.idTags.set(this.tagKey(normalized.organizationId, normalized.tagId), normalized);
     this.scheduleFlush();
     return normalized;
   }
@@ -132,6 +149,30 @@ export class JsonFileRepository implements StorageRepository {
     const deleted = this.idTags.delete(this.tagKey(organizationId, tagId));
     if (deleted) this.scheduleFlush();
     return deleted;
+  }
+
+  appendRfidLedger(entry: RfidLedgerEntry): RfidLedgerEntry {
+    this.rfidLedger.push({
+      ...entry,
+      tagId: entry.tagId.toUpperCase(),
+      deltaFen: Math.round(Number(entry.deltaFen)),
+      balanceAfterFen: Math.round(Number(entry.balanceAfterFen)),
+    });
+    if (this.rfidLedger.length > MAX_LEDGER_ENTRIES) {
+      this.rfidLedger = this.rfidLedger.slice(-MAX_LEDGER_ENTRIES);
+    }
+    this.scheduleFlush();
+    return entry;
+  }
+
+  listRfidLedger(organizationId: string, tagId?: string, limit = 100): RfidLedgerEntry[] {
+    const upperTag = tagId?.trim().toUpperCase();
+    const filtered = this.rfidLedger.filter((item) => {
+      if (item.organizationId !== organizationId) return false;
+      if (upperTag && item.tagId.toUpperCase() !== upperTag) return false;
+      return true;
+    });
+    return filtered.slice(-limit).reverse();
   }
 
   listSessions(organizationId?: string): SessionRecord[] {
@@ -178,7 +219,6 @@ export class JsonFileRepository implements StorageRepository {
 
   appendTrace(entry: OcppTraceEntry): void {
     this.traces.push(entry);
-    // Enforce per-charger ring buffer limit
     let countForCharger = 0;
     for (let i = this.traces.length - 1; i >= 0; i -= 1) {
       const item = this.traces[i];

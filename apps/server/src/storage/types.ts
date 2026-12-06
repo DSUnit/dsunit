@@ -1,13 +1,12 @@
 import type { SessionTriggerSource } from "@dsunit/ocpp-core";
 
 export type AuthMode = "whitelist" | "free" | "tap_to_add";
+export type CardBillingMode = "postpaid" | "prepaid";
+export type RfidLedgerType = "TOPUP" | "CONSUME" | "REFUND";
 
 export interface ChaosConfig {
-  /** Artificial response delay in milliseconds */
   delayMs: number;
-  /** Force OCPP handlers to return Rejected / Invalid */
   forceReject: boolean;
-  /** Randomly or deterministically drop WebSocket on next inbound message */
   dropNextMessage: boolean;
 }
 
@@ -43,6 +42,22 @@ export interface IdTagRecord {
   label: string;
   active: boolean;
   expiresAt?: string;
+  createdAt: string;
+  billingMode?: CardBillingMode;
+  balanceFen?: number;
+  activeTxId?: number | null;
+}
+
+export interface RfidLedgerEntry {
+  id: string;
+  organizationId: string;
+  tagId: string;
+  type: RfidLedgerType;
+  deltaFen: number;
+  balanceAfterFen: number;
+  refTxId?: number;
+  operator: string;
+  remark: string;
   createdAt: string;
 }
 
@@ -86,33 +101,30 @@ export interface OcppTraceEntry {
   timestamp: string;
 }
 
-/**
- * Storage Repository Contract.
- * v0.1 uses JsonFileRepository (in-memory + debounced JSON file persistence).
- * v0.2 can swap in DrizzleSqliteRepository or PostgresRepository without touching OCPP logic.
- */
 export interface StorageRepository {
   init(): Promise<void>;
-
-  // Chargers
   listChargers(organizationId?: string): ChargerRecord[];
   getCharger(organizationId: string, chargePointId: string): ChargerRecord | undefined;
   upsertCharger(charger: ChargerRecord): ChargerRecord;
 
-  // ID Tags (RFID Whitelist)
   listIdTags(organizationId: string): IdTagRecord[];
   getIdTag(organizationId: string, tagId: string): IdTagRecord | undefined;
   upsertIdTag(tag: IdTagRecord): IdTagRecord;
   deleteIdTag(organizationId: string, tagId: string): boolean;
 
-  // Sessions
+  appendRfidLedger(entry: RfidLedgerEntry): RfidLedgerEntry;
+  listRfidLedger(organizationId: string, tagId?: string, limit?: number): RfidLedgerEntry[];
+
   listSessions(organizationId?: string): SessionRecord[];
   getSessionByTransactionId(transactionId: number): SessionRecord | undefined;
-  getActiveSession(organizationId: string, chargePointId: string, connectorId: number): SessionRecord | undefined;
+  getActiveSession(
+    organizationId: string,
+    chargePointId: string,
+    connectorId: number
+  ): SessionRecord | undefined;
   nextTransactionId(): number;
   upsertSession(session: SessionRecord): SessionRecord;
 
-  // OCPP Traces (Ring Buffer)
   appendTrace(entry: OcppTraceEntry): void;
   listTraces(organizationId?: string, chargePointId?: string, limit?: number): OcppTraceEntry[];
   clearTraces(organizationId?: string, chargePointId?: string): void;

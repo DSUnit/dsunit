@@ -75,6 +75,13 @@ export function renderOpsDashboardHtml(): string {
   .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
   .field input, .field select { width: 100%; }
 
+  .mode-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .mode-opt { border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; background: #fff; text-align: left; }
+  .mode-opt.active { border-color: var(--blue); background: var(--blue-light); }
+  .mode-opt-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .mode-opt.active .mode-opt-title { color: var(--blue); }
+  .mode-opt-desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+
   .fin-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
   .fin-row:last-child { border-bottom: none; }
 
@@ -115,7 +122,7 @@ export function renderOpsDashboardHtml(): string {
 </div>
 
 <main>
-  <!-- ==================== TAB 1: 运营中控（纯监控 / 统计 / 流水 / 明细） ==================== -->
+  <!-- ==================== TAB 1: 运营中控 ==================== -->
   <div id="viewOps">
     <div id="faultBanner" class="alert-banner hidden">
       <div class="alert-title">🚨 检测到充电桩硬件故障告警（模拟器按 f 键触发，支持 5 秒远程急救恢复）</div>
@@ -175,9 +182,8 @@ export function renderOpsDashboardHtml(): string {
     </div>
   </div>
 
-  <!-- ==================== TAB 2: 设备与卡片管理（新桩登记 / 负载均衡 / RFID 白名单） ==================== -->
+  <!-- ==================== TAB 2: 设备与卡片管理 ==================== -->
   <div id="viewManage" class="hidden">
-    <!-- 1. 动态负载均衡 -->
     <div class="card">
       <div class="row" style="justify-content:space-between;">
         <div class="row">
@@ -200,7 +206,6 @@ export function renderOpsDashboardHtml(): string {
       </div>
     </div>
 
-    <!-- 2. 新桩登记与入网台账 -->
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h3 style="margin:0;">充电桩登记与入网台账</h3>
@@ -214,7 +219,6 @@ export function renderOpsDashboardHtml(): string {
       </table>
     </div>
 
-    <!-- 3. RFID 员工白名单与刷卡认领 -->
     <div class="grid-eq">
       <div class="card">
         <h3>未识别刷桩记录（一键认领入库）</h3>
@@ -223,16 +227,21 @@ export function renderOpsDashboardHtml(): string {
       </div>
 
       <div class="card">
-        <h3>零硬件成本 RFID 白名单（支持三态 Hex 自动索引）</h3>
+        <h3>RFID 员工卡管理（免费卡槽 · 支持储值/补贴额度与免费统付）</h3>
         <div class="row" style="margin-bottom:10px;">
-          <input id="rfidInput" placeholder="输入卡面十进制号或Hex" style="flex:1;min-width:150px;" />
-          <input id="rfidLabel" placeholder="员工姓名/备注" style="width:130px;" />
-          <button class="btn" onclick="addRfid()">手动录入</button>
+          <input id="rfidInput" placeholder="卡号(十进制或Hex)" style="width:140px;" />
+          <input id="rfidLabel" placeholder="姓名/备注" style="width:110px;" />
+          <select id="rfidMode" onchange="toggleInitBalanceInput()" style="width:136px;">
+            <option value="postpaid">免费/月结统付</option>
+            <option value="prepaid">储值/补贴限额</option>
+          </select>
+          <input id="rfidInitYuan" class="hidden" type="number" min="0" step="10" value="100" placeholder="初始元" style="width:82px;" title="初始额度/余额(元)" />
+          <button class="btn" onclick="addRfid()">登记卡</button>
         </div>
         <div id="rfidVariantHint" class="muted" style="margin-bottom:8px;"></div>
         <table>
-          <thead><tr><th>卡号</th><th>备注</th><th>状态</th></tr></thead>
-          <tbody id="tagRows"><tr><td colspan="3" class="muted">暂无白名单卡片</td></tr></tbody>
+          <thead><tr><th>卡号</th><th>备注 / 模式</th><th>可用余额/额度</th><th>操作</th></tr></thead>
+          <tbody id="tagRows"><tr><td colspan="4" class="muted">暂无已登记卡片</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -270,12 +279,12 @@ export function renderOpsDashboardHtml(): string {
     </div>
 
     <div class="card">
-      <h3>单位员工 RFID 分卡用电明细汇总</h3>
+      <h3>单位员工 RFID 分卡用电与额度汇总</h3>
       <table>
         <thead>
-          <tr><th>员工卡号</th><th>姓名 / 备注</th><th>本月充电次数</th><th>累计充电电量</th><th>参考基础电费</th><th>最近一次充电</th></tr>
+          <tr><th>员工卡号</th><th>姓名 / 模式</th><th>本月充值</th><th>本月实扣</th><th>当前余额</th><th>累计电量</th><th>最近充电</th></tr>
         </thead>
-        <tbody id="empReportRows"><tr><td colspan="6" class="muted">暂无员工刷卡记录</td></tr></tbody>
+        <tbody id="empReportRows"><tr><td colspan="7" class="muted">暂无员工刷卡记录</td></tr></tbody>
       </table>
     </div>
   </div>
@@ -452,6 +461,87 @@ export function renderOpsDashboardHtml(): string {
   </div>
 </div>
 
+<!-- 弹窗 5: 未识别刷卡一键认领 -->
+<div id="claimModal" class="modal-mask hidden" onclick="closeModal('claimModal')">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-title">🏷️ 认领新刷 RFID 卡入库</div>
+    <div id="claimTagMeta" class="muted" style="margin-bottom:12px;"></div>
+    <div class="field"><label>员工姓名 / 车辆备注</label><input id="claimLabel" placeholder="如：张三-门禁卡" /></div>
+    <div class="field">
+      <label>卡片计费模式</label>
+      <div class="mode-group">
+        <button type="button" id="claimOpt_postpaid" class="mode-opt active" onclick="pickClaimMode('postpaid')">
+          <div class="mode-opt-title">免费 / 月结统付</div>
+          <div class="mode-opt-desc">不扣个人余额，适合单位福利或对公月结</div>
+        </button>
+        <button type="button" id="claimOpt_prepaid" class="mode-opt" onclick="pickClaimMode('prepaid')">
+          <div class="mode-opt-title">储值 / 补贴限额</div>
+          <div class="mode-opt-desc">按实测费用扣减额度，触及安全垫自动停机</div>
+        </button>
+      </div>
+    </div>
+    <div id="claimInitField" class="field hidden">
+      <label>初始发放额度 / 余额（元）</label>
+      <input id="claimInitYuan" type="number" min="0" step="10" value="100" />
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('claimModal')">取消</button>
+      <button class="btn" onclick="submitClaimCard()">确认认领入库</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 6: 已有卡片模式切换 / 充值扣减 -->
+<div id="editCardModal" class="modal-mask hidden" onclick="closeModal('editCardModal')">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-title">💳 卡片模式与额度设置</div>
+    <div id="editCardMeta" class="muted" style="margin-bottom:12px;"></div>
+    <div class="field">
+      <label>卡片类型（可随时切换）</label>
+      <div class="mode-group">
+        <button type="button" id="editOpt_postpaid" class="mode-opt" onclick="pickEditMode('postpaid')">
+          <div class="mode-opt-title">免费 / 月结统付</div>
+          <div class="mode-opt-desc">不扣个人余额，走单位福利/月结</div>
+        </button>
+        <button type="button" id="editOpt_prepaid" class="mode-opt" onclick="pickEditMode('prepaid')">
+          <div class="mode-opt-title">储值 / 补贴限额</div>
+          <div class="mode-opt-desc">刷卡充电实时扣减可用余额</div>
+        </button>
+      </div>
+    </div>
+    <div id="editAdjustBox">
+      <div class="field">
+        <label>本次调整金额（元，正数充值/发额度，负数扣减，不调填 0）</label>
+        <input id="editDeltaYuan" type="number" step="1" value="0" />
+      </div>
+      <div class="field">
+        <label>调整说明（选填）</label>
+        <input id="editRemark" placeholder="如：切换为补贴限额并充 100 元" />
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('editCardModal')">取消</button>
+      <button class="btn" onclick="submitEditCard()">保存更改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 7: RFID 账变流水 -->
+<div id="ledgerModal" class="modal-mask hidden" onclick="closeModal('ledgerModal')">
+  <div class="modal-card" style="max-width:560px;" onclick="event.stopPropagation()">
+    <div class="modal-title" id="ledgerTitle">📒 卡片账变流水明细</div>
+    <div style="max-height:320px;overflow-y:auto;">
+      <table>
+        <thead><tr><th>时间</th><th>类型</th><th>变动</th><th>变动后余额</th><th>备注</th></tr></thead>
+        <tbody id="ledgerRows"></tbody>
+      </table>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('ledgerModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
 <script>
   const fen = (v) => "¥" + (Number(v || 0) / 100).toFixed(2);
   const periodName = { valley: "低谷", flat: "平段", peak: "高峰", super_peak: "尖峰" };
@@ -466,12 +556,159 @@ export function renderOpsDashboardHtml(): string {
   let editorLoadedOrg = null;
   let lbInputsInitialized = false;
   let latestChargersMap = {};
+  let latestTagsMap = {};
   let currentQrMeta = null;
+  let claimingRawTag = null;
+  let claimSelectedMode = "postpaid";
+  let editingTagId = null;
+  let editSelectedMode = "postpaid";
 
   document.addEventListener("mouseup", () => { isMouseDown = false; });
 
   function closeModal(id) {
     document.getElementById(id).classList.add("hidden");
+  }
+
+  function toggleInitBalanceInput() {
+    const mode = document.getElementById("rfidMode").value;
+    document.getElementById("rfidInitYuan").classList.toggle("hidden", mode !== "prepaid");
+  }
+
+  function pickClaimMode(mode) {
+    claimSelectedMode = mode === "prepaid" ? "prepaid" : "postpaid";
+    document.getElementById("claimOpt_postpaid").classList.toggle("active", claimSelectedMode === "postpaid");
+    document.getElementById("claimOpt_prepaid").classList.toggle("active", claimSelectedMode === "prepaid");
+    document.getElementById("claimInitField").classList.toggle("hidden", claimSelectedMode !== "prepaid");
+  }
+
+  function openClaimModal(rawTag) {
+    claimingRawTag = rawTag;
+    document.getElementById("claimTagMeta").textContent = "待认领卡号：" + rawTag + "（所属场站：" + currentSiteName + "）";
+    document.getElementById("claimLabel").value = "员工-" + rawTag.slice(-4);
+    document.getElementById("claimInitYuan").value = "100";
+    pickClaimMode("postpaid");
+    document.getElementById("claimModal").classList.remove("hidden");
+  }
+
+  async function submitClaimCard() {
+    if (!claimingRawTag) return;
+    const label = document.getElementById("claimLabel").value.trim();
+    const initialBalanceYuan = claimSelectedMode === "prepaid"
+      ? (Number(document.getElementById("claimInitYuan").value) || 0)
+      : 0;
+    const res = await fetch("/api/ops/rfid/add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        organizationId: currentOrgId,
+        rawTag: claimingRawTag,
+        label,
+        billingMode: claimSelectedMode,
+        initialBalanceYuan
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert("认领失败：" + data.error);
+      return;
+    }
+    closeModal("claimModal");
+    claimingRawTag = null;
+    refresh();
+  }
+
+  function pickEditMode(mode) {
+    editSelectedMode = mode === "prepaid" ? "prepaid" : "postpaid";
+    document.getElementById("editOpt_postpaid").classList.toggle("active", editSelectedMode === "postpaid");
+    document.getElementById("editOpt_prepaid").classList.toggle("active", editSelectedMode === "prepaid");
+    document.getElementById("editAdjustBox").classList.toggle("hidden", editSelectedMode !== "prepaid");
+  }
+
+  function openEditCardModal(tagId) {
+    const t = latestTagsMap[tagId];
+    if (!t) return;
+    editingTagId = tagId;
+    const curMode = (t.billingMode ?? "postpaid") === "prepaid" ? "prepaid" : "postpaid";
+    document.getElementById("editCardMeta").textContent =
+      "卡号：" + tagId + " · " + t.label + " · 当前可用余额：" + fen(t.balanceFen);
+    document.getElementById("editDeltaYuan").value = "0";
+    document.getElementById("editRemark").value = "";
+    pickEditMode(curMode);
+    document.getElementById("editCardModal").classList.remove("hidden");
+  }
+
+  async function submitEditCard() {
+    if (!editingTagId) return;
+    const t = latestTagsMap[editingTagId];
+    const prevMode = (t?.billingMode ?? "postpaid") === "prepaid" ? "prepaid" : "postpaid";
+    const deltaYuan = editSelectedMode === "prepaid" ? (Number(document.getElementById("editDeltaYuan").value) || 0) : 0;
+    const customRemark = document.getElementById("editRemark").value.trim();
+
+    if (editSelectedMode === "postpaid") {
+      const res = await fetch("/api/ops/rfid/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: currentOrgId,
+          rawTag: editingTagId,
+          label: t?.label || editingTagId,
+          billingMode: "postpaid",
+          initialBalanceYuan: 0
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) { alert("保存失败：" + data.error); return; }
+    } else {
+      if (prevMode !== "prepaid" || deltaYuan !== 0) {
+        const defaultRemark = prevMode !== "prepaid"
+          ? (deltaYuan !== 0 ? "切换为储值/补贴限额并调额" : "切换为储值/补贴限额模式")
+          : (deltaYuan > 0 ? "后台充值/发放补贴" : "后台余额冲减");
+        const res = await fetch("/api/ops/rfid/topup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            organizationId: currentOrgId,
+            tagId: editingTagId,
+            deltaYuan,
+            remark: customRemark || defaultRemark
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) { alert("保存失败：" + data.error); return; }
+      }
+    }
+
+    closeModal("editCardModal");
+    editingTagId = null;
+    refresh();
+  }
+
+  async function openLedgerModal(tagId) {
+    document.getElementById("ledgerTitle").textContent = "📒 卡片账变流水 · " + tagId;
+    document.getElementById("ledgerRows").innerHTML = '<tr><td colspan="5" class="muted">加载中...</td></tr>';
+    document.getElementById("ledgerModal").classList.remove("hidden");
+
+    const res = await fetch("/api/ops/rfid/ledger?orgId=" + encodeURIComponent(currentOrgId) + "&tagId=" + encodeURIComponent(tagId));
+    const data = await res.json();
+    const entries = data.entries || [];
+    if (!entries.length) {
+      document.getElementById("ledgerRows").innerHTML = '<tr><td colspan="5" class="muted">暂无账变流水记录</td></tr>';
+      return;
+    }
+    document.getElementById("ledgerRows").innerHTML = entries.map(e => {
+      const sign = e.deltaFen >= 0 ? "+" : "";
+      const color = e.deltaFen >= 0 ? "color:var(--green);" : "color:var(--red);";
+      const typePill = e.type === "TOPUP"
+        ? '<span class="pill pill-ok">充值/补贴</span>'
+        : (e.type === "CONSUME" ? '<span class="pill pill-blue">充电扣费</span>' : '<span class="pill pill-warn">冲减</span>');
+      return '<tr>' +
+        '<td class="muted">' + new Date(e.createdAt).toLocaleString() + '</td>' +
+        '<td>' + typePill + '</td>' +
+        '<td class="mono" style="font-weight:700;' + color + '">' + sign + fen(e.deltaFen) + '</td>' +
+        '<td class="mono"><strong>' + fen(e.balanceAfterFen) + '</strong></td>' +
+        '<td class="muted">' + e.remark + '</td>' +
+      '</tr>';
+    }).join("");
   }
 
   function copyText(elId) {
@@ -714,18 +951,23 @@ export function renderOpsDashboardHtml(): string {
 
     const empEl = document.getElementById("empReportRows");
     if (!data.employeeReport.length) {
-      empEl.innerHTML = '<tr><td colspan="6" class="muted">当前场站暂无员工 RFID 刷卡充电记录（在模拟器按 a 键可批量模拟员工刷卡）</td></tr>';
+      empEl.innerHTML = '<tr><td colspan="7" class="muted">当前场站暂无员工 RFID 刷卡或额度记录</td></tr>';
     } else {
-      empEl.innerHTML = data.employeeReport.map(e =>
-        '<tr>' +
+      empEl.innerHTML = data.employeeReport.map(e => {
+        const modeTag = e.billingMode === "prepaid"
+          ? '<span class="pill pill-warn">储值/补贴</span>'
+          : '<span class="pill pill-blue">免费/统付</span>';
+        const balText = e.billingMode === "prepaid" ? '<strong>' + fen(e.currentBalanceFen) + '</strong>' : '<span class="muted">不限额</span>';
+        return '<tr>' +
           '<td class="mono"><strong>' + e.idTag + '</strong></td>' +
-          '<td>' + e.label + '</td>' +
-          '<td>' + e.sessionCount + ' 次</td>' +
-          '<td><strong>' + e.totalKwh.toFixed(2) + ' kWh</strong></td>' +
-          '<td>' + fen(e.estElecFen) + '</td>' +
+          '<td>' + e.label + ' ' + modeTag + '</td>' +
+          '<td class="mono" style="color:var(--green);">+' + fen(e.topupFen) + '</td>' +
+          '<td class="mono" style="color:var(--red);">-' + fen(e.consumedFen) + '</td>' +
+          '<td class="mono">' + balText + '</td>' +
+          '<td><strong>' + e.totalKwh.toFixed(2) + ' kWh</strong> (' + e.sessionCount + '次)</td>' +
           '<td class="muted">' + new Date(e.lastChargedAt).toLocaleString() + '</td>' +
-        '</tr>'
-      ).join("");
+        '</tr>';
+      }).join("");
     }
   }
 
@@ -928,25 +1170,17 @@ export function renderOpsDashboardHtml(): string {
     refresh();
   }
 
-  async function claimSwipe(rawTag) {
-    const label = prompt("为卡号 " + rawTag + " 填写备注（如：张三-手机空白卡）：", "员工-" + rawTag.slice(-4));
-    if (!label) return;
-    await fetch("/api/ops/rfid/add", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ organizationId: currentOrgId, rawTag, label })
-    });
-    refresh();
-  }
-
   async function addRfid() {
     const rawTag = document.getElementById("rfidInput").value.trim();
     const label = document.getElementById("rfidLabel").value.trim();
+    const billingMode = document.getElementById("rfidMode").value;
+    const initialBalanceYuan = Number(document.getElementById("rfidInitYuan").value) || 0;
     if (!rawTag) return;
+
     const res = await fetch("/api/ops/rfid/add", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ organizationId: currentOrgId, rawTag, label })
+      body: JSON.stringify({ organizationId: currentOrgId, rawTag, label, billingMode, initialBalanceYuan })
     });
     const data = await res.json();
     document.getElementById("rfidInput").value = "";
@@ -1001,7 +1235,6 @@ export function renderOpsDashboardHtml(): string {
         "v" + data.tariffMeta.version + " · 时段 #" + s.slot + " (" + (periodName[s.period] || s.period) + ") · 电" + (s.elecPriceLi/1000).toFixed(3) + " + 服" + (s.svcPriceLi/1000).toFixed(2) + " 元/度";
     }
 
-    // 负载均衡状态更新（Tab 2 详情 + Tab 1 KPI 摘要）
     const lb = data.loadBalance;
     if (lb) {
       if (!lbInputsInitialized) {
@@ -1031,7 +1264,6 @@ export function renderOpsDashboardHtml(): string {
         "实时负荷 " + lb.estimatedTotalKw.toFixed(1) + " / " + lb.siteMaxPowerKw + " kW" + (lb.throttled ? " · 限流中" : "");
     }
 
-    // 未识别刷卡数量角标提示
     const swipeCount = (data.unrecognizedSwipes || []).length;
     const manageBadge = document.getElementById("manageBadge");
     if (swipeCount > 0) {
@@ -1041,7 +1273,6 @@ export function renderOpsDashboardHtml(): string {
       manageBadge.classList.add("hidden");
     }
 
-    // 故障告警横幅
     const faulted = data.chargers.filter(cp => cp.connectors && cp.connectors[1] && cp.connectors[1].status === "Faulted");
     const banner = document.getElementById("faultBanner");
     if (faulted.length) {
@@ -1077,7 +1308,6 @@ export function renderOpsDashboardHtml(): string {
         "B2B 全场打包月度保底结算单（" + (data.rules.minFeePerChargerFen / 100).toFixed(0) + "元/桩 · 超额" + (data.rules.b2bUnitRateLi / 1000).toFixed(2) + "元/度）";
     }
 
-    // Tab 1: 在线桩实时监控卡片（只展示已入网设备，保持简洁）
     const activeDevices = data.chargers.filter(cp => cp.provisionStatus !== "PENDING");
     const cEl = document.getElementById("chargerList");
     if (!activeDevices.length) {
@@ -1109,7 +1339,6 @@ export function renderOpsDashboardHtml(): string {
       }).join("");
     }
 
-    // Tab 2: 充电桩登记与入网台账表格（包含待入网与已上线全部设备）
     const mRows = document.getElementById("managedChargerRows");
     if (!data.chargers.length) {
       mRows.innerHTML = '<tr><td colspan="5" class="muted">暂无充电桩记录，点击右上角「+ 登记新桩」提前建档</td></tr>';
@@ -1136,7 +1365,6 @@ export function renderOpsDashboardHtml(): string {
       }).join("");
     }
 
-    // Tab 1: 订单流水表
     const oEl = document.getElementById("orderRows");
     if (!data.orders.length) {
       oEl.innerHTML = '<tr><td colspan="5" class="muted">点击左侧「📱 扫码 H5」体验车主扫码支付流程</td></tr>';
@@ -1160,7 +1388,6 @@ export function renderOpsDashboardHtml(): string {
       }).join("");
     }
 
-    // Tab 2: 未识别刷卡 & 白名单
     const sEl = document.getElementById("swipeList");
     if (!data.unrecognizedSwipes.length) {
       sEl.innerHTML = '<div class="muted">暂无未识别刷卡（在模拟器终端按 u 键模拟新员工贴门禁卡）</div>';
@@ -1168,21 +1395,39 @@ export function renderOpsDashboardHtml(): string {
       sEl.innerHTML = data.unrecognizedSwipes.map(sw =>
         '<div class="row" style="justify-content:space-between;background:#FFFBEB;padding:8px 10px;border-radius:6px;margin-bottom:8px;">' +
           '<span class="mono"><strong>' + sw.idTag + '</strong> (' + sw.chargePointId + ' · ' + sw.count + '次)</span>' +
-          '<button class="btn btn-sm" onclick="claimSwipe(\\'' + sw.idTag + '\\')">一键认领入库</button>' +
+          '<button class="btn btn-sm" onclick="openClaimModal(\\'' + sw.idTag + '\\')">一键认领入库</button>' +
         '</div>'
       ).join("");
     }
 
+    latestTagsMap = {};
+    data.idTags.forEach(t => { latestTagsMap[t.tagId.toUpperCase()] = t; });
+
     const tEl = document.getElementById("tagRows");
     if (!data.idTags.length) {
-      tEl.innerHTML = '<tr><td colspan="3" class="muted">当前场站暂无已登记 RFID 卡</td></tr>';
+      tEl.innerHTML = '<tr><td colspan="4" class="muted">当前场站暂无已登记 RFID 卡</td></tr>';
     } else {
-      tEl.innerHTML = data.idTags.map(t =>
-        '<tr><td class="mono">' + t.tagId + '</td><td>' + t.label + '</td><td><span class="pill pill-ok">生效中</span></td></tr>'
-      ).join("");
+      tEl.innerHTML = data.idTags.map(t => {
+        const isPrepaid = (t.billingMode ?? "postpaid") === "prepaid";
+        const modeBadge = isPrepaid
+          ? '<span class="pill pill-warn">储值/补贴</span>'
+          : '<span class="pill pill-blue">免费/统付</span>';
+        const balDisplay = isPrepaid ? '<strong>' + fen(t.balanceFen) + '</strong>' : '<span class="muted">不限额</span>';
+        const lockHint = (t.activeTxId !== null && t.activeTxId !== undefined)
+          ? ' <span class="pill pill-err">占用#' + t.activeTxId + '</span>'
+          : '';
+        return '<tr>' +
+          '<td class="mono"><strong>' + t.tagId + '</strong>' + lockHint + '</td>' +
+          '<td>' + t.label + ' ' + modeBadge + '</td>' +
+          '<td class="mono">' + balDisplay + '</td>' +
+          '<td><div class="row">' +
+            '<button class="btn btn-sm" onclick="openEditCardModal(\\'' + t.tagId + '\\')">设置/调额</button>' +
+            '<button class="btn btn-outline btn-sm" onclick="openLedgerModal(\\'' + t.tagId + '\\')">流水</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join("");
     }
 
-    // Tab 1: 全量充电会话明细
     const sessEl = document.getElementById("sessionRows");
     if (!data.sessions || !data.sessions.length) {
       sessEl.innerHTML = '<tr><td colspan="6" class="muted">暂无充电会话（模拟器按 a 键模拟 RFID 刷卡充电）</td></tr>';
