@@ -35,14 +35,18 @@ const demoAccounts = [
   { username: "gov_mz", password: "123456", title: "政企场站" },
   { username: "hotel_mz", password: "123456", title: "酒店场站" },
   { username: "partner_mz", password: "123456", title: "服务伙伴" },
+  { username: "vendor_demo", password: "vendor2026", title: "桩企测试方" },
 ];
 
 function homeFor(user: User): string {
-  return user.role === "partner" ? "/partner" : "/ops";
+  if (user.role === "partner") return "/partner";
+  if (user.role === "vendor") return "/lab";
+  return "/ops";
 }
 
 function roleName(user: User): string {
   if (user.role === "partner") return "服务伙伴";
+  if (user.role === "vendor") return "桩企测试方";
   if (user.role === "super_admin") return "平台管理员";
   return "场站管理员";
 }
@@ -130,7 +134,7 @@ export function App() {
         <Route
           path="/ops/*"
           element={
-            <ProtectedPage user={user} allowed={user?.role !== "partner"}>
+            <ProtectedPage user={user} allowed={user?.role === "super_admin" || user?.role === "tenant_admin"}>
               {user && (
                 <Workspace
                   area="运营管理"
@@ -164,14 +168,18 @@ export function App() {
         <Route
           path="/lab"
           element={
-            <Workspace
-              area="桩企测试"
-              user={user}
-              roleLabel={user ? roleName(user) : undefined}
-              onLogout={handleLogout}
-            >
-              <LabPage />
-            </Workspace>
+            <ProtectedPage user={user} allowed={user?.role === "vendor"}>
+              {user && (
+                <Workspace
+                  area="桩企测试方"
+                  user={user}
+                  roleLabel={roleName(user)}
+                  onLogout={handleLogout}
+                >
+                  <LabPage />
+                </Workspace>
+              )}
+            </ProtectedPage>
           }
         />
         <Route
@@ -235,11 +243,9 @@ function Workspace({
       : area === "服务伙伴"
         ? [
             { to: "/partner", label: "我的工单", icon: "单" },
-            { to: "/lab", label: "桩企测试", icon: "测" },
           ]
         : [
             { to: "/lab", label: "测试工作台", icon: "测" },
-            { to: "/login", label: "运营平台登录", icon: "登" },
           ];
   const routeLabels: Record<string, string> = {
     "/ops/overview": "总览与设备监控",
@@ -251,7 +257,6 @@ function Workspace({
     "/lab": "OCPP 设备测试工作台",
   };
   const breadcrumbLabels = [
-    "控制台",
     area,
     ...(routeLabels[location.pathname] ? [routeLabels[location.pathname]] : []),
   ];
@@ -268,11 +273,8 @@ function Workspace({
             <div className="text-[11px] text-slate-500">充电设施管理平台</div>
           </div>
         </div>
-        <div className="px-4 pt-6">
-          <p className="px-2 text-[10px] font-semibold tracking-[0.14em] text-slate-400">
-            {area.toUpperCase()}
-          </p>
-          <nav className="mt-3 space-y-1">
+        <div className="px-4 pt-3">
+          <nav className="space-y-1">
             {links.map((link) => (
               <NavLink
                 key={link.to}
@@ -391,7 +393,7 @@ function LoginPage({
             </p>
             <h2 className="mt-2 text-2xl font-semibold text-slate-900">登录账号</h2>
             <p className="mt-2 text-sm text-slate-500">
-              请使用您的运营或服务伙伴账号继续
+              请使用运营、服务伙伴或桩企测试账号继续
             </p>
             <form className="mt-7 space-y-4" onSubmit={(event) => void submit(event)}>
             <label className="block">

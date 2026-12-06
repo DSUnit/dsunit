@@ -42,6 +42,77 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
     await signIn(page, "admin", "dsunit2026");
     await expect(page).toHaveURL(/\/ops\/overview$/);
     await expect(page.getByRole("heading", { name: "总览与设备监控" })).toBeVisible();
+    await expect(page.getByText("控制台", { exact: true })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "新建场站" }).click();
+    const orgIdInput = page.getByLabel("场站 ID");
+    await expect(orgIdInput).toHaveValue("site-004");
+    await page.getByLabel("场站名称").fill("浏览器测试场站");
+    const stationAdminInput = page.getByLabel("新建并绑定场站管理员账号（必选）");
+    await expect(stationAdminInput).toHaveJSProperty("required", true);
+    await page.getByRole("button", { name: "确认创建场站" }).click();
+    await expect(stationAdminInput).toBeFocused();
+    await stationAdminInput.fill("pw_station_admin");
+    await page.getByLabel("管理员初始密码").fill("station-password");
+    await page.getByRole("button", { name: "确认创建场站" }).click();
+    await expect(page.getByText("场站已创建")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "浏览器测试场站" })).toBeVisible();
+
+    await signOut(page);
+    await signIn(page, "pw_station_admin", "station-password");
+    const stationScope = await page.evaluate(async () => {
+      const response = await fetch("/api/ops/overview");
+      if (!response.ok) throw new Error(`Station overview failed: ${response.status}`);
+      return (await response.json()) as { orgId: string; user: { role: string; orgId: string } };
+    });
+    expect(stationScope).toMatchObject({
+      orgId: "site-004",
+      user: { role: "tenant_admin", orgId: "site-004" },
+    });
+
+    await signOut(page);
+    await signIn(page, "admin", "dsunit2026");
+    await page.getByLabel("选择管理场站").selectOption("default-org");
+
+    await page.getByRole("button", { name: "平台设备入网登记" }).click();
+    await expect(page.getByLabel("登记至当前场站")).toHaveValue(
+      "梅州东山优能 · 试点1号场 (default-org)"
+    );
+    await expect(page.getByText("目标运营商 / 场站")).toHaveCount(0);
+    await page.getByPlaceholder("桩号 / SN").fill("PW-CONFIG-01");
+    await page.getByPlaceholder("例如：A 区 01 号位").fill("A 区 01 号位");
+    await page.getByRole("button", { name: "确认登记" }).click();
+    const firstProvisionButton = page.getByRole("button", {
+      name: "PW-CONFIG-01 · 查看配置 / 桩贴",
+    });
+    await expect(firstProvisionButton).toBeVisible();
+    await expect(page.getByText("设备鉴权密钥（Basic Auth）")).toBeVisible();
+    await expect(page.getByRole("link", { name: "打开 H5 扫码测试页" })).toBeVisible();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
+
+    await page.getByRole("button", { name: "平台设备入网登记" }).click();
+    await page.getByPlaceholder("桩号 / SN").fill("PW-CONFIG-02");
+    await page.getByPlaceholder("例如：A 区 01 号位").fill("A 区 02 号位");
+    await page.getByRole("button", { name: "确认登记" }).click();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "PW-CONFIG-01 · 查看配置 / 桩贴" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "PW-CONFIG-02 · 查看配置 / 桩贴" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "PW-CONFIG-01 · 查看配置 / 桩贴" }).click();
+    await expect(page.getByText(/\/ocpp\/1\.6\/default-org\/PW-CONFIG-01/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "打印桩贴" })).toBeVisible();
+    await page.getByRole("button", { name: "关闭", exact: true }).click();
+
+    await signOut(page);
+    await signIn(page, "pilot_mz", "123456");
+    await expect(page.getByRole("button", { name: "平台设备入网登记" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "打开 H5 扫码测试页" })).toHaveCount(0);
+    await signOut(page);
+    await signIn(page, "admin", "dsunit2026");
+    await page.getByLabel("选择管理场站").selectOption("default-org");
 
     await page.getByRole("link", { name: /订单与计费分账/ }).click();
     await expect(page.getByRole("heading", { name: "订单与计费分账" })).toBeVisible();
@@ -54,7 +125,8 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           organizationId: "default-org",
-          chargePointId: "PW-SMOKE-01",
+          chargePointIds: ["PW-CONFIG-01", "PW-CONFIG-02"],
+          generalFault: false,
           type: "install",
           title: "Playwright 安装验收工单",
           description: "浏览器冒烟测试使用的临时工单",
@@ -76,6 +148,14 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
     await signIn(page, "partner_mz", "123456");
     await expect(page).toHaveURL(/\/partner$/);
     await expect(page.getByRole("heading", { name: "安装服务工作台" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "桩企测试" })).toHaveCount(0);
+    const partnerLabResponse = await page.context().request.post(
+      new URL("/api/lab/sessions", page.url()).toString(),
+      { data: { vendor: "Forbidden", model: "Forbidden", firmwareVersion: "1" } }
+    );
+    expect(partnerLabResponse.status()).toBe(403);
+    await page.goto("/lab");
+    await expect(page).toHaveURL(/\/partner$/);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByText("待接单", { exact: true }).first()).toBeVisible();
     const workOrderCard = page.locator("article").filter({ hasText: "Playwright 安装验收工单" });
@@ -108,8 +188,16 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
     await workOrderCard.getByRole("button", { name: "提交验收申请" }).click();
     await expect(page.getByText("验收申请已提交")).toBeVisible();
 
+    await signOut(page);
+    await signIn(page, "vendor_demo", "vendor2026");
+    await expect(page).toHaveURL(/\/lab$/);
+    const vendorOpsResponse = await page.context().request.get(
+      new URL("/api/ops/overview", page.url()).toString()
+    );
+    expect(vendorOpsResponse.status()).toBe(403);
+    await page.goto("/partner");
+    await expect(page).toHaveURL(/\/lab$/);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByRole("link", { name: "桩企测试" }).click();
     await expect(page.getByRole("heading", { name: "OCPP 1.6J 协议测试台" })).toBeVisible();
     await page.getByLabel("设备厂商").fill("Browser Smoke OEM");
     await page.getByLabel("设备型号").fill("PW-CHARGER-01");

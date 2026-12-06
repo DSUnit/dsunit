@@ -53,8 +53,10 @@ const CREATE_TABLES = `
     evidence_notes text,
     evidence_photos text[] NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL,
-    updated_at timestamptz NOT NULL
+    updated_at timestamptz NOT NULL,
+    data jsonb NOT NULL DEFAULT '{}'::jsonb
   );
+  ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS data jsonb NOT NULL DEFAULT '{}'::jsonb;
   CREATE INDEX IF NOT EXISTS idx_work_orders_org_status
     ON work_orders (organization_id, status);
   CREATE INDEX IF NOT EXISTS idx_work_orders_partner_status
@@ -217,6 +219,7 @@ export class PostgresRepository implements StorageRepository {
         evidence_photos: string[];
         created_at: Date | string;
         updated_at: Date | string;
+        data: unknown;
       }>("SELECT * FROM work_orders ORDER BY created_at DESC"),
       this.pool.query<{ data: unknown }>(
         "SELECT data FROM ocpp_traces ORDER BY timestamp"
@@ -258,7 +261,9 @@ export class PostgresRepository implements StorageRepository {
       this.txCounter = Math.max(this.txCounter, session.transactionId);
     }
     for (const row of workOrderRows.rows) {
+      const saved = jsonValue<Partial<WorkOrderRecord>>(row.data ?? {});
       this.workOrders.set(row.id, {
+        ...saved,
         id: row.id,
         organizationId: row.organization_id,
         chargePointId: row.charge_point_id,
@@ -550,8 +555,8 @@ export class PostgresRepository implements StorageRepository {
     this.enqueueWrite(
       `INSERT INTO work_orders (
          id, organization_id, charge_point_id, type, status, title, description,
-         assignee_partner, evidence_notes, evidence_photos, created_at, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         assignee_partner, evidence_notes, evidence_photos, created_at, updated_at, data
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)
        ON CONFLICT (id) DO UPDATE SET
          organization_id = EXCLUDED.organization_id,
          charge_point_id = EXCLUDED.charge_point_id,
@@ -562,7 +567,8 @@ export class PostgresRepository implements StorageRepository {
          assignee_partner = EXCLUDED.assignee_partner,
          evidence_notes = EXCLUDED.evidence_notes,
          evidence_photos = EXCLUDED.evidence_photos,
-         updated_at = EXCLUDED.updated_at`,
+         updated_at = EXCLUDED.updated_at,
+         data = EXCLUDED.data`,
       [
         saved.id,
         saved.organizationId,
@@ -576,6 +582,7 @@ export class PostgresRepository implements StorageRepository {
         saved.evidencePhotos,
         saved.createdAt,
         saved.updatedAt,
+        JSON.stringify(saved),
       ]
     );
     return saved;

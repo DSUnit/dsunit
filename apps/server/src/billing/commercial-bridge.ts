@@ -178,6 +178,12 @@ const DEMO_ACCOUNTS: OpsUserAccount[] = [
     displayName: "梅州演示电工",
     role: "partner",
   },
+  {
+    username: "vendor_demo",
+    password: process.env.VENDOR_PASSWORD ?? "vendor2026",
+    displayName: "DSUnit 桩企测试演示账号",
+    role: "vendor",
+  },
 ];
 
 const CONFIG_FILE = process.env.COMMERCIAL_CONFIG_FILE ?? "./data/dsunit-commercial-config.json";
@@ -568,6 +574,12 @@ export function mountCommercialRoutes(
     (username) =>
       getAllAccounts().some(
         (account) => account.username === username && account.role === "partner"
+      ),
+    (organizationId, chargePointId) =>
+      store.provisionedChargers.some(
+        (charger) =>
+          charger.organizationId === organizationId &&
+          charger.chargePointId === chargePointId
       )
   );
 
@@ -1022,20 +1034,24 @@ export function mountCommercialRoutes(
     }
 
     const adminUsername = (body.adminUsername ?? "").trim();
-    const adminPassword = (body.adminPassword ?? "123456").trim() || "123456";
-    if (adminUsername) {
-      if (getAllAccounts().some((a) => a.username === adminUsername)) {
-        return c.json({ ok: false, error: `甲方登录账号 ${adminUsername} 已被占用` }, 409);
-      }
-      store.customAccounts.push({
-        username: adminUsername,
-        password: adminPassword,
-        displayName: `${name} · 甲方管理员`,
-        role: "tenant_admin",
-        orgId,
-      });
+    const adminPassword = (body.adminPassword ?? "").trim();
+    if (!/^[a-zA-Z0-9_-]{3,40}$/.test(adminUsername)) {
+      return c.json({ ok: false, error: "请填写 3-40 位有效的场站管理员账号" }, 400);
+    }
+    if (adminPassword.length < 6) {
+      return c.json({ ok: false, error: "场站管理员初始密码至少需要 6 位" }, 400);
+    }
+    if (getAllAccounts().some((a) => a.username === adminUsername)) {
+      return c.json({ ok: false, error: `甲方登录账号 ${adminUsername} 已被占用` }, 409);
     }
 
+    store.customAccounts.push({
+      username: adminUsername,
+      password: adminPassword,
+      displayName: `${name} · 甲方管理员`,
+      role: "tenant_admin",
+      orgId,
+    });
     store.customOrgs.push({ id: orgId, name });
     store.byOrg.set(orgId, createDefaultOrgConfig(orgId, body.billingMode));
     savePersistedStore(store, repo);
@@ -1043,7 +1059,7 @@ export function mountCommercialRoutes(
     return c.json({
       ok: true,
       org: { id: orgId, name },
-      createdAccount: adminUsername ? { username: adminUsername, password: adminPassword } : null,
+      createdAccount: { username: adminUsername, password: adminPassword },
     });
   });
 
@@ -1177,9 +1193,17 @@ export function mountCommercialRoutes(
       return c.json({ ok: false, error: "未找到该 RFID 卡" }, 404);
     }
 
-    const deltaFen = Math.round((Number(body.deltaYuan) || 0) * 100);
+    const deltaYuan = Number(body.deltaYuan);
+    if (!Number.isFinite(deltaYuan) || deltaYuan === 0) {
+      return c.json({ ok: false, error: "变动金额必须是非零有效数字" }, 400);
+    }
+    const deltaFen = Math.round(deltaYuan * 100);
     if (deltaFen === 0) {
-      return c.json({ ok: false, error: "变动金额不能为 0" }, 400);
+      return c.json({ ok: false, error: "最小账变金额为 0.01 元" }, 400);
+    }
+    const remark = (body.remark ?? "").trim();
+    if (deltaFen < 0 && !remark) {
+      return c.json({ ok: false, error: "扣款调账必须填写原因备注" }, 400);
     }
 
     const prevBalance = Math.round(Number(tag.balanceFen ?? 0));
@@ -1198,11 +1222,11 @@ export function mountCommercialRoutes(
       id: `ldg-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
       organizationId: orgId,
       tagId: updated.tagId,
-      type: deltaFen > 0 ? "TOPUP" : "REFUND",
+      type: deltaFen > 0 ? "TOPUP" : "ADJUSTMENT",
       deltaFen,
       balanceAfterFen: nextBalance,
       operator: auth.username,
-      remark: (body.remark ?? "").trim() || (deltaFen > 0 ? "后台充值/发放补贴" : "后台余额冲减"),
+      remark: remark || "后台充值/发放补贴",
       createdAt: new Date().toISOString(),
     });
 
@@ -1380,6 +1404,32 @@ export function mountCommercialRoutes(
       return c.json({ ok: true, response });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : "Reset failed" }, 400);
+    }
+  });
+
+  app.post("/api/ops/charger/remote-stop", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const body = (await c.req.json()) as { orgId?: string; chargePointId?: string };
+    const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    const chargePointId = body.chargePointId?.trim();
+    if (!chargePointId) return c.json({ ok: false, error: "chargePointId is required" }, 400);
+    const activeSession = repo
+      .listSessions(orgId)
+      .find((item) => item.chargePointId === chargePointId && !item.stoppedAt);
+    if (!activeSession) {
+      return c.json({ ok: false, error: "No active charging session found" }, 409);
+    }
+    try {
+      const response = await gateway.sendCommand(orgId, chargePointId, "RemoteStopTransaction", {
+        transactionId: activeSession.transactionId,
+      });
+      return c.json({ ok: true, response, transactionId: activeSession.transactionId });
+    } catch (error) {
+      return c.json(
+        { ok: false, error: error instanceof Error ? error.message : "Remote stop failed" },
+        400
+      );
     }
   });
 

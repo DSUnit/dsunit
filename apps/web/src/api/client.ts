@@ -1,7 +1,7 @@
 export interface User {
   username: string;
   displayName: string;
-  role: "super_admin" | "tenant_admin" | "partner";
+  role: "super_admin" | "tenant_admin" | "partner" | "vendor";
   orgId?: string;
 }
 

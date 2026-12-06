@@ -2,7 +2,7 @@ import type { SessionTriggerSource } from "@dsunit/ocpp-core";
 
 export type AuthMode = "whitelist" | "free" | "tap_to_add";
 export type CardBillingMode = "postpaid" | "prepaid";
-export type RfidLedgerType = "TOPUP" | "CONSUME" | "REFUND";
+export type RfidLedgerType = "TOPUP" | "CONSUME" | "REFUND" | "ADJUSTMENT";
 
 export interface ChaosConfig {
   delayMs: number;
@@ -113,6 +113,8 @@ export interface WorkOrderRecord {
   id: string;
   organizationId: string;
   chargePointId: string;
+  chargePointIds?: string[];
+  generalFault?: boolean;
   type: WorkOrderType;
   status: WorkOrderStatus;
   title: string;

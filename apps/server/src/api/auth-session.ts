@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 
-export type UserRole = "super_admin" | "tenant_admin" | "partner";
+export type UserRole = "super_admin" | "tenant_admin" | "partner" | "vendor";
 
 export interface AuthSession {
   token: string;
@@ -52,17 +52,32 @@ export class AuthSessionStore {
 export function installPartnerApiGuard(app: Hono, sessions: AuthSessionStore): void {
   app.use("*", async (c, next) => {
     const session = sessions.getFromCookie(c.req.header("cookie"));
+    const path = c.req.path;
+    const isAuthEndpoint =
+      path === "/api/ops/auth/login" ||
+      path === "/api/ops/auth/logout" ||
+      path === "/api/ops/auth/me" ||
+      path === "/api/ops/auth/session";
+    if (session?.role === "partner" && path.startsWith("/api/") && !isAuthEndpoint) {
+      if (path === "/api/partner/work-orders" || path.startsWith("/api/partner/work-orders/")) {
+        await next();
+        return;
+      }
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+
+    if (session?.role === "vendor" && path.startsWith("/api/") && !isAuthEndpoint) {
+      if (path === "/api/lab/sessions" || path.startsWith("/api/lab/sessions/")) {
+        await next();
+        return;
+      }
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+
     if (
-      session?.role === "partner" &&
-      c.req.path !== "/api/ops/auth/logout" &&
-      c.req.path !== "/api/ops/auth/me" &&
-      c.req.path !== "/api/ops/auth/session" &&
-      !(
-        c.req.path === "/api/partner/work-orders" ||
-        c.req.path.startsWith("/api/partner/work-orders/") ||
-        c.req.path === "/api/lab/sessions" ||
-        c.req.path.startsWith("/api/lab/sessions/")
-      )
+      session &&
+      session.role !== "vendor" &&
+      (path === "/api/lab/sessions" || path.startsWith("/api/lab/sessions/"))
     ) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }

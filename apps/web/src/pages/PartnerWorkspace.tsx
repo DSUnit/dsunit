@@ -15,6 +15,8 @@ interface WorkOrder {
   id: string;
   organizationId: string;
   chargePointId: string;
+  chargePointIds?: string[];
+  generalFault?: boolean;
   type: WorkOrderType;
   status: WorkOrderStatus;
   title: string;
@@ -306,7 +308,11 @@ function PartnerOrderCard({
         <div>
           <dt className="text-xs text-slate-400">场站 / 设备</dt>
           <dd className="mt-1 break-all text-slate-700">
-            {order.organizationId} · {order.chargePointId}
+            {order.organizationId} · {order.generalFault
+              ? "普遍故障"
+              : order.chargePointIds?.length
+                ? order.chargePointIds.join("、")
+                : order.chargePointId}
           </dd>
         </div>
         <div>

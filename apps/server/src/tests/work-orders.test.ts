@@ -37,6 +37,11 @@ describe("work-order lifecycle and partner access", () => {
     displayName: "Other partner",
     role: "partner",
   });
+  const vendor = sessions.create({
+    username: "vendor_demo",
+    displayName: "Vendor",
+    role: "vendor",
+  });
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "dsunit-work-orders-"));
@@ -48,6 +53,19 @@ describe("work-order lifecycle and partner access", () => {
     app.get("/api/ops/reports", (context) => context.json({ revenue: "private" }));
     app.get("/api/chargers", (context) => context.json({ chargers: "private" }));
     app.post("/api/ops/auth/logout", (context) => context.json({ ok: true }));
+    app.post("/api/lab/sessions", (context) => context.json({ id: "lab-session" }, 201));
+    for (const chargePointId of ["CP-WO-1", "CP-WO-2"]) {
+      repo.upsertCharger({
+        id: chargePointId,
+        organizationId: "default-org",
+        chargePointId,
+        name: chargePointId,
+        authMode: "whitelist",
+        online: false,
+        connectors: {},
+        chaosConfig: { delayMs: 0, forceReject: false, dropNextMessage: false },
+      });
+    }
     mountWorkOrderRoutes(
       app,
       repo,
@@ -154,6 +172,7 @@ describe("work-order lifecycle and partner access", () => {
     await request(`/api/ops/work-orders/${created.id}/assign`, admin, "POST", {
       assigneePartner: "partner_mz",
     });
+
     await request(`/api/partner/work-orders/${created.id}/accept`, partner, "POST");
     await request(`/api/partner/work-orders/${created.id}/submit`, partner, "POST", {
       evidenceNotes: "更换故障模块",
@@ -181,6 +200,57 @@ describe("work-order lifecycle and partner access", () => {
       }
     );
     expect(resubmitted.body).toMatchObject({ status: "PENDING_REVIEW" });
+  });
+
+  it("supports multi-charger orders and exclusive general-fault orders", async () => {
+    const multi = await request("/api/ops/work-orders", admin, "POST", {
+      organizationId: "default-org",
+      chargePointIds: ["CP-WO-1", "CP-WO-2"],
+      generalFault: false,
+      type: "repair",
+      title: "Multi-charger repair",
+      description: "Repair both registered chargers",
+    });
+    expect(multi.response.status).toBe(201);
+    expect(multi.body).toMatchObject({
+      chargePointId: "CP-WO-1, CP-WO-2",
+      chargePointIds: ["CP-WO-1", "CP-WO-2"],
+      generalFault: false,
+    });
+
+    const general = await request("/api/ops/work-orders", admin, "POST", {
+      organizationId: "default-org",
+      chargePointIds: [],
+      generalFault: true,
+      type: "repair",
+      title: "General station fault",
+      description: "Affects the whole station",
+    });
+    expect(general.response.status).toBe(201);
+    expect(general.body).toMatchObject({
+      chargePointId: "普遍故障",
+      chargePointIds: [],
+      generalFault: true,
+    });
+
+    const conflicting = await request("/api/ops/work-orders", admin, "POST", {
+      organizationId: "default-org",
+      chargePointIds: ["CP-WO-1"],
+      generalFault: true,
+      type: "repair",
+      title: "Conflicting selection",
+      description: "Cannot combine choices",
+    });
+    expect(conflicting.response.status).toBe(400);
+
+    const unregistered = await request("/api/ops/work-orders", admin, "POST", {
+      organizationId: "default-org",
+      chargePointIds: ["CP-NOT-REGISTERED"],
+      type: "repair",
+      title: "Unregistered",
+      description: "Must be rejected",
+    });
+    expect(unregistered.response.status).toBe(400);
   });
 
   it("creates a repair ticket from a faulted charger and blocks other orgs for tenants", async () => {
@@ -238,6 +308,26 @@ describe("work-order lifecycle and partner access", () => {
 
     const logout = await request("/api/ops/auth/logout", partner, "POST");
     expect(logout.response.status).not.toBe(403);
+
+    const partnerLab = await request("/api/lab/sessions", partner, "POST", {
+      vendor: "Forbidden",
+      model: "Forbidden",
+      firmwareVersion: "1",
+    });
+    expect(partnerLab.response.status).toBe(403);
+  });
+
+  it("isolates vendor accounts to lab APIs and denies cross-role navigation APIs", async () => {
+    const ops = await request("/api/ops/reports", vendor);
+    expect(ops.response.status).toBe(403);
+    const partner = await request("/api/partner/work-orders", vendor);
+    expect(partner.response.status).toBe(403);
+    const lab = await request("/api/lab/sessions", vendor, "POST", {
+      vendor: "Allowed OEM",
+      model: "AC-01",
+      firmwareVersion: "1.0",
+    });
+    expect(lab.response.status).toBe(201);
   });
 
   it("persists work orders through JsonRepository restart", async () => {

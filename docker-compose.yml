@@ -14,6 +14,7 @@ services:
       PILOT_PASSWORD: ${PILOT_PASSWORD:-change-this-pilot-password}
       GOV_PASSWORD: ${GOV_PASSWORD:-change-this-gov-password}
       HOTEL_PASSWORD: ${HOTEL_PASSWORD:-change-this-hotel-password}
+      VENDOR_PASSWORD: ${VENDOR_PASSWORD:-vendor2026}
       MAX_CHARGERS_PER_ORG: ${MAX_CHARGERS_PER_ORG:-0}
       ELECTRICITY_RATE: ${ELECTRICITY_RATE:-0.28}
     volumes:

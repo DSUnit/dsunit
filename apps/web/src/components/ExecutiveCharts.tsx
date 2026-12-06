@@ -254,18 +254,24 @@ export interface ChargerBayItem {
   powerKw?: number;
   maxPowerKw?: number;
   connectorCount?: number;
+  provisioned?: boolean;
+  charging?: boolean;
 }
 
 export interface ChargerBayGridProps {
   chargers: ChargerBayItem[];
+  onUnlock?: (cpId: string) => void;
   onReset?: (cpId: string) => void;
-  onCreateRepair?: (cpId: string) => void;
+  onRemoteStop?: (cpId: string) => void;
+  onViewConfig?: (cpId: string) => void;
 }
 
 export const ChargerBayGrid: React.FC<ChargerBayGridProps> = ({
   chargers,
+  onUnlock,
   onReset,
-  onCreateRepair,
+  onRemoteStop,
+  onViewConfig,
 }) => {
   if (!chargers.length) {
     return (
@@ -353,25 +359,43 @@ export const ChargerBayGrid: React.FC<ChargerBayGridProps> = ({
             </div>
 
             {/* 底部快捷操作 */}
-            <div className="mt-4 flex items-center justify-between border-t border-[#F1F5F9] pt-3 text-xs">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3 text-xs">
               <span className="text-[#52637A]">接口数：{cp.connectorCount ?? 1} 枪</span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap gap-2">
+                {onUnlock && (
+                  <button
+                    type="button"
+                    onClick={() => onUnlock(cp.id)}
+                    className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
+                  >
+                    远程解锁
+                  </button>
+                )}
                 {onReset && (
                   <button
                     type="button"
                     onClick={() => onReset(cp.id)}
                     className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
                   >
-                    远程复位
+                    远程重启
                   </button>
                 )}
-                {onCreateRepair && (
+                {cp.charging && onRemoteStop && (
                   <button
                     type="button"
-                    onClick={() => onCreateRepair(cp.id)}
-                    className="rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-[#C97A16] hover:bg-amber-100/70"
+                    onClick={() => onRemoteStop(cp.id)}
+                    className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
                   >
-                    转维修单
+                    强制停止 / 强结退差
+                  </button>
+                )}
+                {cp.provisioned && onViewConfig && (
+                  <button
+                    type="button"
+                    onClick={() => onViewConfig(cp.id)}
+                    className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
+                  >
+                    查看配置 / 桩贴
                   </button>
                 )}
               </div>

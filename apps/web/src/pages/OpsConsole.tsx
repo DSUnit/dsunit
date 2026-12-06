@@ -27,12 +27,14 @@ interface Organization {
 }
 
 interface Charger {
+  organizationId: string;
   chargePointId: string;
   online: boolean;
   provisionStatus: "ACTIVE" | "PENDING" | "AUTO_DISCOVERED";
   spotLabel: string;
   model: string;
   ratedKw: number;
+  accessSecret?: string;
   allocatedAmps: number;
   livePowerKw: number;
   connectors: Record<string, { status: string }>;
@@ -154,6 +156,8 @@ interface WorkOrder {
   id: string;
   organizationId: string;
   chargePointId: string;
+  chargePointIds?: string[];
+  generalFault?: boolean;
   type: WorkOrderType;
   status: WorkOrderStatus;
   title: string;
@@ -499,6 +503,9 @@ export function OpsConsole({ user }: { user: User }) {
           key={scopedOrgId}
           orgId={scopedOrgId}
           user={user}
+          chargers={(overview?.chargers ?? [])
+            .filter((charger) => charger.provisionStatus !== "AUTO_DISCOVERED")
+            .map((charger) => charger.chargePointId)}
           runMutation={runMutation}
           busyKey={busyKey}
         />
@@ -549,8 +556,7 @@ function OverviewModule({
   const [maxPower, setMaxPower] = useState(35);
   const [balanceEnabled, setBalanceEnabled] = useState(true);
   const [showRegistration, setShowRegistration] = useState(false);
-  const [registrationOrgId, setRegistrationOrgId] = useState(orgId);
-  const [registeredCharger, setRegisteredCharger] = useState<ProvisionedCharger | null>(null);
+  const [selectedProvisioningId, setSelectedProvisioningId] = useState("");
   const [chargePointId, setChargePointId] = useState("");
   const [spotLabel, setSpotLabel] = useState("");
   const [model, setModel] = useState("DS-AC7K-3C");
@@ -570,6 +576,15 @@ function OverviewModule({
   }, [overview?.orgId]);
 
   const sessions = overview?.sessions ?? [];
+  const provisionedChargers = (overview?.chargers ?? []).filter(
+    (charger) =>
+      user.role === "super_admin" &&
+      charger.provisionStatus !== "AUTO_DISCOVERED" &&
+      typeof charger.accessSecret === "string"
+  );
+  const selectedProvisionedCharger = provisionedChargers.find(
+    (charger) => charger.chargePointId === selectedProvisioningId
+  );
   const activeChargers = new Set(sessions.filter((session) => !session.stoppedAt).map((session) => session.chargePointId));
   const onlineCount = overview?.chargers.filter((charger) => charger.online).length ?? 0;
   const faultCount = overview?.chargers.filter(chargerFaulted).length ?? 0;
@@ -592,17 +607,29 @@ function OverviewModule({
     );
   }
 
-  async function createFaultOrder(chargerId: string) {
+  async function unlockCharger(chargerId: string) {
     await runMutation(
-      `fault-order:${chargerId}`,
-      () => apiClient("/api/ops/work-orders/from-fault", {
+      `unlock:${chargerId}`,
+      () => apiClient("/api/ops/charger/unlock", {
         method: "POST",
         body: JSON.stringify({
-          organizationId: orgId,
+          orgId,
           chargePointId: chargerId,
         }),
       }),
-      `已为 ${chargerId} 创建维修工单`
+      `已向 ${chargerId} 下发解锁指令`
+    );
+  }
+
+  async function remoteStopCharger(chargerId: string) {
+    if (!window.confirm(`确认强制停止 ${chargerId} 当前充电并触发结算/退差？`)) return;
+    await runMutation(
+      `remote-stop:${chargerId}`,
+      () => apiClient("/api/ops/charger/remote-stop", {
+        method: "POST",
+        body: JSON.stringify({ orgId, chargePointId: chargerId }),
+      }),
+      `已向 ${chargerId} 下发强制停止指令，系统将结算并退还差额`
     );
   }
 
@@ -631,7 +658,7 @@ function OverviewModule({
         const result = await apiClient<{ charger: ProvisionedCharger }>("/api/ops/chargers/register", {
           method: "POST",
           body: JSON.stringify({
-            orgId: registrationOrgId,
+            orgId,
             chargePointId,
             spotLabel,
             model,
@@ -643,7 +670,7 @@ function OverviewModule({
       "设备已登记，入网参数与桩贴配置已生成"
     );
     if (saved && createdCharger) {
-      setRegisteredCharger(createdCharger);
+      setSelectedProvisioningId(createdCharger.chargePointId);
       setChargePointId("");
       setSpotLabel("");
       setShowRegistration(false);
@@ -662,7 +689,7 @@ function OverviewModule({
             orgId: newOrgId,
             name: newOrgName,
             billingMode: newOrgBillingMode,
-            adminUsername: newOrgUser.trim() || undefined,
+            adminUsername: newOrgUser.trim(),
             adminPassword: newOrgPassword,
           }),
         });
@@ -677,6 +704,24 @@ function OverviewModule({
       setNewOrgUser("");
       onOrganizationCreated(createdId);
     }
+  }
+
+  function toggleNewOrganizationForm() {
+    if (!showNewOrg) {
+      const organizations = overview?.organizations ?? [];
+      const sequenceIds = organizations
+        .map((organization) => /^site-(\d+)$/.exec(organization.id))
+        .flatMap((match) => (match?.[1] ? [Number(match[1])] : []));
+      let sequence = Math.max(organizations.length, ...sequenceIds) + 1;
+      let candidate = `site-${String(sequence).padStart(3, "0")}`;
+      const existingIds = new Set(organizations.map((organization) => organization.id));
+      while (existingIds.has(candidate)) {
+        sequence += 1;
+        candidate = `site-${String(sequence).padStart(3, "0")}`;
+      }
+      setNewOrgId(candidate);
+    }
+    setShowNewOrg((value) => !value);
   }
 
   return (
@@ -695,19 +740,36 @@ function OverviewModule({
           <CardHeading
             title="场站管理"
             detail="总控可创建场站并选择 B2B / B2C 计费模式"
-            action={<Button variant="secondary" onClick={() => setShowNewOrg((value) => !value)}>{showNewOrg ? "收起" : "新建场站"}</Button>}
+            action={<Button variant="secondary" onClick={toggleNewOrganizationForm}>{showNewOrg ? "收起" : "新建场站"}</Button>}
           />
           {showNewOrg && (
             <form onSubmit={(event) => void createOrganization(event)} className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-              <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_-]+" className="form-input" placeholder="场站 ID（英文 / 数字 / - / _）" value={newOrgId} onChange={(event) => setNewOrgId(event.target.value)} />
-              <input required className="form-input" placeholder="场站名称" value={newOrgName} onChange={(event) => setNewOrgName(event.target.value)} />
-              <select className="form-input" value={newOrgBillingMode} onChange={(event) => setNewOrgBillingMode(event.target.value as "b2b" | "b2c")}>
-                <option value="b2c">B2C 自营</option>
-                <option value="b2b">B2B 月度托管</option>
-              </select>
-              <input className="form-input" placeholder="场站管理员账号（可选）" value={newOrgUser} onChange={(event) => setNewOrgUser(event.target.value)} />
-              <input required minLength={6} className="form-input" type="password" autoComplete="new-password" placeholder="初始密码" value={newOrgPassword} onChange={(event) => setNewOrgPassword(event.target.value)} />
-              <Button disabled={busyKey === "create-organization"}>{busyKey === "create-organization" ? "创建中…" : "确认创建场站"}</Button>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">场站 ID</span>
+                <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_\-]+" className="form-input h-10" placeholder="英文 / 数字 / - / _" value={newOrgId} onChange={(event) => setNewOrgId(event.target.value)} />
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">场站名称</span>
+                <input required className="form-input h-10" placeholder="场站名称" value={newOrgName} onChange={(event) => setNewOrgName(event.target.value)} />
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">计费模式</span>
+                <select className="form-input h-10" value={newOrgBillingMode} onChange={(event) => setNewOrgBillingMode(event.target.value as "b2b" | "b2c")}>
+                  <option value="b2c">B2C 自营</option>
+                  <option value="b2b">B2B 月度托管</option>
+                </select>
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">新建并绑定场站管理员账号（必选）</span>
+                <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_\-]+" className="form-input h-10" autoComplete="username" placeholder="英文 / 数字 / - / _" value={newOrgUser} onChange={(event) => setNewOrgUser(event.target.value)} />
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">管理员初始密码</span>
+                <input required minLength={6} className="form-input h-10" type="password" autoComplete="new-password" placeholder="至少 6 位" value={newOrgPassword} onChange={(event) => setNewOrgPassword(event.target.value)} />
+              </label>
+              <div className="flex items-end">
+                <Button className="h-10 w-full whitespace-nowrap" disabled={busyKey === "create-organization"}>{busyKey === "create-organization" ? "创建中…" : "确认创建场站"}</Button>
+              </div>
             </form>
           )}
         </Card>
@@ -755,8 +817,6 @@ function OverviewModule({
                   variant="secondary"
                   className="px-3 py-1.5"
                   onClick={() => {
-                    setRegistrationOrgId(orgId);
-                    setRegisteredCharger(null);
                     setShowRegistration((value) => !value);
                   }}
                 >
@@ -767,41 +827,29 @@ function OverviewModule({
           }
         />
         {showRegistration && user.role === "super_admin" && (
-          <form onSubmit={(event) => void registerCharger(event)} className="grid gap-3 border-b border-[#DCE4F0] bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-5">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">目标运营商 / 场站</span>
-              <select
-                required
-                className="form-input"
-                value={registrationOrgId}
-                onChange={(event) => setRegistrationOrgId(event.target.value)}
-              >
-                {overview?.organizations.map((organization) => (
-                  <option key={organization.id} value={organization.id}>
-                    {organization.name}
-                  </option>
-                ))}
-              </select>
+          <form onSubmit={(event) => void registerCharger(event)} className="grid items-end gap-3 border-b border-[#DCE4F0] bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-6">
+            <label className="block min-w-0">
+              <span className="mb-1.5 block whitespace-nowrap text-xs font-medium text-slate-600">登记至当前场站</span>
+              <input readOnly aria-label="登记至当前场站" className="form-input h-10 min-w-0 bg-slate-100" value={overview?.siteName ?? orgId} />
             </label>
-            <input required className="form-input" placeholder="桩号 / SN" value={chargePointId} onChange={(event) => setChargePointId(event.target.value)} />
-            <input className="form-input" placeholder="车位说明" value={spotLabel} onChange={(event) => setSpotLabel(event.target.value)} />
-            <input required className="form-input" placeholder="设备型号" value={model} onChange={(event) => setModel(event.target.value)} />
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <span>额定功率 kW</span>
-              <input required min="0.1" step="0.1" type="number" className="form-input tabular-nums" value={ratedKw} onChange={(event) => setRatedKw(Number(event.target.value))} />
+            <label className="block min-w-0">
+              <span className="mb-1.5 block whitespace-nowrap text-xs font-medium text-slate-600">桩号 / SN</span>
+              <input required className="form-input h-10" placeholder="桩号 / SN" value={chargePointId} onChange={(event) => setChargePointId(event.target.value)} />
             </label>
-            <Button disabled={busyKey === "register-charger"}>{busyKey === "register-charger" ? "提交中…" : "确认登记"}</Button>
+            <label className="block min-w-0">
+              <span className="mb-1.5 block whitespace-nowrap text-xs font-medium text-slate-600">车位说明</span>
+              <input className="form-input h-10" placeholder="例如：A 区 01 号位" value={spotLabel} onChange={(event) => setSpotLabel(event.target.value)} />
+            </label>
+            <label className="block min-w-0">
+              <span className="mb-1.5 block whitespace-nowrap text-xs font-medium text-slate-600">设备型号</span>
+              <input required className="form-input h-10" placeholder="设备型号" value={model} onChange={(event) => setModel(event.target.value)} />
+            </label>
+            <label className="block min-w-0">
+              <span className="mb-1.5 block whitespace-nowrap text-xs font-medium text-slate-600">额定功率（kW）</span>
+              <input required min="0.1" step="0.1" type="number" className="form-input h-10 tabular-nums" value={ratedKw} onChange={(event) => setRatedKw(Number(event.target.value))} />
+            </label>
+            <Button className="h-10 whitespace-nowrap" disabled={busyKey === "register-charger"}>{busyKey === "register-charger" ? "提交中…" : "确认登记"}</Button>
           </form>
-        )}
-        {registeredCharger && user.role === "super_admin" && (
-          <ProvisionedChargerCard
-            charger={registeredCharger}
-            siteName={
-              overview?.organizations.find(
-                (organization) => organization.id === registeredCharger.organizationId
-              )?.name ?? registeredCharger.organizationId
-            }
-          />
         )}
         {loading && !overview ? (
           <LoadingState label="正在读取设备状态…" />
@@ -827,10 +875,14 @@ function OverviewModule({
                     powerKw: charger.livePowerKw,
                     maxPowerKw: charger.ratedKw,
                     connectorCount: Object.keys(charger.connectors).length,
+                    charging: active || Object.values(charger.connectors).some((connector) => connector.status === "Charging"),
+                    provisioned: charger.provisionStatus !== "AUTO_DISCOVERED" && typeof charger.accessSecret === "string",
                   };
                 })}
+                onUnlock={unlockCharger}
                 onReset={(chargerId) => void resetCharger(chargerId)}
-                onCreateRepair={(chargerId) => void createFaultOrder(chargerId)}
+                onRemoteStop={(chargerId) => void remoteStopCharger(chargerId)}
+                onViewConfig={(chargerId) => setSelectedProvisioningId(chargerId)}
               />
             </div>
           ) : (
@@ -851,7 +903,12 @@ function OverviewModule({
                 {overview.chargers.map((charger) => {
                   const active = activeChargers.has(charger.chargePointId);
                   const status = chargerStatus(charger, active);
-                  const isFaulted = chargerFaulted(charger);
+                  const provisioned =
+                    charger.provisionStatus !== "AUTO_DISCOVERED" &&
+                    typeof charger.accessSecret === "string";
+                  const charging =
+                    active ||
+                    Object.values(charger.connectors).some((connector) => connector.status === "Charging");
                   return (
                     <tr key={charger.chargePointId}>
                       <td className="px-4 py-3">
@@ -869,61 +926,38 @@ function OverviewModule({
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-2">
-                          {isFaulted && (
-                            <>
-                              <Button
-                                variant="secondary"
-                                className="px-2.5 py-1.5 text-xs"
-                                disabled={busyKey === `reset:${charger.chargePointId}`}
-                                onClick={() => void resetCharger(charger.chargePointId)}
-                              >
-                                {busyKey === `reset:${charger.chargePointId}` ? "复位中…" : "远程复位"}
-                              </Button>
-                              <Button
-                                className="px-2.5 py-1.5 text-xs"
-                                disabled={busyKey === `fault-order:${charger.chargePointId}`}
-                                onClick={() => void createFaultOrder(charger.chargePointId)}
-                              >
-                                转维修工单
-                              </Button>
-                            </>
-                          )}
-                          {!isFaulted && charger.online && (
+                          <Button
+                            variant="quiet"
+                            className="px-2.5 py-1.5 text-xs"
+                            disabled={busyKey === `unlock:${charger.chargePointId}`}
+                            onClick={() => void unlockCharger(charger.chargePointId)}
+                          >
+                            远程解锁
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1.5 text-xs"
+                            disabled={busyKey === `reset:${charger.chargePointId}`}
+                            onClick={() => void resetCharger(charger.chargePointId)}
+                          >
+                            远程重启
+                          </Button>
+                          {charging && (
                             <Button
-                              variant="quiet"
                               className="px-2.5 py-1.5 text-xs"
-                              disabled={busyKey === `unlock:${charger.chargePointId}`}
-                              onClick={() => void runMutation(
-                                `unlock:${charger.chargePointId}`,
-                                () => apiClient("/api/ops/charger/unlock", {
-                                  method: "POST",
-                                  body: JSON.stringify({ orgId, chargePointId: charger.chargePointId }),
-                                }),
-                                `已向 ${charger.chargePointId} 下发解锁指令`
-                              )}
+                              disabled={busyKey === `remote-stop:${charger.chargePointId}`}
+                              onClick={() => void remoteStopCharger(charger.chargePointId)}
                             >
-                              远程解锁
+                              强制停止 / 强结退差
                             </Button>
                           )}
-                          {charger.online && (
+                          {provisioned && (
                             <Button
-                              variant="quiet"
+                              variant="secondary"
                               className="px-2.5 py-1.5 text-xs"
-                              disabled={busyKey === `prepay:${charger.chargePointId}`}
-                              onClick={() => void runMutation(
-                                `prepay:${charger.chargePointId}`,
-                                () => apiClient("/api/ops/pay/prepay", {
-                                  method: "POST",
-                                  body: JSON.stringify({
-                                    organizationId: orgId,
-                                    chargePointId: charger.chargePointId,
-                                    prepaidYuan: 10,
-                                  }),
-                                }),
-                                `已为 ${charger.chargePointId} 发起 ¥10 直测预付`
-                              )}
+                              onClick={() => setSelectedProvisioningId(charger.chargePointId)}
                             >
-                              直测 ¥10
+                              查看配置 / 桩贴
                             </Button>
                           )}
                           {charger.provisionStatus === "PENDING" && (
@@ -958,6 +992,67 @@ function OverviewModule({
           )
         )}
       </Card>
+
+      {user.role === "super_admin" && provisionedChargers.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeading
+            title="已登记设备配置与桩贴"
+            detail="每台已登记充电桩均保留独立的接入参数与桩贴入口"
+          />
+          <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-4">
+            {provisionedChargers.map((charger) => (
+              <Button
+                key={`${charger.organizationId}:${charger.chargePointId}`}
+                variant={selectedProvisioningId === charger.chargePointId ? "primary" : "secondary"}
+                className="whitespace-nowrap px-3 py-1.5 text-xs"
+                aria-expanded={selectedProvisioningId === charger.chargePointId}
+                onClick={() =>
+                  setSelectedProvisioningId((current) =>
+                    current === charger.chargePointId ? "" : charger.chargePointId
+                  )
+                }
+              >
+                {charger.chargePointId} · 查看配置 / 桩贴
+              </Button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {selectedProvisionedCharger?.accessSecret && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${selectedProvisionedCharger.chargePointId} 配置与桩贴`}
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedProvisioningId("");
+          }}
+        >
+          <div className="w-full max-w-4xl">
+            <div className="mb-2 flex justify-end">
+              <Button variant="secondary" onClick={() => setSelectedProvisioningId("")}>关闭</Button>
+            </div>
+            <ProvisionedChargerCard
+              charger={{
+                organizationId: selectedProvisionedCharger.organizationId,
+                chargePointId: selectedProvisionedCharger.chargePointId,
+                spotLabel: selectedProvisionedCharger.spotLabel,
+                model: selectedProvisionedCharger.model,
+                ratedKw: selectedProvisionedCharger.ratedKw,
+                accessSecret: selectedProvisionedCharger.accessSecret,
+                createdAt: "",
+              }}
+              siteName={
+                overview?.organizations.find(
+                  (organization) => organization.id === selectedProvisionedCharger.organizationId
+                )?.name ?? selectedProvisionedCharger.organizationId
+              }
+              isPlatformAdmin={user.role === "super_admin"}
+            />
+          </div>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <CardHeading title="未识别刷卡" detail="发现新卡后可直接认领为月结统付卡，再到 RFID 模块切换储值模式" />
@@ -1024,15 +1119,29 @@ function OverviewModule({
 function ProvisionedChargerCard({
   charger,
   siteName,
+  isPlatformAdmin,
 }: {
   charger: ProvisionedCharger;
   siteName: string;
+  isPlatformAdmin: boolean;
 }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const websocketProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const websocketUrl = `${websocketProtocol}//${window.location.host}/ocpp/1.6/${encodeURIComponent(charger.organizationId)}/${encodeURIComponent(charger.chargePointId)}`;
   const paymentUrl = `${window.location.origin}/m/pay/${encodeURIComponent(charger.chargePointId)}?orgId=${encodeURIComponent(charger.organizationId)}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(paymentUrl)}`;
+
+  async function copyPaymentUrl() {
+    try {
+      await navigator.clipboard.writeText(paymentUrl);
+      setNotice({ message: "H5 扫码测试链接已复制", tone: "success" });
+    } catch (error) {
+      setNotice({
+        message: error instanceof Error ? `复制失败：${error.message}` : "复制失败，请检查浏览器剪贴板权限",
+        tone: "error",
+      });
+    }
+  }
 
   function printSticker() {
     const printWindow = window.open("", "_blank", "width=440,height=600");
@@ -1109,7 +1218,22 @@ function ProvisionedChargerCard({
             {siteName} · {charger.chargePointId} · {charger.model} · {charger.ratedKw} kW
           </p>
         </div>
-        <Button variant="secondary" onClick={printSticker}>打印桩贴</Button>
+        <div className="flex flex-wrap gap-2">
+          {isPlatformAdmin && (
+            <>
+              <a
+                href={paymentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-sm font-medium text-[#163A70] hover:bg-[#EBF2FA]"
+              >
+                打开 H5 扫码测试页
+              </a>
+              <Button variant="secondary" onClick={() => void copyPaymentUrl()}>复制 H5 链接</Button>
+            </>
+          )}
+          <Button variant="secondary" onClick={printSticker}>打印桩贴</Button>
+        </div>
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
         <div className="space-y-3">
@@ -1938,6 +2062,8 @@ function RfidModule({
   const [initialBalance, setInitialBalance] = useState(100);
   const [topupCard, setTopupCard] = useState("");
   const [topupYuan, setTopupYuan] = useState(100);
+  const [adjustmentMode, setAdjustmentMode] = useState<"credit" | "debit">("credit");
+  const [adjustmentRemark, setAdjustmentRemark] = useState("");
   const [ledgerTag, setLedgerTag] = useState("");
   const [ledger, setLedger] = useState<RfidLedgerEntry[]>([]);
   const [ledgerLoading, setLedgerLoading] = useState(false);
@@ -1999,22 +2125,27 @@ function RfidModule({
     );
   }
 
-  async function topup(event: React.FormEvent<HTMLFormElement>) {
+  async function adjustBalance(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const deltaYuan = adjustmentMode === "debit" ? -topupYuan : topupYuan;
     const success = await runMutation(
-      `topup:${topupCard}`,
+      `balance:${topupCard}`,
       () => apiClient("/api/ops/rfid/topup", {
         method: "POST",
         body: JSON.stringify({
           organizationId: orgId,
           tagId: topupCard,
-          deltaYuan: topupYuan,
-          remark: "运营台充值 / 补贴发放",
+          deltaYuan,
+          remark: adjustmentRemark.trim() || undefined,
         }),
       }),
-      `${topupCard} 充值成功`
+      adjustmentMode === "credit" ? `${topupCard} 充值成功` : `${topupCard} 扣款调账成功`
     );
-    if (success) setTopupCard("");
+    if (success) {
+      setTopupCard("");
+      setAdjustmentRemark("");
+      setAdjustmentMode("credit");
+    }
   }
 
   async function showLedger(tagId: string) {
@@ -2102,9 +2233,20 @@ function RfidModule({
                           {card.active ? "停用" : "启用"}
                         </Button>
                         {card.billingMode === "prepaid" && (
-                          <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => setTopupCard(topupCard === card.tagId ? "" : card.tagId)}>
+                          <>
+                          <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => {
+                            setTopupCard(topupCard === card.tagId && adjustmentMode === "credit" ? "" : card.tagId);
+                            setAdjustmentMode("credit");
+                          }}>
                             充值
                           </Button>
+                          <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={() => {
+                            setTopupCard(topupCard === card.tagId && adjustmentMode === "debit" ? "" : card.tagId);
+                            setAdjustmentMode("debit");
+                          }}>
+                            扣款调账
+                          </Button>
+                          </>
                         )}
                         <Button variant="quiet" className="px-2.5 py-1.5 text-xs" onClick={() => void showLedger(card.tagId)}>账本明细</Button>
                       </div>
@@ -2119,16 +2261,22 @@ function RfidModule({
 
       {topupCard && (
         <Card className="p-5">
-          <form onSubmit={(event) => void topup(event)} className="flex flex-wrap items-end gap-3">
+          <form onSubmit={(event) => void adjustBalance(event)} className="flex flex-wrap items-end gap-3">
             <div className="mr-auto">
-              <h2 className="text-sm font-semibold text-slate-800">卡片充值 / 补贴</h2>
+              <h2 className="text-sm font-semibold text-slate-800">{adjustmentMode === "credit" ? "卡片充值 / 补贴" : "卡片扣款调账"}</h2>
               <p className="mt-1 text-xs text-slate-500">卡号 {topupCard} · 账变将写入 RFID 流水。</p>
             </div>
             <label className="w-36 text-xs text-slate-600">
-              金额 元
+              {adjustmentMode === "credit" ? "充值金额 元" : "扣款金额 元"}
               <input required min="0.01" step="0.01" className="form-input mt-1 tabular-nums" type="number" value={topupYuan} onChange={(event) => setTopupYuan(Number(event.target.value))} />
             </label>
-            <Button disabled={busyKey === `topup:${topupCard}`}>{busyKey === `topup:${topupCard}` ? "提交中…" : "确认充值"}</Button>
+            {adjustmentMode === "debit" && (
+              <label className="min-w-60 flex-1 text-xs text-slate-600">
+                扣款原因（必填）
+                <input required className="form-input mt-1" value={adjustmentRemark} onChange={(event) => setAdjustmentRemark(event.target.value)} />
+              </label>
+            )}
+            <Button disabled={busyKey === `balance:${topupCard}`}>{busyKey === `balance:${topupCard}` ? "提交中…" : adjustmentMode === "credit" ? "确认充值" : "确认扣款"}</Button>
             <Button type="button" variant="secondary" onClick={() => setTopupCard("")}>取消</Button>
           </form>
         </Card>
@@ -2157,7 +2305,7 @@ function RfidModule({
                   {ledger.map((entry) => (
                     <tr key={entry.id}>
                       <td className="px-4 py-3 text-xs tabular-nums">{time(entry.createdAt)}</td>
-                      <td className="px-4 py-3">{entry.type}</td>
+                      <td className="px-4 py-3">{entry.type === "ADJUSTMENT" ? "扣款调账" : entry.type === "TOPUP" ? "充值" : entry.type}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{entry.deltaFen >= 0 ? "+" : "−"}{money(Math.abs(entry.deltaFen))}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{money(entry.balanceAfterFen)}</td>
                       <td className="px-4 py-3 text-slate-600">{entry.remark}</td>
@@ -2176,11 +2324,13 @@ function RfidModule({
 function WorkOrdersModule({
   orgId,
   user,
+  chargers,
   runMutation,
   busyKey,
 }: {
   orgId: string;
   user: User;
+  chargers: string[];
   runMutation: (
     key: string,
     action: () => Promise<unknown>,
@@ -2194,7 +2344,8 @@ function WorkOrdersModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [type, setType] = useState<WorkOrderType>("repair");
-  const [chargePointId, setChargePointId] = useState("");
+  const [chargePointIds, setChargePointIds] = useState<string[]>([]);
+  const [generalFault, setGeneralFault] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [expandedId, setExpandedId] = useState("");
@@ -2227,7 +2378,8 @@ function WorkOrdersModule({
         method: "POST",
         body: JSON.stringify({
           organizationId: orgId,
-          chargePointId,
+          chargePointIds,
+          generalFault,
           type,
           title,
           description,
@@ -2237,7 +2389,8 @@ function WorkOrdersModule({
       false
     );
     if (success) {
-      setChargePointId("");
+      setChargePointIds([]);
+      setGeneralFault(false);
       setTitle("");
       setDescription("");
       await loadOrders();
@@ -2286,7 +2439,34 @@ function WorkOrdersModule({
             <option value="install">报装 / 安装</option>
             <option value="repair">故障维修</option>
           </select>
-          <input required className="form-input" placeholder="充电桩编号" value={chargePointId} onChange={(event) => setChargePointId(event.target.value)} />
+          <label className="block text-xs font-medium text-slate-600">
+            充电桩编号（可多选）
+            <select
+              multiple
+              required={!generalFault}
+              size={Math.min(5, Math.max(2, chargers.length + 1))}
+              className="form-input mt-1 min-h-24"
+              value={generalFault ? ["__general_fault__"] : chargePointIds}
+              onChange={(event) => {
+                const values = Array.from(event.currentTarget.selectedOptions, (option) => option.value);
+                if (values.includes("__general_fault__")) {
+                  setGeneralFault(true);
+                  setChargePointIds([]);
+                } else {
+                  setGeneralFault(false);
+                  setChargePointIds(values);
+                }
+              }}
+            >
+              <option value="__general_fault__">普遍故障</option>
+              {chargers.map((chargerId) => (
+                <option key={chargerId} value={chargerId}>{chargerId}</option>
+              ))}
+            </select>
+            <span className="mt-1 block font-normal text-slate-500">
+              可选择一台或多台；选择「普遍故障」后将清空具体桩号。
+            </span>
+          </label>
           <input required className="form-input sm:col-span-2" placeholder="工单标题" value={title} onChange={(event) => setTitle(event.target.value)} />
           <textarea required rows={3} className="form-input sm:col-span-2" placeholder="故障现象、安装需求或现场说明" value={description} onChange={(event) => setDescription(event.target.value)} />
           <div className="sm:col-span-2">
@@ -2332,7 +2512,14 @@ function WorkOrdersModule({
                         <StatusBadge status="offline">{order.type === "install" ? "报装" : "维修"}</StatusBadge>
                       </div>
                       <h3 className="mt-2 text-sm font-semibold text-slate-800">{order.title}</h3>
-                      <p className="mt-1 text-sm text-slate-600">{order.chargePointId} · {order.description}</p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {order.generalFault
+                          ? "普遍故障"
+                          : order.chargePointIds?.length
+                            ? order.chargePointIds.join("、")
+                            : order.chargePointId}
+                        {" · "}{order.description}
+                      </p>
                       <p className="mt-1 text-xs tabular-nums text-slate-400">创建于 {time(order.createdAt)} · 服务商 {order.assigneePartner ?? "尚未派单"}</p>
                     </div>
                     <Button variant="secondary" className="px-3 py-1.5" onClick={() => setExpandedId(expanded ? "" : order.id)}>

@@ -32,7 +32,16 @@ export function mountLabRoutes(
     return user;
   }
 
+  function getVendor(context: Context): AuthSession | Response {
+    const user = getSession(context);
+    if (!user) return context.json({ ok: false, error: "Unauthorized" }, 401);
+    if (user.role !== "vendor") return context.json({ ok: false, error: "Forbidden" }, 403);
+    return user;
+  }
+
   app.post("/api/lab/sessions", async (context) => {
+    const vendorAccount = getVendor(context);
+    if (vendorAccount instanceof Response) return vendorAccount;
     let body: unknown;
     try {
       body = await context.req.json();
@@ -76,12 +85,16 @@ export function mountLabRoutes(
   });
 
   app.get("/api/lab/sessions/:id", async (context) => {
+    const vendorAccount = getVendor(context);
+    if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
     return context.json(session);
   });
 
   app.post("/api/lab/sessions/:id/commands", async (context) => {
+    const vendorAccount = getVendor(context);
+    if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
     if (session.status !== "ACTIVE") {
@@ -124,6 +137,8 @@ export function mountLabRoutes(
   });
 
   app.post("/api/lab/sessions/:id/submit", async (context) => {
+    const vendorAccount = getVendor(context);
+    if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
     if (session.status !== "ACTIVE") {

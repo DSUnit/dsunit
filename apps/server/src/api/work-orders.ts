@@ -53,7 +53,9 @@ export function mountWorkOrderRoutes(
   app: Hono,
   repo: StorageRepository,
   getSession: SessionResolver,
-  isPartnerAccount: (username: string) => boolean
+  isPartnerAccount: (username: string) => boolean,
+  isRegisteredCharger: (organizationId: string, chargePointId: string) => boolean =
+    (organizationId, chargePointId) => Boolean(repo.getCharger(organizationId, chargePointId))
 ): void {
   function getOpsSession(context: Context): AuthSession | Response {
     const session = getSession(context);
@@ -130,6 +132,8 @@ export function mountWorkOrderRoutes(
     const body = (await context.req.json()) as {
       organizationId?: string;
       chargePointId?: string;
+      chargePointIds?: unknown;
+      generalFault?: unknown;
       type?: WorkOrderType;
       title?: string;
       description?: string;
@@ -146,7 +150,37 @@ export function mountWorkOrderRoutes(
     if (!organizationId) {
       return jsonError(context, "organizationId is required", 400);
     }
-    if (!body.chargePointId?.trim()) return jsonError(context, "chargePointId is required", 400);
+    const chargePointIds = Array.isArray(body.chargePointIds)
+      ? body.chargePointIds
+          .filter((value): value is string => typeof value === "string")
+          .map((value) => value.trim())
+      : body.chargePointId?.trim()
+        ? [body.chargePointId.trim()]
+        : [];
+    if (body.chargePointIds !== undefined && !Array.isArray(body.chargePointIds)) {
+      return jsonError(context, "chargePointIds must be an array", 400);
+    }
+    if (Array.isArray(body.chargePointIds) && body.chargePointIds.some((id) => typeof id !== "string")) {
+      return jsonError(context, "chargePointIds must contain only strings", 400);
+    }
+    if (body.generalFault !== undefined && typeof body.generalFault !== "boolean") {
+      return jsonError(context, "generalFault must be a boolean", 400);
+    }
+    if (body.generalFault === true && chargePointIds.length > 0) {
+      return jsonError(context, "generalFault cannot be combined with charger selections", 400);
+    }
+    if (body.generalFault !== true && chargePointIds.length === 0) {
+      return jsonError(context, "Select at least one registered charger or choose generalFault", 400);
+    }
+    if (chargePointIds.length > 0 && (
+      chargePointIds.some((id) => !/^[a-zA-Z0-9_-]{2,40}$/.test(id)) ||
+      new Set(chargePointIds).size !== chargePointIds.length
+    )) {
+      return jsonError(context, "Invalid or duplicate chargePointIds", 400);
+    }
+    if (chargePointIds.some((id) => !isRegisteredCharger(organizationId, id))) {
+      return jsonError(context, "All selected chargers must be registered at this station", 400);
+    }
     if (!isWorkOrderType(body.type)) return jsonError(context, "Invalid type", 400);
     if (!body.title?.trim()) return jsonError(context, "title is required", 400);
     if (!body.description?.trim()) return jsonError(context, "description is required", 400);
@@ -155,7 +189,9 @@ export function mountWorkOrderRoutes(
       repo.upsertWorkOrder({
         id: randomUUID(),
         organizationId,
-        chargePointId: body.chargePointId.trim(),
+        chargePointId: body.generalFault === true ? "普遍故障" : chargePointIds.join(", "),
+        chargePointIds,
+        generalFault: body.generalFault === true,
         type: body.type,
         status: "PENDING",
         title: body.title.trim(),

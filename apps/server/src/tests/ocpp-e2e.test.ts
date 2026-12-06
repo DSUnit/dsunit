@@ -497,6 +497,48 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(enabledCards.find((card) => card.tagId === tagId)?.balanceFen).toBe(2000);
   });
 
+  it("requires a reason and prevents RFID balance adjustments below zero", async () => {
+    const tagId = `RFID-ADJUST-${randomUUID().slice(0, 8)}`;
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "RFID balance adjustment test",
+      billingMode: "prepaid",
+      initialBalanceYuan: 1,
+    });
+
+    const debit = async (deltaYuan: number, remark?: string) =>
+      fetch(`${baseUrl}/api/ops/rfid/topup`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: authCookie },
+        body: JSON.stringify({ organizationId, tagId, deltaYuan, remark }),
+      });
+
+    expect((await debit(-1.01, "超过余额")).status).toBe(400);
+    expect((await debit(-0.25)).status).toBe(400);
+    const adjusted = await debit(-0.25, "重复发放纠正");
+    expect(adjusted.status).toBe(200);
+    expect(await adjusted.json()).toMatchObject({
+      tag: { balanceFen: 75 },
+      ledger: {
+        type: "ADJUSTMENT",
+        deltaFen: -25,
+        balanceAfterFen: 75,
+        remark: "重复发放纠正",
+      },
+    });
+    const ledgerResponse = await fetch(
+      `${baseUrl}/api/ops/rfid/ledger?orgId=${organizationId}&tagId=${tagId}`,
+      { headers: { cookie: authCookie } }
+    );
+    expect(ledgerResponse.status).toBe(200);
+    expect(await ledgerResponse.json()).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({ type: "ADJUSTMENT", deltaFen: -25 }),
+      ]),
+    });
+  });
+
   it("automatically stops a prepaid session at the safety buffer and records its debit", async () => {
     const tagId = "PREPAID-E2E-001";
     await requestJson("/api/ops/rfid/add", {
@@ -618,7 +660,34 @@ describe("OCPP 1.6J end-to-end flows", () => {
   }, 15_000);
 
   it("runs isolated Lab OCPP checks, creates immutable reports, and supports both audit decisions", async () => {
-    const created = await requestJson("/api/lab/sessions", {
+    const vendorLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "vendor_demo", password: "vendor2026" }),
+    });
+    expect(vendorLogin.ok).toBe(true);
+    const vendorCookie = vendorLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const vendorRequestJson = async (path: string, body?: JsonRecord) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: body ? "POST" : "GET",
+        headers: {
+          ...(body ? { "content-type": "application/json" } : {}),
+          cookie: vendorCookie,
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`${path} returned ${response.status}: ${text}`);
+      return text ? (JSON.parse(text) as JsonRecord) : {};
+    };
+    const adminLabAccess = await fetch(`${baseUrl}/api/lab/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: authCookie },
+      body: JSON.stringify({ vendor: "Forbidden", model: "Forbidden", firmwareVersion: "1" }),
+    });
+    expect(adminLabAccess.status).toBe(403);
+
+    const created = await vendorRequestJson("/api/lab/sessions", {
       vendor: "DSUnit Lab OEM",
       model: "Lab Charger One",
       firmwareVersion: "2.4.1",
@@ -656,7 +725,7 @@ describe("OCPP 1.6J end-to-end flows", () => {
         const command = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}/commands`, {
           method: "POST",
           headers: {
-            cookie: authCookie,
+            cookie: vendorCookie,
             "content-type": "application/json",
           },
           body: JSON.stringify({ action }),
@@ -666,7 +735,7 @@ describe("OCPP 1.6J end-to-end flows", () => {
       expect(charger.serverActions).toEqual(["SetChargingProfile", "Reset"]);
 
       const labSessionResponse = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}`, {
-        headers: { cookie: authCookie },
+        headers: { cookie: vendorCookie },
       });
       const labSession = (await labSessionResponse.json()) as JsonRecord;
       const cases = labSession.cases as Array<JsonRecord>;
@@ -685,7 +754,7 @@ describe("OCPP 1.6J end-to-end flows", () => {
       const productionSessions = (await productionSessionsResponse.json()) as Array<JsonRecord>;
       expect(productionSessions.some((item) => item.chargePointId === chargePointId)).toBe(false);
 
-      const submitted = await requestJson(`/api/lab/sessions/${sessionId}/submit`, {});
+      const submitted = await vendorRequestJson(`/api/lab/sessions/${sessionId}/submit`, {});
       expect(submitted).toMatchObject({
         status: "PENDING_AUDIT",
         passRate: 100,
@@ -695,6 +764,7 @@ describe("OCPP 1.6J end-to-end flows", () => {
       const integrityHash = submitted.integrityHash;
       const duplicateSubmit = await fetch(`${baseUrl}/api/lab/sessions/${sessionId}/submit`, {
         method: "POST",
+        headers: { cookie: vendorCookie },
       });
       expect(duplicateSubmit.status).toBe(409);
 
@@ -713,12 +783,12 @@ describe("OCPP 1.6J end-to-end flows", () => {
       await charger.close();
     }
 
-    const rejectedSession = await requestJson("/api/lab/sessions", {
+    const rejectedSession = await vendorRequestJson("/api/lab/sessions", {
       vendor: "DSUnit Lab OEM",
       model: "Lab Charger Two",
       firmwareVersion: "1.0",
     });
-    const pending = await requestJson(`/api/lab/sessions/${rejectedSession.id}/submit`, {});
+    const pending = await vendorRequestJson(`/api/lab/sessions/${rejectedSession.id}/submit`, {});
     const rejected = await requestJson(`/api/ops/lab-reports/${pending.id}/review`, {
       decision: "reject",
       comment: "MeterValues evidence is incomplete.",
@@ -745,9 +815,15 @@ describe("OCPP 1.6J end-to-end flows", () => {
       user: { username: "partner_mz", role: "partner" },
     });
 
+    await requestJson("/api/ops/chargers/register", {
+      orgId: organizationId,
+      chargePointId: "CP-WORK-ORDER-E2E",
+      spotLabel: "E2E 服务工单测试",
+    });
     const created = await requestJson("/api/ops/work-orders", {
       organizationId,
-      chargePointId: "CP-WORK-ORDER-E2E",
+      chargePointIds: ["CP-WORK-ORDER-E2E"],
+      generalFault: false,
       type: "repair",
       title: "E2E repair",
       description: "Repair and verify the charger",
@@ -863,6 +939,58 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(
       tenantChargers.find((item) => item.chargePointId === chargePointId)
     ).not.toHaveProperty("accessSecret");
+  });
+
+  it("requires a usable station-admin account when creating an organization", async () => {
+    const orgId = `site-${randomUUID().slice(0, 8)}`;
+    const missingAdmin = await fetch(`${baseUrl}/api/ops/orgs`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: authCookie },
+      body: JSON.stringify({ orgId, name: "必需管理员测试场站" }),
+    });
+    expect(missingAdmin.status).toBe(400);
+
+    const created = await requestJson("/api/ops/orgs", {
+      orgId,
+      name: "必需管理员测试场站",
+      adminUsername: `site_admin_${randomUUID().slice(0, 8)}`,
+      adminPassword: "station-test-password",
+    });
+    expect(created.org).toMatchObject({ id: orgId, name: "必需管理员测试场站" });
+    const duplicate = await fetch(`${baseUrl}/api/ops/orgs`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: authCookie },
+      body: JSON.stringify({
+        orgId,
+        name: "重复场站",
+        adminUsername: `other_admin_${randomUUID().slice(0, 8)}`,
+        adminPassword: "station-test-password",
+      }),
+    });
+    expect(duplicate.status).toBe(409);
+
+    const username = (created.createdAccount as JsonRecord).username;
+    const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username, password: "station-test-password" }),
+    });
+    expect(login.ok).toBe(true);
+    const stationCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const overviewResponse = await fetch(`${baseUrl}/api/ops/overview`, {
+      headers: { cookie: stationCookie },
+    });
+    expect(overviewResponse.ok).toBe(true);
+    expect(await overviewResponse.json()).toMatchObject({
+      orgId,
+      user: { username, role: "tenant_admin", orgId },
+    });
+    const crossSiteOverview = await fetch(
+      `${baseUrl}/api/ops/overview?orgId=default-org`,
+      { headers: { cookie: stationCookie } }
+    );
+    expect(crossSiteOverview.status).toBe(200);
+    expect(await crossSiteOverview.json()).toMatchObject({ orgId });
   });
 
   it("locks session CSV exports to the signed-in tenant", async () => {

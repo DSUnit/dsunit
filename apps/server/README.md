@@ -38,6 +38,7 @@ Example: `ws://localhost:3000/ocpp/1.6/default-org/MY-AC-01`
 | `DATABASE_URL` | unset | PostgreSQL connection string; when set, PostgreSQL is used instead of JSON storage |
 | `MAX_CHARGERS_PER_ORG` | `2` | Free-tier charger cap per org (`0` = unlimited) |
 | `ELECTRICITY_RATE` | `0.28` | Default rate (EUR/kWh) for session cost estimation |
+| `VENDOR_PASSWORD` | `vendor2026` | Password for the isolated `vendor_demo` Lab account |
 
 When `DATABASE_URL` is set, the server creates its PostgreSQL tables on startup and restores
 charger, session, RFID, work-order, payment, refund, and commercial configuration data. Without
@@ -46,7 +47,9 @@ it, the server continues to use the JSON repository for local development and te
 ## OEM Protocol Test Lab
 
 The Lab runs on a separate OCPP endpoint and never creates production charger or charging-session
-records. Create an isolated test session with:
+records. Only the `vendor` role can create or access Lab sessions; the demonstration account is
+`vendor_demo` / `vendor2026` by default (override its password with `VENDOR_PASSWORD`). Log in
+through `/api/ops/auth/login` before creating an isolated test session:
 
 ```http
 POST /api/lab/sessions
@@ -78,11 +81,13 @@ reports, and immutable review history use dedicated `lab_sessions`, `lab_reports
 
 The demo electrician account is `partner_mz` / `123456`. It uses the normal
 `POST /api/ops/auth/login` flow and receives a `dsunit_sid` cookie. Partner sessions can only
-access `/api/partner/work-orders` and logout; operations, financial, charger, and tariff APIs are
-denied.
+access `/api/partner/work-orders` and authentication endpoints; Lab, operations, financial,
+charger, and tariff APIs are denied. Vendor sessions are similarly restricted to Lab endpoints
+and cannot access partner or operations APIs.
 
 Operations can create and filter installation (`install`) or repair (`repair`) tickets under
-`/api/ops/work-orders`, create a repair ticket from a faulted charger at
+`/api/ops/work-orders`; each order may target one or more registered chargers, or use the exclusive
+`generalFault: true` marker. Create a repair ticket from a faulted charger at
 `POST /api/ops/work-orders/from-fault`, assign a ticket at `POST /:id/assign`, and approve or
 reject submissions at `POST /:id/review` (`decision: "approve" | "reject"`). Tenant admins are
 restricted to their own organization.
