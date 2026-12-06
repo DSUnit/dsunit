@@ -8,12 +8,14 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "test": "vitest run",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
     "clean": "pnpm -r clean"
   },
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.7"
   },
   "license": "Apache-2.0"
 }
