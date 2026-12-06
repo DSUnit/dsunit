@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -10,8 +11,8 @@ export function Button({
   ...props
 }: ButtonProps) {
   const variants = {
-    primary: "bg-[#1e3a5f] text-white hover:bg-[#172f4d] disabled:bg-slate-300",
-    secondary: "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+    primary: "bg-[#163A70] text-white hover:bg-[#102A54] disabled:bg-slate-300",
+    secondary: "border border-[#DCE4F0] bg-white text-slate-700 hover:bg-slate-50",
     quiet: "text-slate-600 hover:bg-slate-100",
   };
   return (
@@ -55,7 +56,7 @@ export function Card({
 }: HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={`rounded-lg border border-[#e5e7eb] bg-white ${className}`}
+      className={`rounded-lg border border-[#DCE4F0] bg-white ${className}`}
       {...props}
     />
   );
@@ -63,7 +64,7 @@ export function Card({
 
 export function TableContainer({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#e5e7eb] bg-white">
+    <div className="overflow-x-auto rounded-lg border border-[#DCE4F0] bg-white">
       {children}
     </div>
   );
@@ -78,6 +79,15 @@ export function Toast({
   onDismiss: () => void;
   tone?: "success" | "error";
 }) {
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => {
+    dismissRef.current = onDismiss;
+  }, [onDismiss]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => dismissRef.current(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
   return (
     <div
       role="status"

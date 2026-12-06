@@ -2,6 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { User } from "../api/client";
 import { apiClient } from "../api/client";
+import {
+  ChargerBayGrid,
+  LoadGaugeCard,
+  RevenueDonutChart,
+  StationHeroBanner,
+  TariffStepChart,
+} from "../components/ExecutiveCharts";
+import { IconGridView, IconTableView } from "../components/BrandAssets";
 import { Button, Card, StatusBadge, TableContainer, Toast } from "../components/ui";
 
 type TariffPeriod = "valley" | "flat" | "peak" | "super_peak";
@@ -221,7 +229,7 @@ const workOrderStatuses: Array<{ id: WorkOrderStatus | ""; label: string }> = [
 
 const periodTone: Record<TariffPeriod, string> = {
   valley: "bg-slate-100 text-slate-700",
-  flat: "bg-[#eef3f8] text-[#1e3a5f]",
+  flat: "bg-[#EBF2FA] text-[#163A70]",
   peak: "bg-amber-50 text-amber-800",
   super_peak: "bg-red-50 text-red-700",
 };
@@ -386,7 +394,6 @@ export function OpsConsole({ user }: { user: User }) {
     [refreshOverview]
   );
 
-  const goTo = (module: OpsModule) => navigate(`/ops/${module}`);
   const title = modules[activeModule];
   const scopedOrgId = user.orgId ?? orgId;
   const currentOrgName =
@@ -398,37 +405,38 @@ export function OpsConsole({ user }: { user: User }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">运营管理 / {title.title}</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             {title.title}
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">{title.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {user.role === "super_admin" && overview?.organizations.length ? (
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <span>当前场站</span>
-              <select
-                className="form-input min-w-56"
-                value={scopedOrgId}
-                  onChange={(event) => {
-                    setOverviewLoading(true);
-                    setOrgId(event.target.value);
-                  }}
-                aria-label="选择管理场站"
-              >
-                {overview.organizations.map((organization) => (
-                  <option key={organization.id} value={organization.id}>
-                    {organization.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <span className="rounded-md border border-[#e5e7eb] bg-white px-3 py-2 text-sm text-slate-600">
+            activeModule !== "lab-reports" ? (
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                  <span className="shrink-0 whitespace-nowrap">当前场站</span>
+                  <select
+                    className="form-input min-w-56"
+                    value={scopedOrgId}
+                    onChange={(event) => {
+                      setOverviewLoading(true);
+                      setOrgId(event.target.value);
+                    }}
+                    aria-label="选择管理场站"
+                  >
+                    {overview.organizations.map((organization) => (
+                      <option key={organization.id} value={organization.id}>
+                        {organization.name}
+                      </option>
+                    ))}
+                  </select>
+              </label>
+            ) : null
+          ) : activeModule !== "lab-reports" ? (
+            <span className="shrink-0 whitespace-nowrap rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-sm text-slate-600">
               场站：{currentOrgName}
             </span>
-          )}
+          ) : null}
           <Button variant="secondary" onClick={() => void refreshOverview()} disabled={overviewLoading}>
             {overviewLoading ? "加载中…" : "刷新"}
           </Button>
@@ -450,7 +458,6 @@ export function OpsConsole({ user }: { user: User }) {
           loading={overviewLoading}
           busyKey={busyKey}
           runMutation={runMutation}
-          navigate={goTo}
           onOrganizationCreated={(createdOrgId) => {
             setOverviewLoading(true);
             setOrgId(createdOrgId);
@@ -514,7 +521,6 @@ function OverviewModule({
   loading,
   busyKey,
   runMutation,
-  navigate,
   onOrganizationCreated,
 }: {
   user: User;
@@ -528,7 +534,6 @@ function OverviewModule({
     successMessage: string,
     refresh?: boolean
   ) => Promise<boolean>;
-  navigate: (module: OpsModule) => void;
   onOrganizationCreated: (orgId: string) => void;
 }) {
   const [maxPower, setMaxPower] = useState(35);
@@ -539,6 +544,7 @@ function OverviewModule({
   const [model, setModel] = useState("DS-AC7K-3C");
   const [ratedKw, setRatedKw] = useState(7);
   const [showNewOrg, setShowNewOrg] = useState(false);
+  const [chargerView, setChargerView] = useState<"grid" | "list">("grid");
   const [newOrgId, setNewOrgId] = useState("");
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgBillingMode, setNewOrgBillingMode] = useState<"b2b" | "b2c">("b2c");
@@ -554,6 +560,7 @@ function OverviewModule({
   const sessions = overview?.sessions ?? [];
   const activeChargers = new Set(sessions.filter((session) => !session.stoppedAt).map((session) => session.chargePointId));
   const onlineCount = overview?.chargers.filter((charger) => charger.online).length ?? 0;
+  const faultCount = overview?.chargers.filter(chargerFaulted).length ?? 0;
   const metricCards = [
     { label: "在线桩数", value: loading ? "…" : `${onlineCount} / ${overview?.chargers.length ?? 0}`, hint: "在线 / 纳管设备" },
     { label: "充电中", value: loading ? "…" : String(overview?.loadBalance.activeChargerCount ?? activeChargers.size), hint: "当前活跃充电桩" },
@@ -651,6 +658,15 @@ function OverviewModule({
 
   return (
     <div className="space-y-5">
+      <StationHeroBanner
+        stationName={overview?.siteName ?? orgId}
+        stationCode={overview?.orgId ?? orgId}
+        onlineCount={onlineCount}
+        totalCount={overview?.chargers.length ?? 0}
+        chargingCount={overview?.loadBalance.activeChargerCount ?? activeChargers.size}
+        faultCount={faultCount}
+        totalKwh={overview?.daily.kwh ?? 0}
+      />
       {user.role === "super_admin" && (
         <Card className="overflow-hidden">
           <CardHeading
@@ -690,13 +706,35 @@ function OverviewModule({
           title="充电桩状态"
           detail={`${overview?.siteName ?? orgId} · 实时连接与接口状态`}
           action={
-            <Button variant="secondary" className="px-3 py-1.5" onClick={() => setShowRegistration((value) => !value)}>
-              {showRegistration ? "收起登记" : "登记新桩"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-md border border-[#DCE4F0] p-0.5" aria-label="充电桩视图">
+                <button
+                  type="button"
+                  aria-pressed={chargerView === "grid"}
+                  onClick={() => setChargerView("grid")}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium ${chargerView === "grid" ? "bg-[#163A70] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                >
+                  <IconGridView />
+                  图形视图
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={chargerView === "list"}
+                  onClick={() => setChargerView("list")}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium ${chargerView === "list" ? "bg-[#163A70] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                >
+                  <IconTableView />
+                  列表视图
+                </button>
+              </div>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => setShowRegistration((value) => !value)}>
+                {showRegistration ? "收起登记" : "登记新桩"}
+              </Button>
+            </div>
           }
         />
         {showRegistration && (
-          <form onSubmit={(event) => void registerCharger(event)} className="grid gap-3 border-b border-[#e5e7eb] bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-5">
+          <form onSubmit={(event) => void registerCharger(event)} className="grid gap-3 border-b border-[#DCE4F0] bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-5">
             <input required className="form-input" placeholder="桩号 / SN" value={chargePointId} onChange={(event) => setChargePointId(event.target.value)} />
             <input className="form-input" placeholder="车位说明" value={spotLabel} onChange={(event) => setSpotLabel(event.target.value)} />
             <input required className="form-input" placeholder="设备型号" value={model} onChange={(event) => setModel(event.target.value)} />
@@ -712,6 +750,32 @@ function OverviewModule({
         ) : !overview?.chargers.length ? (
           <EmptyState title="暂无纳管设备" detail="登记设备或等待充电桩首次连接后，设备状态会显示在此处。" />
         ) : (
+          chargerView === "grid" ? (
+            <div className="p-4">
+              <ChargerBayGrid
+                chargers={overview.chargers.map((charger) => {
+                  const active = activeChargers.has(charger.chargePointId);
+                  return {
+                    id: charger.chargePointId,
+                    name: charger.spotLabel,
+                    online: charger.online,
+                    status: chargerFaulted(charger)
+                      ? "Faulted"
+                      : active
+                        ? "Charging"
+                        : charger.online
+                          ? "Available"
+                          : "Offline",
+                    powerKw: charger.livePowerKw,
+                    maxPowerKw: charger.ratedKw,
+                    connectorCount: Object.keys(charger.connectors).length,
+                  };
+                })}
+                onReset={(chargerId) => void resetCharger(chargerId)}
+                onCreateRepair={(chargerId) => void createFaultOrder(chargerId)}
+              />
+            </div>
+          ) : (
           <TableContainer>
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
@@ -833,6 +897,7 @@ function OverviewModule({
               </tbody>
             </table>
           </TableContainer>
+          )
         )}
       </Card>
 
@@ -875,35 +940,14 @@ function OverviewModule({
         )}
       </Card>
 
-      <Card className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">动态负载均衡</h2>
-            <p className="mt-1 text-xs text-slate-500">设置站点功率上限，保存后立即重算在线充电设备的限流值。</p>
-          </div>
-          <StatusBadge status={overview?.loadBalance.throttled ? "warning" : "online"}>
-            {overview?.loadBalance.throttled ? "当前正在限流" : "负荷正常"}
-          </StatusBadge>
-        </div>
-        <div className="mt-5 grid gap-5 md:grid-cols-[minmax(0,1fr)_320px]">
-          <div>
-            <div className="flex items-center justify-between text-sm text-slate-600">
-              <span>估算负荷 <strong className="tabular-nums text-slate-900">{(overview?.loadBalance.estimatedTotalKw ?? 0).toFixed(1)} kW</strong></span>
-              <span>功率上限 <strong className="tabular-nums text-slate-900">{(overview?.loadBalance.siteMaxPowerKw ?? maxPower).toFixed(1)} kW</strong></span>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded bg-slate-100">
-              <div
-                className={`h-full rounded ${overview?.loadBalance.throttled ? "bg-amber-600" : "bg-[#1e3a5f]"}`}
-                style={{
-                  width: `${Math.min(100, ((overview?.loadBalance.estimatedTotalKw ?? 0) / Math.max(1, overview?.loadBalance.siteMaxPowerKw ?? maxPower)) * 100)}%`,
-                }}
-              />
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {overview?.loadBalance.activeChargerCount ?? 0} 台正在充电 · 单桩目标限流 {overview?.loadBalance.targetAmpsPerCharger ?? 32} A
-            </p>
-          </div>
-          <form onSubmit={(event) => void saveLoadBalance(event)} className="flex flex-wrap items-end gap-3">
+      <LoadGaugeCard
+        currentKw={overview?.loadBalance.estimatedTotalKw ?? 0}
+        limitKw={overview?.loadBalance.siteMaxPowerKw ?? maxPower}
+        chargingCount={overview?.loadBalance.activeChargerCount ?? activeChargers.size}
+        targetCurrentA={overview?.loadBalance.targetAmpsPerCharger ?? 32}
+        enabled={overview?.loadBalance.enabled ?? balanceEnabled}
+      >
+        <form onSubmit={(event) => void saveLoadBalance(event)} className="flex flex-wrap items-end gap-3">
             <label className="min-w-32 flex-1 text-xs font-medium text-slate-600">
               场站上限 kW
               <input required min="1.5" max="200" step="0.5" type="number" className="form-input mt-1 tabular-nums" value={maxPower} onChange={(event) => setMaxPower(Number(event.target.value))} />
@@ -914,13 +958,7 @@ function OverviewModule({
             </label>
             <Button disabled={busyKey === "load-balance"}>{busyKey === "load-balance" ? "保存中…" : "保存并重算"}</Button>
           </form>
-        </div>
-      </Card>
-      <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => navigate("billing")}>查看订单与报表</Button>
-        <Button variant="secondary" onClick={() => navigate("work-orders")}>打开服务工单</Button>
-        {user.role === "super_admin" && <Button variant="secondary" onClick={() => navigate("lab-reports")}>进入测评审核</Button>}
-      </div>
+      </LoadGaugeCard>
     </div>
   );
 }
@@ -949,8 +987,26 @@ function BillingModule({
   const [report, setReport] = useState<RevenueReport | null>(null);
   const [loadingReport, setLoadingReport] = useState(true);
   const [reportError, setReportError] = useState("");
+  const [tariffConfig, setTariffConfig] = useState<TariffConfig | null>(null);
+  const [tariffError, setTariffError] = useState("");
   const sessions = overview?.sessions ?? [];
   const orders = overview?.orders ?? [];
+
+  useEffect(() => {
+    let active = true;
+    setTariffConfig(null);
+    setTariffError("");
+    apiClient<TariffConfig>(`/api/ops/tariff?orgId=${encodeURIComponent(orgId)}`)
+      .then((config) => {
+        if (active) setTariffConfig(config);
+      })
+      .catch((error: unknown) => {
+        if (active) setTariffError(error instanceof Error ? error.message : "费率读取失败");
+      });
+    return () => {
+      active = false;
+    };
+  }, [orgId]);
 
   useEffect(() => {
     let active = true;
@@ -973,8 +1029,56 @@ function BillingModule({
     };
   }, [chargerCount, extraKwh, orgId]);
 
+  const prices48 =
+    tariffConfig?.tariff.slots.length === 48
+      ? [...tariffConfig.tariff.slots]
+          .sort((left, right) => left.slot - right.slot)
+          .map((slot) => (slot.elecPriceLi + slot.svcPriceLi) / 1000)
+      : undefined;
+  const revenueSlices = report
+    ? [
+        {
+          label: "B2C 基础电费",
+          value: report.finance.b2cElecFen / 100,
+          color: "#163A70",
+        },
+        {
+          label: "B2C 服务费",
+          value: report.finance.b2cSvcFen / 100,
+          color: "#2B5EA7",
+        },
+        {
+          label: "B2B 月度保底",
+          value: report.finance.b2bSettlement.triggeredMinimum
+            ? report.finance.b2bSettlement.payableFen / 100
+            : 0,
+          color: "#7EA6D8",
+        },
+        {
+          label: "B2B 按度结算",
+          value: report.finance.b2bSettlement.triggeredMinimum
+            ? 0
+            : report.finance.b2bSettlement.payableFen / 100,
+          color: "#0F8A5F",
+        },
+      ]
+    : [];
+
   return (
     <div className="space-y-5">
+      {tariffError && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          场站费率读取失败：{tariffError}
+        </div>
+      )}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <TariffStepChart prices48={prices48} />
+        <RevenueDonutChart
+          title="B2C / B2B 结算构成"
+          subtitle="按当前场站营收报表结算口径汇总"
+          slices={revenueSlices}
+        />
+      </div>
       <Card className="overflow-hidden">
         <CardHeading
           title="充电会话"
@@ -982,7 +1086,7 @@ function BillingModule({
           action={
             <a
               href={`/api/ops/sessions/export.csv?orgId=${encodeURIComponent(orgId)}`}
-              className="inline-flex items-center rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               导出会话 CSV
             </a>
@@ -1149,7 +1253,7 @@ function BillingModule({
               </label>
               <a
                 href={`/api/ops/reports/employees.csv?orgId=${encodeURIComponent(orgId)}`}
-                className="inline-flex items-center rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 员工用电 CSV
               </a>
@@ -1302,7 +1406,7 @@ function FinanceRow({ label, value, strong = false }: { label: string; value: st
   return (
     <div className="flex items-center justify-between gap-4 py-2 text-sm">
       <span className="text-slate-500">{label}</span>
-      <span className={`text-right tabular-nums ${strong ? "font-semibold text-[#1e3a5f]" : "text-slate-800"}`}>{value}</span>
+      <span className={`text-right tabular-nums ${strong ? "font-semibold text-[#163A70]" : "text-slate-800"}`}>{value}</span>
     </div>
   );
 }
@@ -1508,7 +1612,7 @@ function TariffEditor({
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {periods.map((period) => (
-          <div key={period.id} className="rounded-md border border-[#e5e7eb] p-3">
+          <div key={period.id} className="rounded-md border border-[#DCE4F0] p-3">
             <div className="mb-3 flex items-center justify-between">
               <span className={`rounded px-2 py-1 text-xs font-medium ${periodTone[period.id]}`}>{period.label}</span>
               <span className="text-xs tabular-nums text-slate-500">
@@ -1550,7 +1654,7 @@ function TariffEditor({
               key={slot.slot}
               type="button"
               onClick={() => paintSlot(slot.slot)}
-              className={`rounded border border-[#e5e7eb] px-2 py-2 text-left ${periodTone[slot.period]}`}
+              className={`rounded border border-[#DCE4F0] px-2 py-2 text-left ${periodTone[slot.period]}`}
               aria-label={`${String(Math.floor(slot.slot / 2)).padStart(2, "0")}:${slot.slot % 2 ? "30" : "00"} ${periods.find((period) => period.id === slot.period)?.label}`}
             >
               <span className="block text-[11px] tabular-nums">
@@ -1572,7 +1676,7 @@ function TariffEditor({
         <NumberField label="单桩月保底 元/桩" value={draftRules.minFeePerChargerYuan} min={0} step={5} onChange={(value) => setDraftRules({ ...draftRules, minFeePerChargerYuan: value })} />
         <NumberField label="B2B 超额结算 元/kWh" value={draftRules.b2bRateYuan} min={0.01} step={0.01} onChange={(value) => setDraftRules({ ...draftRules, b2bRateYuan: value })} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e7eb] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE4F0] pt-4">
         <p className="text-xs text-slate-500">
           B2B 月保底按「托管桩数 × 单桩保底」计价，超过保底临界电量后按实际电量结算。
         </p>
@@ -1738,7 +1842,7 @@ function RfidModule({
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-slate-800">新建 RFID 卡</h2>
         <p className="mt-1 text-xs text-slate-500">免费月结统付卡不扣储值；储值补贴卡按余额授权与扣费。</p>
-        <form onSubmit={(event) => void addCard(event)} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <form onSubmit={(event) => void addCard(event)} className={`mt-4 grid gap-3 sm:grid-cols-2 ${billingMode === "prepaid" ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
           <input required className="form-input" placeholder="卡号（十进制或 Hex）" value={rawTag} onChange={(event) => setRawTag(event.target.value)} />
           <input className="form-input" placeholder="姓名 / 车辆备注" value={label} onChange={(event) => setLabel(event.target.value)} />
           <select className="form-input" value={billingMode} onChange={(event) => setBillingMode(event.target.value as "postpaid" | "prepaid")}>
@@ -1750,7 +1854,7 @@ function RfidModule({
               初始金额 ¥
               <input className="form-input min-w-0 flex-1 tabular-nums" min="0" step="1" type="number" value={initialBalance} onChange={(event) => setInitialBalance(Number(event.target.value))} />
             </label>
-          ) : <div className="hidden xl:block" />}
+          ) : null}
           <Button disabled={busyKey === "add-rfid"}>{busyKey === "add-rfid" ? "开卡中…" : "开卡"}</Button>
         </form>
       </Card>
@@ -2058,7 +2162,7 @@ function WorkOrdersModule({
                   )}
 
                   {order.status === "PENDING_REVIEW" && (
-                    <div className="mt-4 rounded-md border border-[#e5e7eb] p-3">
+                    <div className="mt-4 rounded-md border border-[#DCE4F0] p-3">
                       <label className="block text-xs font-medium text-slate-600">
                         验收驳回原因（通过时可留空）
                         <textarea
@@ -2081,13 +2185,13 @@ function WorkOrdersModule({
                   )}
 
                   {expanded && (
-                    <div className="mt-4 rounded-md border border-[#e5e7eb] bg-slate-50 p-4">
+                    <div className="mt-4 rounded-md border border-[#DCE4F0] bg-slate-50 p-4">
                       <h4 className="text-xs font-semibold text-slate-700">服务商回传</h4>
                       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{order.evidenceNotes || "服务商尚未提交施工说明。"}</p>
                       {order.evidencePhotos.length > 0 ? (
                         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                           {order.evidencePhotos.map((photo) => (
-                            <a key={photo} href={photo} target="_blank" rel="noreferrer" className="block overflow-hidden rounded border border-[#e5e7eb] bg-white">
+                            <a key={photo} href={photo} target="_blank" rel="noreferrer" className="block overflow-hidden rounded border border-[#DCE4F0] bg-white">
                               <img src={photo} alt="施工现场回传照片" loading="lazy" referrerPolicy="no-referrer" className="h-32 w-full object-cover" />
                             </a>
                           ))}
@@ -2207,7 +2311,6 @@ function LabReportsModule({
         <CardHeading
           title="待审及历史报告"
           detail={`${reports.length} 份报告`}
-          action={<Button variant="secondary" className="px-3 py-1.5" disabled={loading} onClick={() => void loadReports()}>刷新</Button>}
         />
         {loading ? <LoadingState label="正在读取测评报告…" /> : error && !selectedReport ? (
           <div role="alert" className="p-5 text-sm text-red-700">{error}</div>
@@ -2220,7 +2323,7 @@ function LabReportsModule({
                 key={report.id}
                 type="button"
                 onClick={() => void selectReport(report.id)}
-                className={`block w-full px-4 py-4 text-left hover:bg-slate-50 ${selectedReport?.id === report.id ? "bg-[#eef3f8]" : "bg-white"}`}
+                className={`block w-full px-4 py-4 text-left hover:bg-slate-50 ${selectedReport?.id === report.id ? "bg-[#EBF2FA]" : "bg-white"}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-800">{report.vendor} · {report.model}</span>
@@ -2264,7 +2367,7 @@ function LabReportsModule({
 
             <div>
               <h4 className="text-sm font-semibold text-slate-800">OCPP 过检项</h4>
-              <div className="mt-2 divide-y divide-slate-100 rounded-md border border-[#e5e7eb]">
+              <div className="mt-2 divide-y divide-slate-100 rounded-md border border-[#DCE4F0]">
                 {selectedReport.cases.map((testCase) => (
                   <div key={testCase.action} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
                     <div>
@@ -2279,7 +2382,7 @@ function LabReportsModule({
               </div>
             </div>
 
-            <details className="rounded-md border border-[#e5e7eb] p-3">
+            <details className="rounded-md border border-[#DCE4F0] p-3">
               <summary className="cursor-pointer text-sm font-medium text-slate-700">消息摘要与完整性哈希</summary>
               <p className="mt-3 break-all font-mono text-[11px] text-slate-500">{selectedReport.integrityHash}</p>
               <div className="mt-3 max-h-56 space-y-2 overflow-auto">
@@ -2296,7 +2399,7 @@ function LabReportsModule({
             </details>
 
             {selectedReport.audits.length > 0 && (
-              <div className="rounded-md border border-[#e5e7eb] p-3">
+              <div className="rounded-md border border-[#DCE4F0] p-3">
                 <h4 className="text-sm font-semibold text-slate-800">审核记录</h4>
                 {selectedReport.audits.map((audit) => (
                   <p key={`${audit.createdAt}:${audit.reviewer}`} className="mt-2 text-sm text-slate-600">
@@ -2307,7 +2410,7 @@ function LabReportsModule({
             )}
 
             {selectedReport.status === "PENDING_AUDIT" && (
-              <div className="border-t border-[#e5e7eb] pt-4">
+              <div className="border-t border-[#DCE4F0] pt-4">
                 <label className="block text-sm font-medium text-slate-700">
                   审核意见 <span className="text-red-600">*</span>
                   <textarea rows={3} className="form-input mt-1" value={comment} onChange={(event) => setComment(event.target.value)} placeholder="填写通过依据或需要整改的内容" />
@@ -2327,7 +2430,7 @@ function LabReportsModule({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-[#e5e7eb] p-3">
+    <div className="rounded-md border border-[#DCE4F0] p-3">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="mt-2 text-lg font-semibold tabular-nums text-slate-900">{value}</p>
     </div>
@@ -2344,7 +2447,7 @@ function CardHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE4F0] px-5 py-4">
       <div>
         <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
         {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
@@ -2357,7 +2460,7 @@ function CardHeading({
 function LoadingState({ label }: { label: string }) {
   return (
     <div role="status" className="flex items-center justify-center gap-3 px-5 py-10 text-sm text-slate-500">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#1e3a5f]" />
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#163A70]" />
       {label}
     </div>
   );

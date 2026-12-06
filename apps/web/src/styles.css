@@ -28,11 +28,11 @@ select {
 
 ::selection {
   color: #fff;
-  background: #1e3a5f;
+  background: #163a70;
 }
 
 @layer components {
   .form-input {
-    @apply h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/10;
+    @apply h-10 w-full rounded-md border border-[#DCE4F0] bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-[#163A70] focus:ring-2 focus:ring-[#163A70]/10;
   }
 }

@@ -1,0 +1,60 @@
+/* DSUnit 青花瓷 × 代尔夫特蓝 × 客家围龙 视觉主题规范 */
+:root {
+  --ds-canvas: #F6F8FC;
+  --ds-surface: #FFFFFF;
+  --ds-cobalt: #163A70;
+  --ds-cobalt-deep: #102A54;
+  --ds-underglaze: #2B5EA7;
+  --ds-celadon: #EBF2FA;
+  --ds-hairline: #DCE4F0;
+  --ds-ink: #0F172A;
+  --ds-ink-muted: #52637A;
+  --ds-emerald: #0F8A5F;
+  --ds-amber: #C97A16;
+  --ds-crimson: #C83737;
+}
+
+body {
+  background-color: var(--ds-canvas);
+  color: var(--ds-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.ds-porcelain-card {
+  background-color: var(--ds-surface);
+  border: 1px solid var(--ds-hairline);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(22, 58, 112, 0.05), 0 4px 16px rgba(22, 58, 112, 0.025);
+}
+
+.ds-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ds-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.ds-status-pulse {
+  position: relative;
+}
+
+.ds-status-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: ds-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}

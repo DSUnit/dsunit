@@ -11,8 +11,7 @@ export function OpsPage({ user }: { user: User }) {
 export function PartnerPage({ user }: { user: User }) {
   return (
     <div>
-      <p className="text-sm text-slate-500">服务伙伴 / 工单</p>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             我的工单
@@ -95,8 +94,7 @@ export function LabPage() {
 
   return (
     <div>
-      <p className="text-sm text-slate-500">桩企测试 / OCPP 1.6J</p>
-      <div className="mt-2">
+      <div>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           OCPP 设备测试工作台
         </h1>
