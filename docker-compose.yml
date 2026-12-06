@@ -7,6 +7,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: ${PORT:-3000}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-dsunit}:${POSTGRES_PASSWORD:-change-this-postgres-password}@postgres:5432/${POSTGRES_DB:-dsunit}}
       DATA_FILE: ${DATA_FILE:-/app/data/dsunit-state.json}
       COMMERCIAL_CONFIG_FILE: ${COMMERCIAL_CONFIG_FILE:-/app/data/dsunit-commercial-config.json}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-this-admin-password}
@@ -30,6 +31,9 @@ services:
       - CHOWN
       - SETGID
       - SETUID
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD

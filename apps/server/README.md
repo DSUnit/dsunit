@@ -30,5 +30,10 @@ Example: `ws://localhost:3000/ocpp/1.6/default-org/MY-AC-01`
 | :--- | :--- | :--- |
 | `PORT` | `3000` | HTTP + WebSocket listen port |
 | `DATA_FILE` | `./data/dsunit-state.json` | JSON persistence file path (Option A repository) |
+| `DATABASE_URL` | unset | PostgreSQL connection string; when set, PostgreSQL is used instead of JSON storage |
 | `MAX_CHARGERS_PER_ORG` | `2` | Free-tier charger cap per org (`0` = unlimited) |
 | `ELECTRICITY_RATE` | `0.28` | Default rate (EUR/kWh) for session cost estimation |
+
+When `DATABASE_URL` is set, the server creates its PostgreSQL tables on startup and restores
+charger, session, RFID, payment, refund, and commercial configuration data. Without it, the
+server continues to use the JSON repository for local development and tests.

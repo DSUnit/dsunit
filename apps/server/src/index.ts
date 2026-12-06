@@ -7,6 +7,8 @@ import { InMemoryEventBus } from "./engine/event-bus.js";
 import { OcppGateway } from "./gateway/ocpp-gateway.js";
 import { TraceInspector } from "./inspector/trace-stream.js";
 import { JsonFileRepository } from "./storage/json-repository.js";
+import { PostgresRepository } from "./storage/postgres-repository.js";
+import type { StorageRepository } from "./storage/types.js";
 import { mountCommercialRoutes } from "./billing/commercial-bridge.js";
 
 async function main() {
@@ -15,7 +17,10 @@ async function main() {
   const maxChargersPerOrg = Number(process.env.MAX_CHARGERS_PER_ORG ?? 2);
   const electricityRate = Number(process.env.ELECTRICITY_RATE ?? 0.28);
 
-  const repo = new JsonFileRepository(dataFile);
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const repo: StorageRepository = databaseUrl
+    ? new PostgresRepository(databaseUrl)
+    : new JsonFileRepository(dataFile);
   await repo.init();
 
   const eventBus = new InMemoryEventBus();
@@ -55,6 +60,19 @@ async function main() {
     fetch: app.fetch,
     port,
   });
+
+  if (repo instanceof PostgresRepository) {
+    const close = () => {
+      server.close(() => {
+        void repo.close().catch((error: unknown) => {
+          console.error("Failed to close PostgreSQL connection pool:", error);
+          process.exitCode = 1;
+        });
+      });
+    };
+    process.once("SIGINT", close);
+    process.once("SIGTERM", close);
+  }
 
   (server as HttpServer).on("upgrade", (request, socket, head) => {
     gateway.handleUpgrade(request, socket, head);

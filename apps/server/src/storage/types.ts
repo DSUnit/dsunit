@@ -101,8 +101,24 @@ export interface OcppTraceEntry {
   timestamp: string;
 }
 
+export type PersistentDataTable =
+  | "payment_orders"
+  | "refunds"
+  | "commercial_configs"
+  | "ops_accounts"
+  | "billing_sessions";
+
+export interface PersistentDataRecord {
+  key: string;
+  value: unknown;
+}
+
 export interface StorageRepository {
   init(): Promise<void>;
+  upsertOrganization?(organization: { id: string; name: string }): void;
+  loadPersistentData?(table: PersistentDataTable): PersistentDataRecord[];
+  upsertPersistentData?(table: PersistentDataTable, key: string, value: unknown): void;
+  deletePersistentData?(table: PersistentDataTable, key: string): void;
   listChargers(organizationId?: string): ChargerRecord[];
   getCharger(organizationId: string, chargePointId: string): ChargerRecord | undefined;
   upsertCharger(charger: ChargerRecord): ChargerRecord;

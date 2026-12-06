@@ -4,7 +4,11 @@ import { dirname } from "node:path";
 import type { Context, Hono } from "hono";
 import type { EventBus } from "@dsunit/ocpp-core";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
-import type { CardBillingMode, StorageRepository } from "../storage/types.js";
+import type {
+  CardBillingMode,
+  PersistentDataTable,
+  StorageRepository,
+} from "../storage/types.js";
 import type { TariffSnapshot, TariffSlotRule } from "../db/schema.js";
 import {
   applyMeterSample,
@@ -207,7 +211,7 @@ function createDefaultOrgConfig(orgId: string, billingMode?: "b2b" | "b2c"): Per
   };
 }
 
-function loadPersistedStore(): PersistedStoreData {
+function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
   const byOrg = new Map<string, PersistedCommercialConfig>();
   const customOrgs: Array<{ id: string; name: string }> = [];
   const customAccounts: OpsUserAccount[] = [];
@@ -257,10 +261,59 @@ function loadPersistedStore(): PersistedStoreData {
     // fallback to defaults
   }
 
+  const persistedConfigs = repo.loadPersistentData?.("commercial_configs") ?? [];
+  const persistedAccounts = repo.loadPersistentData?.("ops_accounts") ?? [];
+  if (persistedConfigs.length > 0 || persistedAccounts.length > 0) {
+    byOrg.clear();
+    customOrgs.length = 0;
+    customAccounts.length = 0;
+    provisionedChargers.length = 0;
+    for (const { key, value } of persistedConfigs) {
+      if (key.startsWith("org:")) {
+        const config = value as PersistedCommercialConfig;
+        if (config.tariff?.slots?.length === 48) byOrg.set(key.slice(4), config);
+      } else if (key === "custom-orgs") {
+        const items = (value as { items?: Array<{ id: string; name: string }> }).items;
+        if (Array.isArray(items)) customOrgs.push(...items);
+      } else if (key === "provisioned-chargers") {
+        const items = (value as { items?: ProvisionedCharger[] }).items;
+        if (Array.isArray(items)) provisionedChargers.push(...items);
+      }
+    }
+    for (const { value } of persistedAccounts) {
+      const account = value as OpsUserAccount;
+      if (account.username && account.password && account.displayName) customAccounts.push(account);
+    }
+  } else if (repo.upsertPersistentData) {
+    savePersistedStore(
+      { byOrg, customOrgs, customAccounts, provisionedChargers },
+      repo
+    );
+  }
+
   return { byOrg, customOrgs, customAccounts, provisionedChargers };
 }
 
-function savePersistedStore(store: PersistedStoreData): void {
+function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository): void {
+  if (repo?.upsertPersistentData) {
+    for (const [organizationId, value] of store.byOrg) {
+      repo.upsertPersistentData("commercial_configs", `org:${organizationId}`, {
+        ...value,
+        organizationId,
+      });
+    }
+    repo.upsertPersistentData("commercial_configs", "custom-orgs", {
+      items: store.customOrgs,
+    });
+    repo.upsertPersistentData("commercial_configs", "provisioned-chargers", {
+      items: store.provisionedChargers,
+    });
+    for (const account of store.customAccounts) {
+      repo.upsertPersistentData("ops_accounts", account.username, account);
+    }
+    return;
+  }
+
   try {
     mkdirSync(dirname(CONFIG_FILE), { recursive: true });
     const byOrgObj: Record<string, PersistedCommercialConfig> = {};
@@ -284,14 +337,55 @@ function savePersistedStore(store: PersistedStoreData): void {
   }
 }
 
+function createPersistentMap<T extends object>(
+  repo: StorageRepository,
+  table: PersistentDataTable,
+  keyOf: (value: T) => string
+): Map<string, T> {
+  const map = new Map<string, T>();
+  const set = map.set.bind(map);
+  const save = repo.upsertPersistentData;
+  const track = (key: string, value: T): T =>
+    new Proxy(value, {
+      set(target, property, nextValue) {
+        Reflect.set(target, property, nextValue);
+        save?.call(repo, table, key, target);
+        return true;
+      },
+    });
+  if (save) {
+    map.set = (key: string, value: T): Map<string, T> => {
+      const tracked = track(key, value);
+      set(key, tracked);
+      save.call(repo, table, key, tracked);
+      return map;
+    };
+  }
+  for (const record of repo.loadPersistentData?.(table) ?? []) {
+    if (record.value && typeof record.value === "object") {
+      const value = record.value as T;
+      set(record.key || keyOf(value), save ? track(record.key || keyOf(value), value) : value);
+    }
+  }
+  return map;
+}
+
 export function mountCommercialRoutes(
   app: Hono,
   repo: StorageRepository,
   gateway: OcppGateway,
   eventBus: EventBus
 ): void {
-  const orders = new Map<string, PaymentOrderState>();
-  const refunds = new Map<string, RefundRecordState>();
+  const orders = createPersistentMap<PaymentOrderState>(
+    repo,
+    "payment_orders",
+    (order) => order.outTradeNo
+  );
+  const refunds = createPersistentMap<RefundRecordState>(
+    repo,
+    "refunds",
+    (refund) => refund.outRefundNo
+  );
   const txToOrderNo = new Map<number, string>();
   const accumulators = new Map<number, BillingSliceAccumulator>();
   const frozenSessions = new Map<number, FrozenSessionSnapshot>();
@@ -301,7 +395,130 @@ export function mountCommercialRoutes(
   const authSessions = new Map<string, AuthSession>();
   const chargerAllocatedAmps = new Map<string, number>();
 
-  const store = loadPersistedStore();
+  const store = loadPersistedStore(repo);
+  for (const organization of [
+    ...PRESET_ORGS,
+    ...store.customOrgs,
+    ...store.provisionedChargers.map((charger) => ({
+      id: charger.organizationId,
+      name: charger.organizationId,
+    })),
+  ]) {
+    repo.upsertOrganization?.(organization);
+  }
+  const savedBillingSessions = new Map(
+    (repo.loadPersistentData?.("billing_sessions") ?? []).map(({ key, value }) => [
+      Number(key),
+      value as {
+        accumulator: Omit<BillingSliceAccumulator, "lastSampledAt"> & { lastSampledAt: string };
+        cardTracker?: ActiveCardSessionTracker;
+      },
+    ])
+  );
+
+  function persistBillingSession(transactionId: number): void {
+    if (!repo.upsertPersistentData) return;
+    const accumulator = accumulators.get(transactionId);
+    if (!accumulator) return;
+    const tracker = cardSessions.get(transactionId);
+    repo.upsertPersistentData("billing_sessions", String(transactionId), {
+      accumulator: {
+        ...accumulator,
+        lastSampledAt: accumulator.lastSampledAt.toISOString(),
+      },
+      ...(tracker ? { cardTracker: tracker } : {}),
+    });
+  }
+
+  function restoreActiveSessions(): void {
+    for (const session of repo.listSessions().filter((item) => !item.stoppedAt)) {
+      const order = session.externalRefId ? orders.get(session.externalRefId) : undefined;
+      const saved = savedBillingSessions.get(session.transactionId);
+      const config = getOrgConfig(session.organizationId);
+      const snapshot = order?.tariffSnapshot ?? saved?.cardTracker?.tariffSnapshot ?? config.tariff;
+      let accumulator: BillingSliceAccumulator;
+      let restoredBreakdown: ReturnType<typeof applyMeterSample> | undefined;
+      if (saved) {
+        accumulator = {
+          ...saved.accumulator,
+          lastSampledAt: new Date(saved.accumulator.lastSampledAt),
+        };
+        if (saved.cardTracker) cardSessions.set(session.transactionId, saved.cardTracker);
+      } else {
+        accumulator = createAccumulator(session.meterStartWh, new Date(session.startedAt));
+        if (session.lastMeterWh > session.meterStartWh) {
+          restoredBreakdown = applyMeterSample(
+            accumulator,
+            snapshot,
+            session.lastMeterWh,
+            new Date()
+          );
+        }
+      }
+      accumulators.set(session.transactionId, accumulator);
+
+      if (!order && session.triggerSource === "rfid" && session.idTag) {
+        const tag = repo.getIdTag(session.organizationId, session.idTag);
+        if (tag) {
+          cardSessions.set(session.transactionId, {
+            organizationId: session.organizationId,
+            chargePointId: session.chargePointId,
+            tagId: tag.tagId,
+            tariffSnapshot: structuredClone(snapshot),
+            lastActualFen:
+              saved?.cardTracker?.lastActualFen ?? restoredBreakdown?.totalFen ?? 0,
+            autoStopTriggered: false,
+            settled: false,
+          });
+        }
+      }
+
+      if (order) {
+        order.ocppTransactionId = session.transactionId;
+        if (order.status === "STARTING") order.status = "CHARGING";
+        order.startedAt ??= session.startedAt;
+        txToOrderNo.set(session.transactionId, order.outTradeNo);
+        if (!saved && restoredBreakdown) {
+          order.totalEnergyWh = accumulator.totalEnergyWh;
+          order.elecFeeFen = restoredBreakdown.elecFeeFen;
+          order.svcFeeFen = restoredBreakdown.svcFeeFen;
+          order.actualFen = restoredBreakdown.totalFen;
+        }
+      }
+      persistBillingSession(session.transactionId);
+    }
+
+    for (const order of orders.values()) {
+      if (order.status === "STARTING" && !order.ocppTransactionId) {
+        order.status = "START_FAILED";
+        order.stopReason = "SERVER_RESTARTED_BEFORE_SESSION_START";
+        triggerRefund(order, order.prepaidFen, "START_FAILED");
+      } else if (
+        (order.status === "CHARGING" || order.status === "STOPPING") &&
+        !repo.listSessions().some(
+          (session) =>
+            !session.stoppedAt &&
+            (session.externalRefId === order.outTradeNo ||
+              session.transactionId === order.ocppTransactionId)
+        )
+      ) {
+        order.status = "STALE_SESSION";
+        order.stopReason ??= "ACTIVE_SESSION_NOT_FOUND_AFTER_RESTART";
+      }
+    }
+
+    for (const refund of refunds.values()) {
+      if (refund.status !== "PENDING") continue;
+      setTimeout(() => {
+        refund.status = "SUCCESS";
+        refund.completedAt = new Date().toISOString();
+        const order = orders.get(refund.outTradeNo);
+        if (order) order.status = "COMPLETED";
+      }, 1200);
+    }
+  }
+
+  restoreActiveSessions();
 
   function getAuthSession(c: Context): AuthSession | null {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
@@ -529,9 +746,15 @@ export function mountCommercialRoutes(
       });
     }
 
-    if (!externalRefId) return;
+    if (!externalRefId) {
+      persistBillingSession(transactionId);
+      return;
+    }
     const order = orders.get(externalRefId);
-    if (!order) return;
+    if (!order) {
+      persistBillingSession(transactionId);
+      return;
+    }
 
     const timer = startTimers.get(order.outTradeNo);
     if (timer) {
@@ -545,6 +768,7 @@ export function mountCommercialRoutes(
           transactionId,
         })
         .catch(() => undefined);
+      persistBillingSession(transactionId);
       return;
     }
 
@@ -552,6 +776,7 @@ export function mountCommercialRoutes(
     order.status = "CHARGING";
     order.startedAt = evt.occurredAt;
     txToOrderNo.set(transactionId, order.outTradeNo);
+    persistBillingSession(transactionId);
     console.info(
       `[PayBridge] Order ${order.outTradeNo} -> CHARGING (org=${evt.organizationId}, tx=${transactionId}, conn=${connectorId})`
     );
@@ -615,6 +840,7 @@ export function mountCommercialRoutes(
           .catch(() => undefined);
       }
     }
+    persistBillingSession(transactionId);
   });
 
   // 3. 监听 session.stopped：最终核算、卡片原子扣款与释放功率
@@ -635,6 +861,7 @@ export function mountCommercialRoutes(
       const finalFen = cardTracker?.lastActualFen ?? 0;
       settlePrepaidCardSession(transactionId, finalFen, frozen.stopReason);
       accumulators.delete(transactionId);
+      repo.deletePersistentData?.("billing_sessions", String(transactionId));
       return;
     }
 
@@ -682,6 +909,7 @@ export function mountCommercialRoutes(
       }
     }
     accumulators.delete(transactionId);
+    repo.deletePersistentData?.("billing_sessions", String(transactionId));
   });
 
   // ==================== 认证路由 ====================
@@ -779,7 +1007,7 @@ export function mountCommercialRoutes(
 
     store.customOrgs.push({ id: orgId, name });
     store.byOrg.set(orgId, createDefaultOrgConfig(orgId, body.billingMode));
-    savePersistedStore(store);
+    savePersistedStore(store, repo);
 
     return c.json({
       ok: true,
@@ -826,7 +1054,7 @@ export function mountCommercialRoutes(
     } else {
       store.provisionedChargers.push(record);
     }
-    savePersistedStore(store);
+    savePersistedStore(store, repo);
 
     return c.json({ ok: true, charger: record });
   });
@@ -844,7 +1072,7 @@ export function mountCommercialRoutes(
     );
     if (idx >= 0) {
       store.provisionedChargers.splice(idx, 1);
-      savePersistedStore(store);
+      savePersistedStore(store, repo);
     }
     return c.json({ ok: true });
   });
@@ -1065,7 +1293,7 @@ export function mountCommercialRoutes(
     };
 
     store.byOrg.set(orgId, nextCfg);
-    savePersistedStore(store);
+    savePersistedStore(store, repo);
     await rebalanceSiteLoad(orgId);
 
     return c.json({ ok: true, config: nextCfg });
@@ -1087,7 +1315,7 @@ export function mountCommercialRoutes(
       loadBalanceEnabled: body.loadBalanceEnabled ?? cfg.rules.loadBalanceEnabled,
     });
     cfg.updatedAt = new Date().toISOString();
-    savePersistedStore(store);
+    savePersistedStore(store, repo);
     const state = await rebalanceSiteLoad(orgId);
     return c.json({ ok: true, loadBalance: state });
   });
