@@ -2,38 +2,45 @@ name: CI
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   pull_request:
-    branches: ["main"]
 
 jobs:
   verify:
-    name: Typecheck & Build
+    name: Quality checks
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
-
-      - name: Build workspace
-        run: pnpm build
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck workspace
         run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: OCPP integration tests
+        run: pnpm test:e2e
+
+      - name: Build production Docker image
+        run: docker build .
 
   dco-check:
     name: DCO Sign-off Check
