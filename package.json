@@ -8,6 +8,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "dev:web": "pnpm --filter @dsunit/web dev",
     "test": "vitest run",
     "test:e2e": "vitest run apps/server/src/tests/ocpp-e2e.test.ts",
     "typecheck": "pnpm -r typecheck",

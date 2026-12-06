@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -347,7 +347,7 @@ async function waitUntil(
 
 describe("OCPP 1.6J end-to-end flows", () => {
   beforeAll(async () => {
-    temporaryDirectory = await mkdtemp(join(tmpdir(), "dsunit-ocpp-e2e-"));
+    temporaryDirectory = await mkdtemp(join(serverDir, ".tmp-e2e-"));
     const port = await reservePort();
     baseUrl = `http://127.0.0.1:${port}`;
     serverProcess = spawn(
@@ -411,6 +411,22 @@ describe("OCPP 1.6J end-to-end flows", () => {
       await charger.close();
     }
   }, 15_000);
+
+  it("serves the built frontend shell for client routes without catching API paths", async () => {
+    const frontendBuilt = existsSync(join(rootDir, "apps/web/dist/index.html"));
+    const [pageResponse, apiResponse] = await Promise.all([
+      fetch(`${baseUrl}/lab`),
+      fetch(`${baseUrl}/api/ops/auth/me`),
+    ]);
+
+    if (frontendBuilt) {
+      expect(pageResponse.status).toBe(200);
+      expect(await pageResponse.text()).toContain('<div id="root"></div>');
+    } else {
+      expect(pageResponse.status).toBe(404);
+    }
+    expect(apiResponse.status).toBe(401);
+  });
 
   it("automatically stops a prepaid session at the safety buffer and records its debit", async () => {
     const tagId = "PREPAID-E2E-001";
@@ -652,6 +668,13 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect((loginBody.user as JsonRecord).role).toBe("partner");
     const partnerCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
     expect(partnerCookie).toContain("dsunit_sid=");
+    const currentUser = await fetch(`${baseUrl}/api/ops/auth/me`, {
+      headers: { cookie: partnerCookie },
+    });
+    expect(currentUser.status).toBe(200);
+    expect(await currentUser.json()).toMatchObject({
+      user: { username: "partner_mz", role: "partner" },
+    });
 
     const created = await requestJson("/api/ops/work-orders", {
       organizationId,

@@ -5,6 +5,7 @@ import type { TraceInspector } from "../inspector/trace-stream.js";
 import type { AuthMode, StorageRepository } from "../storage/types.js";
 import { AuthSessionStore, installPartnerApiGuard } from "./auth-session.js";
 import { DEBUG_CONSOLE_HTML } from "./debug-ui.js";
+import { hasWebBuild, readWebIndex } from "../web-frontend.js";
 
 export function createApiApp(
   repo: StorageRepository,
@@ -15,7 +16,9 @@ export function createApiApp(
   const app = new Hono();
   installPartnerApiGuard(app, authSessions);
 
-  app.get("/", (c) => c.html(DEBUG_CONSOLE_HTML));
+  app.get("/", (c) =>
+    hasWebBuild() ? c.html(readWebIndex()) : c.html(DEBUG_CONSOLE_HTML)
+  );
 
   app.get("/health", (c) =>
     c.json({

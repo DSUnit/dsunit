@@ -16,6 +16,7 @@ import { PostgresRepository } from "./storage/postgres-repository.js";
 import type { LabRepository } from "./storage/lab-types.js";
 import type { StorageRepository } from "./storage/types.js";
 import { mountCommercialRoutes } from "./billing/commercial-bridge.js";
+import { mountWebFrontend } from "./web-frontend.js";
 
 async function main() {
   const port = Number(process.env.PORT ?? 3000);
@@ -68,6 +69,7 @@ async function main() {
   const app = createApiApp(repo, gateway, inspector, authSessions);
   mountLabRoutes(app, labRepo, labGateway, authSessions);
   mountCommercialRoutes(app, repo, gateway, eventBus, authSessions);
+  mountWebFrontend(app);
 
   const server = serve({
     fetch: app.fetch,

@@ -32,6 +32,7 @@ import {
   type UserRole,
 } from "../api/auth-session.js";
 import { mountWorkOrderRoutes } from "../api/work-orders.js";
+import { hasWebBuild, readWebIndex } from "../web-frontend.js";
 
 export type OrderStatus =
   | "PENDING_PAY"
@@ -917,7 +918,11 @@ export function mountCommercialRoutes(
 
   // ==================== 认证路由 ====================
   app.get("/ops/login", (c) => {
-    if (getAuthSession(c)) return c.redirect("/ops");
+    const session = getAuthSession(c);
+    if (hasWebBuild()) {
+      return c.redirect(session ? (session.role === "partner" ? "/partner" : "/ops") : "/login");
+    }
+    if (session) return c.redirect("/ops");
     return c.html(renderLoginHtml());
   });
 
@@ -948,6 +953,19 @@ export function mountCommercialRoutes(
     });
   });
 
+  app.get("/api/ops/auth/me", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    return c.json({
+      user: {
+        username: session.username,
+        displayName: session.displayName,
+        role: session.role,
+        orgId: session.orgId,
+      },
+    });
+  });
+
   app.post("/api/ops/auth/logout", (c) => {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
     authSessions.delete(token);
@@ -958,6 +976,7 @@ export function mountCommercialRoutes(
   app.get("/ops", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.redirect("/ops/login");
+    if (hasWebBuild()) return c.html(readWebIndex());
     return c.html(renderOpsDashboardHtml());
   });
 

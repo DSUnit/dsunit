@@ -5,14 +5,19 @@ v0.1 OCPP 1.6J WebSocket Gateway, Protocol Inspector, Chaos Sandbox, and Lite CS
 ## Quick Start
 
 ```bash
-# 1. Start the server (HTTP API + Embedded Debug Console + OCPP WS Gateway on :3000)
+# 1. Start the API server and OCPP WebSocket gateway on :3000
 pnpm --filter @dsunit/server dev
 
-# 2. In a second terminal, launch the built-in virtual charger simulator
+# 2. In a second terminal, start the React frontend with API/WebSocket proxies
+pnpm --filter @dsunit/web dev
+
+# 3. Optionally launch the built-in virtual charger simulator
 pnpm --filter @dsunit/server sim
 ```
 
-Then open `http://localhost:3000` in your browser to inspect live OCPP 1.6J frames, trigger remote commands, adjust current limits, toggle fault injection, and export charging sessions to CSV.
+Open `http://localhost:5173` for the frontend during development. A production
+build at `apps/web/dist` is served by the API server; without one, the existing
+embedded debug console remains available at `http://localhost:3000`.
 
 ## Connecting a Real OCPP 1.6J Charger
 
