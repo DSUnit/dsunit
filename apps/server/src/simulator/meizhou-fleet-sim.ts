@@ -19,6 +19,8 @@ class VirtualCharger {
   private meterTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private destroyed = false;
+  private readonly pendingAuth = new Map<string, { idTag: string; autoStart: boolean }>();
+  private readonly pendingStartTx = new Set<string>();
 
   constructor(index: number) {
     this.cpId = `${CP_PREFIX}-${String(index).padStart(2, "0")}`;
@@ -64,6 +66,8 @@ class VirtualCharger {
     ws.on("close", () => {
       this.clearMeterTimer();
       this.activeTxId = null;
+      this.pendingAuth.clear();
+      this.pendingStartTx.clear();
       if (!this.destroyed) {
         this.reconnectTimer = setTimeout(() => this.connect(), 3000);
       }
@@ -83,15 +87,16 @@ class VirtualCharger {
 
   public swipeRfidAndCharge(idTag = "DEADBEEF01"): void {
     if (this.ws?.readyState !== WebSocket.OPEN || this.activeTxId !== null || this.faulted) return;
-    this.sendCall("Authorize", { idTag });
-    this.startCharging(idTag);
+    const msgId = this.sendCall("Authorize", { idTag });
+    if (msgId) this.pendingAuth.set(msgId, { idTag, autoStart: true });
   }
 
   public swipeUnregistered(): void {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     const fakeCard = `A1B2${Math.floor(1000 + Math.random() * 8999)}`;
     console.info(`[${this.cpId}] 模拟未登记员工贴卡: ${fakeCard}`);
-    this.sendCall("Authorize", { idTag: fakeCard });
+    const msgId = this.sendCall("Authorize", { idTag: fakeCard });
+    if (msgId) this.pendingAuth.set(msgId, { idTag: fakeCard, autoStart: false });
   }
 
   public triggerFault(): void {
@@ -141,28 +146,55 @@ class VirtualCharger {
       status: "Charging",
       timestamp: new Date().toISOString(),
     });
-    this.sendCall("StartTransaction", {
+    const startMsgId = this.sendCall("StartTransaction", {
       connectorId: 1,
       idTag,
       meterStart: this.meterWh,
       timestamp: new Date().toISOString(),
     });
+    if (startMsgId) this.pendingStartTx.add(startMsgId);
   }
 
   private handleFrame(frame: unknown[]): void {
     const type = frame[0];
     if (type === 3) {
+      const msgId = String(frame[1]);
       const payload = (frame[2] ?? {}) as Record<string, unknown>;
-      if (payload.interval && payload.status === "Accepted") {
-        this.sendCall("StatusNotification", {
-          connectorId: 1,
-          errorCode: "NoError",
-          status: this.faulted ? "Faulted" : "Available",
-          timestamp: new Date().toISOString(),
-        });
+
+      // 1. Authorize 结果校验：未通过直接拒绝，不进入 Charging
+      const authCtx = this.pendingAuth.get(msgId);
+      if (authCtx) {
+        this.pendingAuth.delete(msgId);
+        const idTagInfo = payload.idTagInfo as { status?: string } | undefined;
+        const status = idTagInfo?.status ?? "Invalid";
+        if (status === "Accepted") {
+          if (authCtx.autoStart) this.startCharging(authCtx.idTag);
+        } else {
+          console.warn(`[${this.cpId}] ❌ 卡号 ${authCtx.idTag} 鉴权被拒绝 (${status})，未启动充电`);
+        }
+        return;
       }
-      if (typeof payload.transactionId === "number" && payload.transactionId > 0) {
-        this.activeTxId = payload.transactionId;
+
+      // 2. StartTransaction 结果校验：若被拒则恢复 Available
+      if (this.pendingStartTx.has(msgId)) {
+        this.pendingStartTx.delete(msgId);
+        const idTagInfo = payload.idTagInfo as { status?: string } | undefined;
+        const status = idTagInfo?.status ?? "Invalid";
+        const txId = typeof payload.transactionId === "number" ? payload.transactionId : 0;
+
+        if (status !== "Accepted" || txId <= 0) {
+          console.warn(`[${this.cpId}] ❌ StartTransaction 被拒 (${status})，恢复 Available`);
+          this.activeTxId = null;
+          this.sendCall("StatusNotification", {
+            connectorId: 1,
+            errorCode: "NoError",
+            status: "Available",
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
+
+        this.activeTxId = txId;
         this.clearMeterTimer();
         this.meterTimer = setInterval(() => {
           if (this.activeTxId === null || this.ws?.readyState !== WebSocket.OPEN) return;
@@ -183,6 +215,17 @@ class VirtualCharger {
             ],
           });
         }, 2000);
+        return;
+      }
+
+      // 3. BootNotification 响应
+      if (payload.interval && payload.status === "Accepted") {
+        this.sendCall("StatusNotification", {
+          connectorId: 1,
+          errorCode: "NoError",
+          status: this.faulted ? "Faulted" : "Available",
+          timestamp: new Date().toISOString(),
+        });
       }
     } else if (type === 2) {
       const msgId = String(frame[1]);
@@ -206,7 +249,9 @@ class VirtualCharger {
         const newLimit = periods?.[0]?.limit;
         if (typeof newLimit === "number" && newLimit > 0) {
           this.currentLimitA = newLimit;
-          console.info(`[${this.cpId}] ⚡ 收到防跳闸限流指令 -> ${this.currentLimitA}A (${((this.currentLimitA * 220) / 1000).toFixed(1)} kW)`);
+          console.info(
+            `[${this.cpId}] ⚡ 收到防跳闸限流指令 -> ${this.currentLimitA}A (${((this.currentLimitA * 220) / 1000).toFixed(1)} kW)`
+          );
         }
         this.sendResult(msgId, { status: "Accepted" });
       } else if (action === "UnlockConnector") {
@@ -231,10 +276,11 @@ class VirtualCharger {
     }
   }
 
-  private sendCall(action: string, payload: Record<string, unknown>): void {
-    if (this.ws?.readyState !== WebSocket.OPEN) return;
+  private sendCall(action: string, payload: Record<string, unknown>): string | null {
+    if (this.ws?.readyState !== WebSocket.OPEN) return null;
     const id = randomUUID();
     this.ws.send(JSON.stringify([2, id, action, payload]));
+    return id;
   }
 
   private sendResult(id: string, payload: Record<string, unknown>): void {
@@ -253,7 +299,7 @@ class VirtualCharger {
 const fleet: VirtualCharger[] = [];
 console.info(`\n⚡ 正在启动梅州 ${COUNT} 桩群控模拟器 (${CP_PREFIX}-01 ~ ${CP_PREFIX}-${String(COUNT).padStart(2, "0")})`);
 console.info("快捷键:");
-console.info("  [a] 随机让 4 台空闲桩同时 RFID 刷卡充电（测动态负载均衡）");
+console.info("  [a] 随机让 4 台空闲桩同时 RFID 刷卡充电（需在白名单内才启充）");
 console.info("  [o] 随机让 1 台充电中的桩本地停机（观察其余桩自动提速恢复）");
 console.info("  [f] 随机触发 1 台桩过温故障告警（测后台远程急救重启）");
 console.info("  [u] 随机 1 台桩模拟新员工刷未登记门禁卡");
@@ -277,7 +323,7 @@ process.stdin.on("keypress", (_, key: { name?: string; ctrl?: boolean }) => {
   if (key.name === "a") {
     const idle = fleet.filter((c) => !c.isCharging() && !c.isFaulted());
     const batch = idle.sort(() => Math.random() - 0.5).slice(0, 4);
-    console.info(`[FLEET] 启动 ${batch.length} 台桩并发 RFID 刷卡充电: ${batch.map((c) => c.cpId).join(", ")}`);
+    console.info(`[FLEET] 尝试让 ${batch.length} 台桩刷卡 DEADBEEF01: ${batch.map((c) => c.cpId).join(", ")}`);
     for (const c of batch) c.swipeRfidAndCharge("DEADBEEF01");
   } else if (key.name === "o") {
     const active = fleet.filter((c) => c.isCharging());

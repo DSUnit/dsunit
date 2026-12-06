@@ -14,9 +14,10 @@ export function renderOpsDashboardHtml(): string {
   .badge { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 999px; font-size: 12px; }
   .org-select { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .org-select option { color: #0F172A; background: #fff; }
-  .nav-tabs { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 6px; }
-  .tab-btn { background: transparent; border: none; border-bottom: 3px solid transparent; padding: 12px 16px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .nav-tabs { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 6px; overflow-x: auto; }
+  .tab-btn { background: transparent; border: none; border-bottom: 3px solid transparent; padding: 12px 16px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
   .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab-dot { background: var(--amber); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
   main { max-width: 1280px; margin: 20px auto; padding: 0 20px 40px; }
   .hidden { display: none !important; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
@@ -45,21 +46,19 @@ export function renderOpsDashboardHtml(): string {
   .pill-warn { background: #FEF3C7; color: #92400E; }
   .pill-err { background: #FEE2E2; color: #991B1B; }
   .pill-blue { background: var(--blue-light); color: var(--blue); }
+  .pill-gray { background: #E2E8F0; color: #475569; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   input, select { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
   .muted { color: var(--muted); font-size: 12px; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-  /* 故障告警横幅 */
   .alert-banner { background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
   .alert-title { color: #991B1B; font-weight: 800; font-size: 14px; margin-bottom: 8px; }
 
-  /* 负载均衡进度条 */
   .lb-bar-wrap { background: #E2E8F0; border-radius: 999px; height: 12px; overflow: hidden; margin: 10px 0 6px; }
   .lb-bar { height: 100%; background: var(--blue); transition: width 0.3s ease; }
   .lb-bar.throttled { background: var(--amber); }
 
-  /* 48 时段画笔 */
   .brush-btn { border: 2px solid transparent; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
   .brush-btn.active { border-color: #0F172A; box-shadow: 0 0 0 2px rgba(27,77,137,0.2); }
   .p-valley { background: #DCFCE7; color: #166534; }
@@ -72,17 +71,18 @@ export function renderOpsDashboardHtml(): string {
   .slot-time { font-size: 11px; font-weight: 700; }
   .slot-price { font-size: 10px; opacity: 0.85; margin-top: 2px; }
   .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .field input { width: 100%; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field input, .field select { width: 100%; }
 
-  /* 财务分账单 */
   .fin-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
   .fin-row:last-child { border-bottom: none; }
 
-  /* 二维码弹窗 */
-  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; z-index: 100; }
-  .modal-card { background: #fff; border-radius: 14px; padding: 22px; width: 340px; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
-  .qr-img { width: 200px; height: 200px; margin: 12px auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #fff; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-card { background: #fff; border-radius: 14px; padding: 22px; width: 100%; max-width: 440px; box-shadow: 0 12px 32px rgba(0,0,0,0.22); }
+  .modal-title { font-size: 16px; font-weight: 800; color: var(--blue); margin-bottom: 14px; }
+  .qr-img { width: 200px; height: 200px; margin: 12px auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; background: #fff; display: block; }
+  .code-box { background: #0F172A; color: #E2E8F0; border-radius: 8px; padding: 10px 12px; font-size: 12px; word-break: break-all; margin: 6px 0 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
   @media print {
     header, .nav-tabs, .no-print { display: none !important; }
@@ -96,6 +96,7 @@ export function renderOpsDashboardHtml(): string {
   <div class="brand">
     <span>⚡ 东山优能 · DSUnit 运营中控台</span>
     <select id="orgSelector" class="org-select hidden" onchange="onOrgChange()"></select>
+    <button id="btnNewOrg" class="btn btn-sm hidden" style="background:rgba(255,255,255,0.22);" onclick="openNewOrgModal()">+ 新建场站</button>
     <span id="lockedOrgBadge" class="badge hidden"></span>
   </div>
   <div class="row">
@@ -108,36 +109,84 @@ export function renderOpsDashboardHtml(): string {
 
 <div class="nav-tabs">
   <button id="tabBtnOps" class="tab-btn active" onclick="switchTab('ops')">运营中控</button>
-  <button id="tabBtnReports" class="tab-btn" onclick="switchTab('reports')">员工分卡报表 & 利润分账单</button>
+  <button id="tabBtnManage" class="tab-btn" onclick="switchTab('manage')">设备与卡片管理 <span id="manageBadge" class="tab-dot hidden">0</span></button>
+  <button id="tabBtnReports" class="tab-btn" onclick="switchTab('reports')">员工报表 & 利润分账</button>
   <button id="tabBtnTariff" class="tab-btn" onclick="switchTab('tariff')">费用与费率设置</button>
 </div>
 
 <main>
-  <!-- ==================== TAB 1: 运营中控 ==================== -->
+  <!-- ==================== TAB 1: 运营中控（纯监控 / 统计 / 流水 / 明细） ==================== -->
   <div id="viewOps">
-    <!-- 实时故障告警横幅（有故障桩时自动弹出） -->
     <div id="faultBanner" class="alert-banner hidden">
       <div class="alert-title">🚨 检测到充电桩硬件故障告警（模拟器按 f 键触发，支持 5 秒远程急救恢复）</div>
       <div id="faultList"></div>
     </div>
 
     <div class="kpis">
-      <div class="card"><div class="kpi-title">在线充电桩</div><div id="kpiOnline" class="kpi-val">0 / 0</div><div id="kpiOrgSub" class="kpi-sub">租户: default-org</div></div>
-      <div class="card"><div class="kpi-title">累计实测电量</div><div id="kpiKwh" class="kpi-val">0.00 kWh</div><div class="kpi-sub">含刷卡 + 扫码全部会话</div></div>
-      <div class="card"><div class="kpi-title">B2B 月度应收 (保底模型)</div><div id="kpiB2b" class="kpi-val">¥500.00</div><div id="kpiB2bSub" class="kpi-sub">未达阈值，触发保底</div></div>
-      <div class="card"><div class="kpi-title">微信预付 / 退款笔数</div><div id="kpiOrders" class="kpi-val">0 / 0</div><div id="kpiBufferSub" class="kpi-sub">3.00 元安全垫自动停机已启用</div></div>
+      <div class="card">
+        <div class="kpi-title">在线 / 已登记充电桩</div>
+        <div id="kpiOnline" class="kpi-val">0 / 0</div>
+        <div id="kpiLoadSub" class="kpi-sub">实时负荷 0.0 / 35 kW</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">累计实测电量</div>
+        <div id="kpiKwh" class="kpi-val">0.00 kWh</div>
+        <div id="kpiOrgSub" class="kpi-sub">租户: default-org</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">B2B 月度应收 (保底模型)</div>
+        <div id="kpiB2b" class="kpi-val">¥500.00</div>
+        <div id="kpiB2bSub" class="kpi-sub">未达阈值，触发保底</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">微信预付 / 退款笔数</div>
+        <div id="kpiOrders" class="kpi-val">0 / 0</div>
+        <div id="kpiBufferSub" class="kpi-sub">3.00 元安全垫自动停机已启用</div>
+      </div>
     </div>
 
-    <!-- 动态负载均衡防跳闸看板 -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <h3 style="margin:0;">在线桩实时监控 & 远程急救</h3>
+          <button class="btn btn-outline btn-sm" onclick="switchTab('manage')">去登记新桩 / 调负荷 →</button>
+        </div>
+        <div id="chargerList" class="muted">等待充电桩上线...</div>
+      </div>
+
+      <div class="card">
+        <h3>微信 JSAPI 订单状态机 & 原路退款流水</h3>
+        <table>
+          <thead><tr><th>商户单号 / 费率</th><th>状态</th><th>预付 / 实消(电+服)</th><th>退差</th><th>操作</th></tr></thead>
+          <tbody id="orderRows"><tr><td colspan="5" class="muted">暂无扫码预付订单</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <h3 style="margin:0;">充电会话明细（含 RFID 员工刷卡 / 微信扫码）</h3>
+        <a id="csvExportLink" href="/api/sessions/export.csv?orgId=default-org" class="btn btn-outline btn-sm">导出全量会话 CSV</a>
+      </div>
+      <table>
+        <thead><tr><th>会话ID</th><th>充电桩</th><th>来源 / 卡号</th><th>充电电量</th><th>开始 / 结束时间</th><th>状态</th></tr></thead>
+        <tbody id="sessionRows"><tr><td colspan="6" class="muted">暂无充电会话</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 2: 设备与卡片管理（新桩登记 / 负载均衡 / RFID 白名单） ==================== -->
+  <div id="viewManage" class="hidden">
+    <!-- 1. 动态负载均衡 -->
     <div class="card">
       <div class="row" style="justify-content:space-between;">
         <div class="row">
           <h3 style="margin:0;">场站动态负载均衡（防变压器跳闸 · SetChargingProfile）</h3>
-          <span id="lbStatusPill" class="pill pill-ok">正常满速 32A</span>
+          <span id="lbStatusPill" class="pill pill-ok">功率充裕：满速 32A</span>
         </div>
         <div class="row">
           <label class="muted">配电红线上限(kW):</label>
-          <input id="lbMaxKw" type="number" min="7" max="200" step="7" value="35" style="width:78px;" />
+          <input id="lbMaxKw" type="number" min="1.5" max="200" step="0.5" value="35" style="width:78px;" />
           <label class="muted" style="display:flex;align-items:center;gap:4px;cursor:pointer;">
             <input id="lbEnabled" type="checkbox" checked /> 启用自动防跳闸
           </label>
@@ -147,69 +196,49 @@ export function renderOpsDashboardHtml(): string {
       <div class="lb-bar-wrap"><div id="lbBar" class="lb-bar" style="width:0%;"></div></div>
       <div class="row" style="justify-content:space-between;">
         <span id="lbSummary" class="muted">当前在充 0 台 · 实时总功率 0.0 kW / 配电红线 35 kW</span>
-        <span class="muted">演示提示：把红线设为 <strong>21 kW</strong>，模拟器按 <strong>a</strong> 同时拉起 4 台桩，系统自动将单桩从 32A 降至 23A 防跳闸</span>
+        <span class="muted">最低支持 <strong>1.5 kW (6A)</strong>：单桩测限流可设 <strong>3 kW</strong>，4 桩并充可设 <strong>21 kW</strong></span>
       </div>
     </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>在线桩控 · 扫码 H5 与远程急救</h3>
-        <div id="chargerList" class="muted">等待 7kW 模拟器连接...</div>
+    <!-- 2. 新桩登记与入网台账 -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <h3 style="margin:0;">充电桩登记与入网台账</h3>
+        <button class="btn btn-sm" onclick="openRegChargerModal()">+ 登记新桩</button>
       </div>
-
-      <div class="card">
-        <h3>微信 JSAPI 订单状态机 & 原路退款流水</h3>
-        <table>
-          <thead><tr><th>商户单号 / 费率版本</th><th>状态</th><th>预付 / 实消(电+服)</th><th>退差</th><th>操作</th></tr></thead>
-          <tbody id="orderRows"><tr><td colspan="5" class="muted">暂无扫码预付订单</td></tr></tbody>
-        </table>
-      </div>
+      <table>
+        <thead>
+          <tr><th>桩号 / SN</th><th>安装车位</th><th>型号 / 额定功率</th><th>入网状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="managedChargerRows"><tr><td colspan="5" class="muted">暂无已登记或在线充电桩</td></tr></tbody>
+      </table>
     </div>
 
-    <div class="grid-2">
+    <!-- 3. RFID 员工白名单与刷卡认领 -->
+    <div class="grid-eq">
       <div class="card">
-        <h3>零硬件成本 RFID 白名单（刷桩一键认领 + 三态录号）</h3>
-        <div style="margin-bottom:10px;">
-          <div class="muted" style="margin-bottom:6px;">最近未识别刷桩记录（模拟器按 <span class="mono">u</span> 键触发）：</div>
-          <div id="swipeList" class="muted">暂无未识别刷卡</div>
-        </div>
-        <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-          <input id="rfidInput" placeholder="输入卡面十进制号或Hex" style="width:170px;" />
+        <h3>未识别刷桩记录（一键认领入库）</h3>
+        <div class="muted" style="margin-bottom:10px;">员工用现有门禁卡/手机空白卡在桩上贴一下（模拟器按 <span class="mono">u</span> 键），此处自动出现待认领卡号：</div>
+        <div id="swipeList" class="muted">暂无未识别刷卡</div>
+      </div>
+
+      <div class="card">
+        <h3>零硬件成本 RFID 白名单（支持三态 Hex 自动索引）</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="rfidInput" placeholder="输入卡面十进制号或Hex" style="flex:1;min-width:150px;" />
           <input id="rfidLabel" placeholder="员工姓名/备注" style="width:130px;" />
           <button class="btn" onclick="addRfid()">手动录入</button>
         </div>
-        <div id="rfidVariantHint" class="muted" style="margin-top:6px;"></div>
-        <table style="margin-top:10px;">
+        <div id="rfidVariantHint" class="muted" style="margin-bottom:8px;"></div>
+        <table>
           <thead><tr><th>卡号</th><th>备注</th><th>状态</th></tr></thead>
-          <tbody id="tagRows"></tbody>
+          <tbody id="tagRows"><tr><td colspan="3" class="muted">暂无白名单卡片</td></tr></tbody>
         </table>
       </div>
-
-      <div class="card">
-        <h3 id="b2bCardTitle">梅州 B2B 全场打包月度账单模拟</h3>
-        <div class="row" style="margin-bottom:12px;">
-          <label class="muted">场站桩数:</label>
-          <input id="siteChargers" type="number" value="10" min="1" max="100" style="width:70px;" onchange="refresh()" />
-          <label class="muted">叠加模拟历史电量(度):</label>
-          <input id="extraKwh" type="number" value="0" min="0" step="500" style="width:95px;" onchange="refresh()" />
-        </div>
-        <div id="settlementBox" style="background:var(--blue-light);padding:14px;border-radius:8px;font-size:13px;line-height:1.8;"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-        <h3 style="margin:0;">充电会话明细（含 RFID 员工刷卡 / 微信扫码）</h3>
-        <a id="csvExportLink" href="/api/sessions/export.csv?orgId=default-org" class="btn btn-outline">导出全量会话 CSV</a>
-      </div>
-      <table>
-        <thead><tr><th>会话ID</th><th>充电桩</th><th>来源 / 卡号</th><th>充电电量</th><th>开始 / 结束时间</th><th>状态</th></tr></thead>
-        <tbody id="sessionRows"><tr><td colspan="6" class="muted">暂无充电会话</td></tr></tbody>
-      </table>
     </div>
   </div>
 
-  <!-- ==================== TAB 2: 员工分卡报表 & 利润分账单 ==================== -->
+  <!-- ==================== TAB 3: 员工报表 & 利润分账 ==================== -->
   <div id="viewReports" class="hidden">
     <div class="row no-print" style="justify-content:space-between;margin-bottom:14px;">
       <div>
@@ -224,12 +253,18 @@ export function renderOpsDashboardHtml(): string {
 
     <div class="grid-eq">
       <div class="card">
-        <h3>B2C 扫码月度利润分账单（含 0.6% 微信通道费）</h3>
+        <h3>B2C 扫码月度利润分账单（含微信通道费）</h3>
         <div id="financeB2cBox" class="muted">加载中...</div>
       </div>
 
       <div class="card">
-        <h3>B2B 全场打包月度保底结算单</h3>
+        <h3 id="b2bCardTitle">B2B 全场打包月度保底结算单</h3>
+        <div class="row no-print" style="margin-bottom:10px;background:var(--blue-light);padding:8px 10px;border-radius:8px;">
+          <label class="muted">测算桩数:</label>
+          <input id="siteChargers" type="number" value="10" min="1" max="100" style="width:66px;" onchange="refresh();loadReports();" />
+          <label class="muted">叠加模拟历史电量(度):</label>
+          <input id="extraKwh" type="number" value="0" min="0" step="500" style="width:92px;" onchange="refresh();loadReports();" />
+        </div>
         <div id="financeB2bBox" class="muted">加载中...</div>
       </div>
     </div>
@@ -238,21 +273,14 @@ export function renderOpsDashboardHtml(): string {
       <h3>单位员工 RFID 分卡用电明细汇总</h3>
       <table>
         <thead>
-          <tr>
-            <th>员工卡号</th>
-            <th>姓名 / 备注</th>
-            <th>本月充电次数</th>
-            <th>累计充电电量</th>
-            <th>参考基础电费</th>
-            <th>最近一次充电</th>
-          </tr>
+          <tr><th>员工卡号</th><th>姓名 / 备注</th><th>本月充电次数</th><th>累计充电电量</th><th>参考基础电费</th><th>最近一次充电</th></tr>
         </thead>
         <tbody id="empReportRows"><tr><td colspan="6" class="muted">暂无员工刷卡记录</td></tr></tbody>
       </table>
     </div>
   </div>
 
-  <!-- ==================== TAB 3: 费用与费率设置 ==================== -->
+  <!-- ==================== TAB 4: 费用与费率设置 ==================== -->
   <div id="viewTariff" class="hidden">
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
@@ -348,18 +376,78 @@ export function renderOpsDashboardHtml(): string {
   </div>
 </main>
 
-<!-- 扫码二维码弹窗 -->
-<div id="qrModal" class="modal-mask hidden" onclick="closeQrModal()">
+<!-- 弹窗 1: 新建场站 -->
+<div id="newOrgModal" class="modal-mask hidden" onclick="closeModal('newOrgModal')">
   <div class="modal-card" onclick="event.stopPropagation()">
-    <div style="font-size:16px;font-weight:800;color:var(--blue);">⚡ 微信扫码充电演示</div>
+    <div class="modal-title">🏢 新建商业场站（租户）</div>
+    <div class="field"><label>场站名称（如：梅州经开区工业园）</label><input id="newOrgName" placeholder="梅州某园区停车场" /></div>
+    <div class="field"><label>场站唯一标识 orgId（英文/数字/短横线）</label><input id="newOrgId" placeholder="meizhou-park-01" /></div>
+    <div class="field">
+      <label>默认计费模式</label>
+      <select id="newOrgMode">
+        <option value="b2b">B2B 单位/园区全托管（默认服务费 0.15 元/度）</option>
+        <option value="b2c">B2C 酒店/公共扫码自营（默认服务费 0.20 元/度）</option>
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>甲方登录账号（选填）</label><input id="newOrgUser" placeholder="park_mz" /></div>
+      <div class="field"><label>初始登录密码</label><input id="newOrgPass" value="123456" /></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('newOrgModal')">取消</button>
+      <button class="btn" onclick="submitNewOrg()">确认创建并切换</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2: 登记新桩 -->
+<div id="regChargerModal" class="modal-mask hidden" onclick="closeModal('regChargerModal')">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-title">🔌 登记新充电桩到当前场站</div>
+    <div class="muted" style="margin-bottom:12px;">提前建档并生成电工 OCPP 入网配置单与桩贴二维码，设备通电联网后自动激活上线。</div>
+    <div class="field"><label>桩号 / 设备 SN 码（如：MZ-PARK-01）</label><input id="regCpId" placeholder="MEIZHOU-AC-11" /></div>
+    <div class="field"><label>安装车位备注（如：B1层 08号车位）</label><input id="regSpot" placeholder="1号车棚 · 08车位" /></div>
+    <div class="form-grid">
+      <div class="field"><label>设备型号</label><input id="regModel" value="DS-AC7K-3C" /></div>
+      <div class="field"><label>额定功率 (kW)</label><input id="regKw" type="number" step="0.5" value="7" /></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('regChargerModal')">取消</button>
+      <button class="btn" onclick="submitRegCharger()">确认登记并生成配置单</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 3: 电工入网配置单 -->
+<div id="provisionModal" class="modal-mask hidden" onclick="closeModal('provisionModal')">
+  <div class="modal-card" style="max-width:520px;" onclick="event.stopPropagation()">
+    <div class="modal-title">🛠️ 现场电工 OCPP 1.6J 入网配置单</div>
+    <div id="provMeta" class="muted" style="margin-bottom:10px;"></div>
+    <div class="muted"><strong>1. 充电桩后台 WSS 接入地址（填进桩企配网 App）：</strong></div>
+    <div id="provWsUrl" class="code-box"></div>
+    <div class="muted"><strong>2. Basic Auth 接入密钥（设备鉴权密码）：</strong></div>
+    <div id="provSecret" class="code-box"></div>
+    <div class="muted"><strong>3. 本地模拟器一键入网验证命令（复制去新终端运行）：</strong></div>
+    <div id="provSimCmd" class="code-box"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px;">
+      <button class="btn btn-outline" onclick="copyText('provSimCmd')">复制模拟入网命令</button>
+      <button class="btn btn-green" onclick="copyText('provWsUrl')">复制 WSS 地址</button>
+      <button class="btn" onclick="closeModal('provisionModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 4: 扫码二维码 & 桩贴打印 -->
+<div id="qrModal" class="modal-mask hidden" onclick="closeModal('qrModal')">
+  <div class="modal-card" style="text-align:center;" onclick="event.stopPropagation()">
+    <div style="font-size:16px;font-weight:800;color:var(--blue);">⚡ 东山优能 · 扫码充电桩贴</div>
     <div id="qrCpTitle" class="muted" style="margin-top:4px;"></div>
     <img id="qrImg" class="qr-img" alt="扫码充电二维码" />
-    <div class="muted" style="line-height:1.6;margin-bottom:12px;">
-      正式上云绑定 dsunit.cn 后微信扫一扫直接秒开
-    </div>
+    <div id="qrSpotDesc" style="font-weight:700;font-size:13px;color:var(--text);margin-bottom:12px;"></div>
     <div class="row" style="justify-content:center;">
-      <a id="qrDirectLink" href="#" target="_blank" class="btn btn-green">在浏览器直接打开 H5</a>
-      <button class="btn btn-outline" onclick="closeQrModal()">关闭</button>
+      <button class="btn" onclick="printQrSticker()">🖨️ 打印防水桩贴</button>
+      <a id="qrDirectLink" href="#" target="_blank" class="btn btn-green">打开 H5</a>
+      <button class="btn btn-outline" onclick="closeModal('qrModal')">关闭</button>
     </div>
   </div>
 </div>
@@ -370,14 +458,155 @@ export function renderOpsDashboardHtml(): string {
   const periods = ["valley", "flat", "peak", "super_peak"];
 
   let currentOrgId = "default-org";
+  let currentSiteName = "";
   let currentTab = "ops";
   let activeBrush = "valley";
   let isMouseDown = false;
   let editorSlots = [];
   let editorLoadedOrg = null;
   let lbInputsInitialized = false;
+  let latestChargersMap = {};
+  let currentQrMeta = null;
 
   document.addEventListener("mouseup", () => { isMouseDown = false; });
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  function copyText(elId) {
+    const txt = document.getElementById(elId).textContent;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() => alert("已复制到剪贴板"));
+    } else {
+      prompt("请手动复制：", txt);
+    }
+  }
+
+  function openNewOrgModal() {
+    document.getElementById("newOrgName").value = "";
+    document.getElementById("newOrgId").value = "";
+    document.getElementById("newOrgUser").value = "";
+    document.getElementById("newOrgPass").value = "123456";
+    document.getElementById("newOrgModal").classList.remove("hidden");
+  }
+
+  async function submitNewOrg() {
+    const name = document.getElementById("newOrgName").value.trim();
+    const orgId = document.getElementById("newOrgId").value.trim();
+    const billingMode = document.getElementById("newOrgMode").value;
+    const adminUsername = document.getElementById("newOrgUser").value.trim();
+    const adminPassword = document.getElementById("newOrgPass").value.trim();
+
+    const res = await fetch("/api/ops/orgs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId, name, billingMode, adminUsername, adminPassword })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert("创建失败：" + data.error);
+      return;
+    }
+    closeModal("newOrgModal");
+    currentOrgId = data.org.id;
+    editorLoadedOrg = null;
+    lbInputsInitialized = false;
+    if (data.createdAccount) {
+      alert("场站创建成功！已同步开通甲方账号：\\n账号: " + data.createdAccount.username + "\\n密码: " + data.createdAccount.password);
+    }
+    refresh();
+  }
+
+  function openRegChargerModal() {
+    document.getElementById("regCpId").value = "";
+    document.getElementById("regSpot").value = "";
+    document.getElementById("regModel").value = "DS-AC7K-3C";
+    document.getElementById("regKw").value = "7";
+    document.getElementById("regChargerModal").classList.remove("hidden");
+  }
+
+  async function submitRegCharger() {
+    const chargePointId = document.getElementById("regCpId").value.trim();
+    const spotLabel = document.getElementById("regSpot").value.trim();
+    const model = document.getElementById("regModel").value.trim();
+    const ratedKw = Number(document.getElementById("regKw").value) || 7;
+
+    const res = await fetch("/api/ops/chargers/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: currentOrgId, chargePointId, spotLabel, model, ratedKw })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert("登记失败：" + data.error);
+      return;
+    }
+    closeModal("regChargerModal");
+    await refresh();
+    openProvisionModal(data.charger.chargePointId);
+  }
+
+  async function deletePendingCharger(cpId) {
+    if (!confirm("确认移除待入网充电桩 " + cpId + " 的预登记记录？")) return;
+    await fetch("/api/ops/chargers/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: currentOrgId, chargePointId: cpId })
+    });
+    refresh();
+  }
+
+  function openProvisionModal(cpId) {
+    const cp = latestChargersMap[cpId];
+    if (!cp) return;
+    const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = wsProto + "//" + window.location.host + "/ocpp/1.6/" + encodeURIComponent(currentOrgId) + "/" + encodeURIComponent(cp.chargePointId);
+    const simCmd = "OCPP_URL=ws://localhost:3000/ocpp/1.6/" + currentOrgId + "/" + cp.chargePointId + " npx tsx apps/server/src/simulator/meizhou-7kw-sim.ts";
+
+    document.getElementById("provMeta").textContent =
+      "场站：" + currentSiteName + " | 桩号：" + cp.chargePointId + " | 车位：" + cp.spotLabel + " (" + cp.model + " · " + cp.ratedKw + "kW)";
+    document.getElementById("provWsUrl").textContent = wsUrl;
+    document.getElementById("provSecret").textContent = cp.accessSecret || "dev-open-mode";
+    document.getElementById("provSimCmd").textContent = simCmd;
+    document.getElementById("provisionModal").classList.remove("hidden");
+  }
+
+  function openQrModal(cpId) {
+    const cp = latestChargersMap[cpId];
+    const payUrl = window.location.origin + "/m/pay/" + encodeURIComponent(cpId) + "?orgId=" + encodeURIComponent(currentOrgId);
+    const qrSrc = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=" + encodeURIComponent(payUrl);
+    const spotLabel = cp ? cp.spotLabel : "";
+
+    currentQrMeta = { cpId, siteName: currentSiteName, spotLabel, qrSrc };
+    document.getElementById("qrCpTitle").textContent = currentSiteName + " · " + cpId;
+    document.getElementById("qrSpotDesc").textContent = spotLabel ? ("安装位置：" + spotLabel) : "";
+    document.getElementById("qrImg").src = qrSrc;
+    document.getElementById("qrDirectLink").href = payUrl;
+    document.getElementById("qrModal").classList.remove("hidden");
+  }
+
+  function printQrSticker() {
+    if (!currentQrMeta) return;
+    const m = currentQrMeta;
+    const w = window.open("", "_blank", "width=420,height=560");
+    if (!w) { alert("请允许浏览器弹出打印窗口"); return; }
+    w.document.write(
+      '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>桩贴打印 - ' + m.cpId + '</title>' +
+      '<style>body{margin:0;padding:24px;display:flex;justify-content:center;font-family:-apple-system,sans-serif;}' +
+      '.sticker{width:320px;border:3px solid #1B4D89;border-radius:16px;overflow:hidden;text-align:center;}' +
+      '.top{background:#1B4D89;color:#fff;padding:16px 12px;}.t1{font-size:20px;font-weight:800;}.t2{font-size:12px;opacity:0.9;margin-top:4px;}' +
+      '.body{padding:18px 16px;}.cp{font-size:22px;font-weight:800;color:#1B4D89;margin:6px 0;}.spot{font-size:14px;color:#334155;font-weight:700;}' +
+      '.foot{background:#EEF4FA;color:#1B4D89;padding:10px;font-size:12px;font-weight:700;}</style></head><body>' +
+      '<div class="sticker"><div class="top"><div class="t1">⚡ 东山优能 · 扫码充电</div><div class="t2">' + m.siteName + '</div></div>' +
+      '<div class="body"><div class="spot">' + (m.spotLabel || '7kW 交流慢充') + '</div><div class="cp">' + m.cpId + '</div>' +
+      '<img src="' + m.qrSrc + '" style="width:210px;height:210px;margin:10px 0;" />' +
+      '<div style="font-size:13px;color:#475569;">微信扫一扫 · 预付直充 · 余款原路秒退</div></div>' +
+      '<div class="foot">东山优能 DSUnit · 客服/报修请扫码查看</div></div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.print();},400);};<\\/script></body></html>'
+    );
+    w.document.close();
+  }
 
   async function logout() {
     await fetch("/api/ops/auth/logout", { method: "POST" });
@@ -396,32 +625,24 @@ export function renderOpsDashboardHtml(): string {
     refresh();
   }
 
-  function openQrModal(cpId) {
-    const payUrl = window.location.origin + "/m/pay/" + encodeURIComponent(cpId) + "?orgId=" + encodeURIComponent(currentOrgId);
-    document.getElementById("qrCpTitle").textContent = cpId + " (" + currentOrgId + ")";
-    document.getElementById("qrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(payUrl);
-    document.getElementById("qrDirectLink").href = payUrl;
-    document.getElementById("qrModal").classList.remove("hidden");
-  }
-
-  function closeQrModal() {
-    document.getElementById("qrModal").classList.add("hidden");
-  }
-
   function switchTab(tab) {
     currentTab = tab;
     document.getElementById("viewOps").classList.toggle("hidden", tab !== "ops");
+    document.getElementById("viewManage").classList.toggle("hidden", tab !== "manage");
     document.getElementById("viewReports").classList.toggle("hidden", tab !== "reports");
     document.getElementById("viewTariff").classList.toggle("hidden", tab !== "tariff");
+
     document.getElementById("tabBtnOps").classList.toggle("active", tab === "ops");
+    document.getElementById("tabBtnManage").classList.toggle("active", tab === "manage");
     document.getElementById("tabBtnReports").classList.toggle("active", tab === "reports");
     document.getElementById("tabBtnTariff").classList.toggle("active", tab === "tariff");
+
     if (tab === "tariff" && editorLoadedOrg !== currentOrgId) loadTariffEditor();
     if (tab === "reports") loadReports();
   }
 
   async function applyLoadBalance() {
-    const siteMaxPowerKw = Number(document.getElementById("lbMaxKw").value) || 35;
+    const siteMaxPowerKw = Number(document.getElementById("lbMaxKw").value) || 1.5;
     const loadBalanceEnabled = document.getElementById("lbEnabled").checked;
     const res = await fetch("/api/ops/load-balance", {
       method: "POST",
@@ -429,6 +650,10 @@ export function renderOpsDashboardHtml(): string {
       body: JSON.stringify({ orgId: currentOrgId, siteMaxPowerKw, loadBalanceEnabled })
     });
     if (res.status === 401) { window.location.href = "/ops/login"; return; }
+    const data = await res.json();
+    if (data.ok && data.loadBalance) {
+      document.getElementById("lbMaxKw").value = data.loadBalance.siteMaxPowerKw;
+    }
     refresh();
   }
 
@@ -744,16 +969,18 @@ export function renderOpsDashboardHtml(): string {
     if (res.status === 401) { window.location.href = "/ops/login"; return; }
     const data = await res.json();
 
-    // 同步登录身份与租户权限（甲方锁定场站，总控可切换）
     currentOrgId = data.orgId;
+    currentSiteName = data.siteName || currentOrgId;
     document.getElementById("userBadge").textContent = "👤 " + data.user.displayName;
     document.getElementById("kpiOrgSub").textContent = "租户: " + currentOrgId;
     document.getElementById("csvExportLink").href = "/api/sessions/export.csv?orgId=" + encodeURIComponent(currentOrgId);
 
     const sel = document.getElementById("orgSelector");
+    const btnNewOrg = document.getElementById("btnNewOrg");
     const lockedBadge = document.getElementById("lockedOrgBadge");
     if (data.user.role === "super_admin") {
       sel.classList.remove("hidden");
+      btnNewOrg.classList.remove("hidden");
       lockedBadge.classList.add("hidden");
       const existingIds = Array.from(sel.options).map(o => o.value).join(",");
       const newIds = data.organizations.map(o => o.id).join(",");
@@ -763,6 +990,7 @@ export function renderOpsDashboardHtml(): string {
       sel.value = currentOrgId;
     } else {
       sel.classList.add("hidden");
+      btnNewOrg.classList.add("hidden");
       lockedBadge.classList.remove("hidden");
       lockedBadge.textContent = "🔒 " + data.siteName;
     }
@@ -773,7 +1001,7 @@ export function renderOpsDashboardHtml(): string {
         "v" + data.tariffMeta.version + " · 时段 #" + s.slot + " (" + (periodName[s.period] || s.period) + ") · 电" + (s.elecPriceLi/1000).toFixed(3) + " + 服" + (s.svcPriceLi/1000).toFixed(2) + " 元/度";
     }
 
-    // 负载均衡看板
+    // 负载均衡状态更新（Tab 2 详情 + Tab 1 KPI 摘要）
     const lb = data.loadBalance;
     if (lb) {
       if (!lbInputsInitialized) {
@@ -781,7 +1009,7 @@ export function renderOpsDashboardHtml(): string {
         document.getElementById("lbEnabled").checked = lb.enabled;
         lbInputsInitialized = true;
       }
-      const pct = Math.min(100, Math.round((lb.estimatedTotalKw / Math.max(1, lb.siteMaxPowerKw)) * 100));
+      const pct = Math.min(100, Math.round((lb.estimatedTotalKw / Math.max(0.1, lb.siteMaxPowerKw)) * 100));
       const bar = document.getElementById("lbBar");
       bar.style.width = pct + "%";
       bar.classList.toggle("throttled", lb.throttled);
@@ -799,6 +1027,18 @@ export function renderOpsDashboardHtml(): string {
       }
       document.getElementById("lbSummary").textContent =
         "当前在充 " + lb.activeChargerCount + " 台 · 实时总功率 " + lb.estimatedTotalKw.toFixed(1) + " kW / 配电红线 " + lb.siteMaxPowerKw + " kW（单桩配额 " + lb.targetAmpsPerCharger + "A）";
+      document.getElementById("kpiLoadSub").textContent =
+        "实时负荷 " + lb.estimatedTotalKw.toFixed(1) + " / " + lb.siteMaxPowerKw + " kW" + (lb.throttled ? " · 限流中" : "");
+    }
+
+    // 未识别刷卡数量角标提示
+    const swipeCount = (data.unrecognizedSwipes || []).length;
+    const manageBadge = document.getElementById("manageBadge");
+    if (swipeCount > 0) {
+      manageBadge.textContent = String(swipeCount);
+      manageBadge.classList.remove("hidden");
+    } else {
+      manageBadge.classList.add("hidden");
     }
 
     // 故障告警横幅
@@ -808,7 +1048,7 @@ export function renderOpsDashboardHtml(): string {
       banner.classList.remove("hidden");
       document.getElementById("faultList").innerHTML = faulted.map(cp =>
         '<div class="row" style="justify-content:space-between;background:#fff;padding:8px 12px;border-radius:8px;margin-top:6px;">' +
-          '<span><strong>' + cp.chargePointId + '</strong> · 枪口状态 <span class="pill pill-err">Faulted (过温/急停)</span></span>' +
+          '<span><strong>' + cp.chargePointId + '</strong> (' + cp.spotLabel + ') · <span class="pill pill-err">Faulted (过温/急停)</span></span>' +
           '<div class="row">' +
             '<button class="btn btn-warn btn-sm" onclick="remoteUnlock(\\'' + cp.chargePointId + '\\')">🔓 远程解锁枪口</button>' +
             '<button class="btn btn-danger btn-sm" onclick="remoteReset(\\'' + cp.chargePointId + '\\')">🔄 远程软重启急救</button>' +
@@ -818,6 +1058,9 @@ export function renderOpsDashboardHtml(): string {
     } else {
       banner.classList.add("hidden");
     }
+
+    latestChargersMap = {};
+    data.chargers.forEach(cp => { latestChargersMap[cp.chargePointId] = cp; });
 
     const onlineCount = data.chargers.filter(c => c.online).length;
     document.getElementById("kpiOnline").textContent = onlineCount + " / " + data.chargers.length;
@@ -831,30 +1074,33 @@ export function renderOpsDashboardHtml(): string {
       document.getElementById("kpiBufferSub").textContent =
         (data.rules.safetyBufferFen / 100).toFixed(2) + " 元安全垫自动停机已启用";
       document.getElementById("b2bCardTitle").textContent =
-        "梅州 B2B 全场打包月度账单模拟（" + (data.rules.minFeePerChargerFen / 100).toFixed(0) + "元/桩保底 · 超额按" + (data.rules.b2bUnitRateLi / 1000).toFixed(2) + "元/度）";
+        "B2B 全场打包月度保底结算单（" + (data.rules.minFeePerChargerFen / 100).toFixed(0) + "元/桩 · 超额" + (data.rules.b2bUnitRateLi / 1000).toFixed(2) + "元/度）";
     }
 
-    // 充电桩卡片
+    // Tab 1: 在线桩实时监控卡片（只展示已入网设备，保持简洁）
+    const activeDevices = data.chargers.filter(cp => cp.provisionStatus !== "PENDING");
     const cEl = document.getElementById("chargerList");
-    if (!data.chargers.length) {
-      cEl.innerHTML = '<div class="muted">当前场站 (' + currentOrgId + ') 暂无连接设备。可使用 ORG_ID=' + currentOrgId + ' 启动群控模拟器接入。</div>';
+    if (!activeDevices.length) {
+      cEl.innerHTML = '<div class="muted">当前场站暂无已上线设备。请前往 <strong>「设备与卡片管理」</strong> 登记新桩并获取入网配置单。</div>';
     } else {
-      cEl.innerHTML = data.chargers.map(cp => {
+      cEl.innerHTML = activeDevices.map(cp => {
         const conn1 = cp.connectors && cp.connectors[1] ? cp.connectors[1].status : "Unknown";
         const isFault = conn1 === "Faulted";
         const h5Url = "/m/pay/" + encodeURIComponent(cp.chargePointId) + "?orgId=" + encodeURIComponent(currentOrgId);
         const powerBadge = cp.livePowerKw > 0
           ? ' <span class="pill ' + (cp.allocatedAmps < 32 ? 'pill-warn' : 'pill-ok') + '">' + cp.allocatedAmps + 'A · ' + cp.livePowerKw + 'kW</span>'
           : '';
+        const statusBadge = (cp.online ? '<span class="pill pill-ok">在线</span>' : '<span class="pill pill-err">离线</span>') +
+          ' <span class="pill ' + (isFault ? 'pill-err' : 'pill-blue') + '">' + conn1 + '</span>' + powerBadge;
+
         return '<div style="border:1.5px solid ' + (isFault ? '#FCA5A5' : 'var(--border)') + ';background:' + (isFault ? '#FEF2F2' : '#fff') + ';border-radius:8px;padding:12px;margin-bottom:10px;">' +
           '<div class="row" style="justify-content:space-between;margin-bottom:8px;">' +
-            '<strong>' + cp.chargePointId + '</strong>' +
-            '<span>' + (cp.online ? '<span class="pill pill-ok">在线</span>' : '<span class="pill pill-err">离线</span>') +
-            ' <span class="pill ' + (isFault ? 'pill-err' : 'pill-blue') + '">' + conn1 + '</span>' + powerBadge + '</span>' +
+            '<div><strong>' + cp.chargePointId + '</strong> <span class="muted">· ' + cp.spotLabel + '</span></div>' +
+            '<span>' + statusBadge + '</span>' +
           '</div>' +
           '<div class="row">' +
             '<a class="btn btn-green btn-sm" href="' + h5Url + '" target="_blank">📱 扫码 H5</a>' +
-            '<button class="btn btn-outline btn-sm" onclick="openQrModal(\\'' + cp.chargePointId + '\\')">二维码</button>' +
+            '<button class="btn btn-outline btn-sm" onclick="openQrModal(\\'' + cp.chargePointId + '\\')">桩贴码</button>' +
             '<button class="btn btn-sm" onclick="prepay(\\'' + cp.chargePointId + '\\', 10)">直测 ¥10</button>' +
             '<button class="btn btn-outline btn-sm" onclick="remoteUnlock(\\'' + cp.chargePointId + '\\')">解锁</button>' +
             '<button class="btn btn-outline btn-sm" onclick="remoteReset(\\'' + cp.chargePointId + '\\')">重启</button>' +
@@ -863,7 +1109,34 @@ export function renderOpsDashboardHtml(): string {
       }).join("");
     }
 
-    // 订单表
+    // Tab 2: 充电桩登记与入网台账表格（包含待入网与已上线全部设备）
+    const mRows = document.getElementById("managedChargerRows");
+    if (!data.chargers.length) {
+      mRows.innerHTML = '<tr><td colspan="5" class="muted">暂无充电桩记录，点击右上角「+ 登记新桩」提前建档</td></tr>';
+    } else {
+      mRows.innerHTML = data.chargers.map(cp => {
+        const isPending = cp.provisionStatus === "PENDING";
+        const statePill = isPending
+          ? '<span class="pill pill-gray">待入网</span>'
+          : (cp.online ? '<span class="pill pill-ok">在线</span>' : '<span class="pill pill-err">离线</span>');
+        const removeBtn = isPending
+          ? ' <button class="btn btn-danger btn-sm" onclick="deletePendingCharger(\\'' + cp.chargePointId + '\\')">移除</button>'
+          : '';
+        return '<tr>' +
+          '<td class="mono"><strong>' + cp.chargePointId + '</strong></td>' +
+          '<td>' + cp.spotLabel + '</td>' +
+          '<td class="muted">' + cp.model + ' · ' + cp.ratedKw + 'kW</td>' +
+          '<td>' + statePill + '</td>' +
+          '<td><div class="row">' +
+            '<button class="btn btn-sm" onclick="openProvisionModal(\\'' + cp.chargePointId + '\\')">🛠️ 接入配置</button>' +
+            '<button class="btn btn-outline btn-sm" onclick="openQrModal(\\'' + cp.chargePointId + '\\')">🖨️ 桩贴二维码</button>' +
+            removeBtn +
+          '</div></td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    // Tab 1: 订单流水表
     const oEl = document.getElementById("orderRows");
     if (!data.orders.length) {
       oEl.innerHTML = '<tr><td colspan="5" class="muted">点击左侧「📱 扫码 H5」体验车主扫码支付流程</td></tr>';
@@ -887,34 +1160,29 @@ export function renderOpsDashboardHtml(): string {
       }).join("");
     }
 
-    // 未识别刷卡
+    // Tab 2: 未识别刷卡 & 白名单
     const sEl = document.getElementById("swipeList");
     if (!data.unrecognizedSwipes.length) {
       sEl.innerHTML = '<div class="muted">暂无未识别刷卡（在模拟器终端按 u 键模拟新员工贴门禁卡）</div>';
     } else {
       sEl.innerHTML = data.unrecognizedSwipes.map(sw =>
-        '<div class="row" style="justify-content:space-between;background:#FFFBEB;padding:6px 10px;border-radius:6px;margin-bottom:6px;">' +
+        '<div class="row" style="justify-content:space-between;background:#FFFBEB;padding:8px 10px;border-radius:6px;margin-bottom:8px;">' +
           '<span class="mono"><strong>' + sw.idTag + '</strong> (' + sw.chargePointId + ' · ' + sw.count + '次)</span>' +
           '<button class="btn btn-sm" onclick="claimSwipe(\\'' + sw.idTag + '\\')">一键认领入库</button>' +
         '</div>'
       ).join("");
     }
 
-    // 白名单
-    document.getElementById("tagRows").innerHTML = data.idTags.map(t =>
-      '<tr><td class="mono">' + t.tagId + '</td><td>' + t.label + '</td><td><span class="pill pill-ok">生效中</span></td></tr>'
-    ).join("");
+    const tEl = document.getElementById("tagRows");
+    if (!data.idTags.length) {
+      tEl.innerHTML = '<tr><td colspan="3" class="muted">当前场站暂无已登记 RFID 卡</td></tr>';
+    } else {
+      tEl.innerHTML = data.idTags.map(t =>
+        '<tr><td class="mono">' + t.tagId + '</td><td>' + t.label + '</td><td><span class="pill pill-ok">生效中</span></td></tr>'
+      ).join("");
+    }
 
-    // 月度对账预览
-    const st = data.settlement;
-    const rateYuan = data.rules ? (data.rules.b2bUnitRateLi / 1000).toFixed(2) : "0.15";
-    document.getElementById("settlementBox").innerHTML =
-      '<div><strong>场站规模：</strong>' + st.chargerCount + ' 台 7kW 交流桩（月保底 <strong>' + fen(st.siteMinGuaranteeFen) + '</strong>，临界电量 <strong>' + st.thresholdKwh + ' 度</strong>）</div>' +
-      '<div><strong>本月总电量：</strong>' + st.totalKwh.toFixed(3) + ' 度（按 ' + rateYuan + ' 元/度折算：' + fen(st.actualByEnergyFen) + '）</div>' +
-      '<div><strong>本月最终应收：</strong><span style="font-size:18px;font-weight:700;color:var(--blue);">' + fen(st.payableFen) + '</span> ' +
-      (st.triggeredMinimum ? '<span class="pill pill-warn">触发保底线</span>' : '<span class="pill pill-ok">按实结计费</span>') + '</div>';
-
-    // 全量充电会话明细
+    // Tab 1: 全量充电会话明细
     const sessEl = document.getElementById("sessionRows");
     if (!data.sessions || !data.sessions.length) {
       sessEl.innerHTML = '<tr><td colspan="6" class="muted">暂无充电会话（模拟器按 a 键模拟 RFID 刷卡充电）</td></tr>';

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Context, Hono } from "hono";
@@ -72,10 +72,20 @@ export interface CommercialRuleConfig {
   safetyBufferFen: number;
   minFeePerChargerFen: number;
   b2bUnitRateLi: number;
-  siteMaxPowerKw: number; // 场站变压器配电红线（kW）
-  loadBalanceEnabled: boolean; // 是否启用动态防跳闸限流
-  wxFeeRateBp: number; // 微信支付通道费率（基点，60 = 0.6%）
-  hostSharePct: number; // 场地甲方/酒店服务费分成比例（%），默认 30
+  siteMaxPowerKw: number;
+  loadBalanceEnabled: boolean;
+  wxFeeRateBp: number;
+  hostSharePct: number;
+}
+
+export interface ProvisionedCharger {
+  organizationId: string;
+  chargePointId: string;
+  spotLabel: string;
+  model: string;
+  ratedKw: number;
+  accessSecret: string;
+  createdAt: string;
 }
 
 interface PersistedCommercialConfig {
@@ -105,6 +115,13 @@ interface AuthSession {
   role: "super_admin" | "tenant_admin";
   orgId?: string;
   createdAt: string;
+}
+
+interface PersistedStoreData {
+  byOrg: Map<string, PersistedCommercialConfig>;
+  customOrgs: Array<{ id: string; name: string }>;
+  customAccounts: OpsUserAccount[];
+  provisionedChargers: ProvisionedCharger[];
 }
 
 const PRESET_ORGS: Array<{ id: string; name: string }> = [
@@ -156,19 +173,20 @@ function getCookieValue(cookieHeader: string | undefined, name: string): string 
 }
 
 function normalizeRules(raw?: Partial<CommercialRuleConfig>): CommercialRuleConfig {
+  const parsedMaxKw = Number(raw?.siteMaxPowerKw ?? 35);
   return {
     safetyBufferFen: Math.max(0, Math.round(Number(raw?.safetyBufferFen ?? 300))),
     minFeePerChargerFen: Math.max(0, Math.round(Number(raw?.minFeePerChargerFen ?? 5000))),
     b2bUnitRateLi: Math.max(1, Math.round(Number(raw?.b2bUnitRateLi ?? 150))),
-    siteMaxPowerKw: Math.max(7, Number(raw?.siteMaxPowerKw ?? 35)),
+    siteMaxPowerKw: Math.max(1.5, Number.isFinite(parsedMaxKw) && parsedMaxKw > 0 ? parsedMaxKw : 35),
     loadBalanceEnabled: raw?.loadBalanceEnabled ?? true,
     wxFeeRateBp: Math.max(0, Math.round(Number(raw?.wxFeeRateBp ?? 60))),
     hostSharePct: Math.min(100, Math.max(0, Number(raw?.hostSharePct ?? 30))),
   };
 }
 
-function createDefaultOrgConfig(orgId: string): PersistedCommercialConfig {
-  const isB2b = orgId.includes("gov");
+function createDefaultOrgConfig(orgId: string, billingMode?: "b2b" | "b2c"): PersistedCommercialConfig {
+  const isB2b = billingMode ? billingMode === "b2b" : orgId.includes("gov");
   return {
     tariff: createMeizhouCommercialTariff(
       isB2b ? 150 : 200,
@@ -179,15 +197,20 @@ function createDefaultOrgConfig(orgId: string): PersistedCommercialConfig {
   };
 }
 
-function loadAllOrgConfigs(): Map<string, PersistedCommercialConfig> {
-  const map = new Map<string, PersistedCommercialConfig>();
+function loadPersistedStore(): PersistedStoreData {
+  const byOrg = new Map<string, PersistedCommercialConfig>();
+  const customOrgs: Array<{ id: string; name: string }> = [];
+  const customAccounts: OpsUserAccount[] = [];
+  const provisionedChargers: ProvisionedCharger[] = [];
+
   try {
     const raw = readFileSync(CONFIG_FILE, "utf-8");
     const parsed = JSON.parse(raw) as Record<string, unknown>;
+
     if (parsed.byOrg && typeof parsed.byOrg === "object") {
       for (const [orgId, val] of Object.entries(parsed.byOrg as Record<string, PersistedCommercialConfig>)) {
         if (val?.tariff?.slots?.length === 48) {
-          map.set(orgId, {
+          byOrg.set(orgId, {
             tariff: val.tariff,
             rules: normalizeRules(val.rules),
             updatedAt: val.updatedAt ?? new Date().toISOString(),
@@ -196,26 +219,58 @@ function loadAllOrgConfigs(): Map<string, PersistedCommercialConfig> {
       }
     } else if (parsed.tariff) {
       const legacy = parsed as unknown as PersistedCommercialConfig;
-      map.set("default-org", {
+      byOrg.set("default-org", {
         tariff: legacy.tariff,
         rules: normalizeRules(legacy.rules),
         updatedAt: legacy.updatedAt ?? new Date().toISOString(),
       });
     }
+
+    if (Array.isArray(parsed.customOrgs)) {
+      for (const item of parsed.customOrgs as Array<{ id?: string; name?: string }>) {
+        if (item?.id && item?.name) customOrgs.push({ id: item.id, name: item.name });
+      }
+    }
+
+    if (Array.isArray(parsed.customAccounts)) {
+      for (const acc of parsed.customAccounts as OpsUserAccount[]) {
+        if (acc?.username && acc?.password && acc?.displayName) customAccounts.push(acc);
+      }
+    }
+
+    if (Array.isArray(parsed.provisionedChargers)) {
+      for (const cp of parsed.provisionedChargers as ProvisionedCharger[]) {
+        if (cp?.organizationId && cp?.chargePointId) provisionedChargers.push(cp);
+      }
+    }
   } catch {
     // fallback to defaults
   }
-  return map;
+
+  return { byOrg, customOrgs, customAccounts, provisionedChargers };
 }
 
-function saveAllOrgConfigs(map: Map<string, PersistedCommercialConfig>): void {
+function savePersistedStore(store: PersistedStoreData): void {
   try {
     mkdirSync(dirname(CONFIG_FILE), { recursive: true });
-    const byOrg: Record<string, PersistedCommercialConfig> = {};
-    for (const [k, v] of map.entries()) byOrg[k] = v;
-    writeFileSync(CONFIG_FILE, JSON.stringify({ byOrg }, null, 2), "utf-8");
+    const byOrgObj: Record<string, PersistedCommercialConfig> = {};
+    for (const [k, v] of store.byOrg.entries()) byOrgObj[k] = v;
+    writeFileSync(
+      CONFIG_FILE,
+      JSON.stringify(
+        {
+          byOrg: byOrgObj,
+          customOrgs: store.customOrgs,
+          customAccounts: store.customAccounts,
+          provisionedChargers: store.provisionedChargers,
+        },
+        null,
+        2
+      ),
+      "utf-8"
+    );
   } catch (err) {
-    console.error("[CommercialConfig] Failed to persist config:", err);
+    console.error("[CommercialConfig] Failed to persist store:", err);
   }
 }
 
@@ -235,7 +290,7 @@ export function mountCommercialRoutes(
   const authSessions = new Map<string, AuthSession>();
   const chargerAllocatedAmps = new Map<string, number>();
 
-  const orgConfigs = loadAllOrgConfigs();
+  const store = loadPersistedStore();
 
   function getAuthSession(c: Context): AuthSession | null {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
@@ -251,10 +306,10 @@ export function mountCommercialRoutes(
   }
 
   function getOrgConfig(orgId: string): PersistedCommercialConfig {
-    let cfg = orgConfigs.get(orgId);
+    let cfg = store.byOrg.get(orgId);
     if (!cfg) {
       cfg = createDefaultOrgConfig(orgId);
-      orgConfigs.set(orgId, cfg);
+      store.byOrg.set(orgId, cfg);
     }
     return cfg;
   }
@@ -262,6 +317,12 @@ export function mountCommercialRoutes(
   function listOrganizations(): Array<{ id: string; name: string }> {
     const known = new Map<string, string>();
     for (const item of PRESET_ORGS) known.set(item.id, item.name);
+    for (const item of store.customOrgs) known.set(item.id, item.name);
+    for (const cp of store.provisionedChargers) {
+      if (!known.has(cp.organizationId)) {
+        known.set(cp.organizationId, `${cp.organizationId} (已登记场站)`);
+      }
+    }
     for (const cp of repo.listChargers()) {
       if (!known.has(cp.organizationId)) {
         known.set(cp.organizationId, `${cp.organizationId} (自动发现场站)`);
@@ -274,7 +335,11 @@ export function mountCommercialRoutes(
     return listOrganizations().find((o) => o.id === orgId)?.name ?? orgId;
   }
 
-  // --- 动态负载均衡引擎（防跳闸） ---
+  function getAllAccounts(): OpsUserAccount[] {
+    return [...DEMO_ACCOUNTS, ...store.customAccounts];
+  }
+
+  // --- 动态负载均衡引擎（防跳闸，最低支持 6A / 1.5kW） ---
   async function rebalanceSiteLoad(orgId: string): Promise<{
     enabled: boolean;
     siteMaxPowerKw: number;
@@ -380,7 +445,7 @@ export function mountCommercialRoutes(
     stopTimers.set(order.outTradeNo, timer);
   }
 
-  // 1. 监听 session.started：绑定支付订单 + 触发动态负载均衡
+  // 1. 监听 session.started
   eventBus.subscribe("session.started", async (evt) => {
     const { transactionId, meterStartWh, externalRefId, connectorId } = evt.payload;
     const acc = createAccumulator(meterStartWh, new Date(evt.occurredAt));
@@ -455,7 +520,7 @@ export function mountCommercialRoutes(
     }
   });
 
-  // 3. 监听 session.stopped：最终核算 + 释放功率给其余充电桩
+  // 3. 监听 session.stopped
   eventBus.subscribe("session.stopped", (evt) => {
     const { transactionId, meterStopWh, stopReason } = evt.payload;
     void rebalanceSiteLoad(evt.organizationId);
@@ -519,7 +584,7 @@ export function mountCommercialRoutes(
 
   app.post("/api/ops/auth/login", async (c) => {
     const body = (await c.req.json()) as { username?: string; password?: string };
-    const account = DEMO_ACCOUNTS.find(
+    const account = getAllAccounts().find(
       (a) => a.username === (body.username ?? "").trim() && a.password === body.password
     );
     if (!account) {
@@ -555,18 +620,136 @@ export function mountCommercialRoutes(
     return c.json({ ok: true });
   });
 
-  // --- 商业运营后台页面（未登录自动跳 /ops/login） ---
   app.get("/ops", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.redirect("/ops/login");
     return c.html(renderOpsDashboardHtml());
   });
 
+  // ==================== 新建场站与新桩登记 API ====================
+  app.post("/api/ops/orgs", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅东山优能总控管理员可新建场站" }, 403);
+    }
+
+    const body = (await c.req.json()) as {
+      orgId?: string;
+      name?: string;
+      billingMode?: "b2b" | "b2c";
+      adminUsername?: string;
+      adminPassword?: string;
+    };
+
+    const orgId = (body.orgId ?? "").trim();
+    const name = (body.name ?? "").trim();
+    if (!/^[a-zA-Z0-9_-]{3,40}$/.test(orgId)) {
+      return c.json({ ok: false, error: "场站标识(orgId)仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
+    }
+    if (!name) {
+      return c.json({ ok: false, error: "请填写场站名称" }, 400);
+    }
+    if (listOrganizations().some((o) => o.id === orgId)) {
+      return c.json({ ok: false, error: `场站 ${orgId} 已存在` }, 409);
+    }
+
+    const adminUsername = (body.adminUsername ?? "").trim();
+    const adminPassword = (body.adminPassword ?? "123456").trim() || "123456";
+    if (adminUsername) {
+      if (getAllAccounts().some((a) => a.username === adminUsername)) {
+        return c.json({ ok: false, error: `甲方登录账号 ${adminUsername} 已被占用` }, 409);
+      }
+      store.customAccounts.push({
+        username: adminUsername,
+        password: adminPassword,
+        displayName: `${name} · 甲方管理员`,
+        role: "tenant_admin",
+        orgId,
+      });
+    }
+
+    store.customOrgs.push({ id: orgId, name });
+    store.byOrg.set(orgId, createDefaultOrgConfig(orgId, body.billingMode));
+    savePersistedStore(store);
+
+    return c.json({
+      ok: true,
+      org: { id: orgId, name },
+      createdAccount: adminUsername ? { username: adminUsername, password: adminPassword } : null,
+    });
+  });
+
+  app.post("/api/ops/chargers/register", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+
+    const body = (await c.req.json()) as {
+      orgId?: string;
+      chargePointId?: string;
+      spotLabel?: string;
+      model?: string;
+      ratedKw?: number;
+    };
+
+    const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    const chargePointId = (body.chargePointId ?? "").trim();
+    if (!/^[a-zA-Z0-9_-]{2,40}$/.test(chargePointId)) {
+      return c.json({ ok: false, error: "桩号/SN码仅支持 2-40 位字母、数字、下划线或短横线" }, 400);
+    }
+
+    const existingIdx = store.provisionedChargers.findIndex(
+      (cp) => cp.organizationId === orgId && cp.chargePointId === chargePointId
+    );
+    const existing = existingIdx >= 0 ? store.provisionedChargers[existingIdx] : undefined;
+
+    const record: ProvisionedCharger = {
+      organizationId: orgId,
+      chargePointId,
+      spotLabel: (body.spotLabel ?? "").trim() || "未指定车位",
+      model: (body.model ?? "").trim() || "DS-AC7K-3C",
+      ratedKw: Math.max(3.5, Number(body.ratedKw ?? 7) || 7),
+      accessSecret: existing?.accessSecret ?? `ds_${randomBytes(6).toString("hex")}`,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+
+    if (existingIdx >= 0) {
+      store.provisionedChargers[existingIdx] = record;
+    } else {
+      store.provisionedChargers.push(record);
+    }
+    savePersistedStore(store);
+
+    return c.json({ ok: true, charger: record });
+  });
+
+  app.post("/api/ops/chargers/delete", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+
+    const body = (await c.req.json()) as { orgId?: string; chargePointId?: string };
+    const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    const chargePointId = (body.chargePointId ?? "").trim();
+
+    const idx = store.provisionedChargers.findIndex(
+      (cp) => cp.organizationId === orgId && cp.chargePointId === chargePointId
+    );
+    if (idx >= 0) {
+      store.provisionedChargers.splice(idx, 1);
+      savePersistedStore(store);
+    }
+    return c.json({ ok: true });
+  });
+
   // ==================== 公开车主扫码 H5 路由 ====================
   app.get("/m/pay/:cpId", (c) => {
     const cpId = c.req.param("cpId");
     const orgId = c.req.query("orgId") ?? "default-org";
-    return c.html(renderMobilePayHtml({ orgId, siteName: getSiteName(orgId), cpId }));
+    const prov = store.provisionedChargers.find(
+      (p) => p.organizationId === orgId && p.chargePointId === cpId
+    );
+    const siteDisplay = prov ? `${getSiteName(orgId)} · ${prov.spotLabel}` : getSiteName(orgId);
+    return c.html(renderMobilePayHtml({ orgId, siteName: siteDisplay, cpId }));
   });
 
   app.get("/api/mobile/charger-state", (c) => {
@@ -667,14 +850,13 @@ export function mountCommercialRoutes(
       updatedAt: new Date().toISOString(),
     };
 
-    orgConfigs.set(orgId, nextCfg);
-    saveAllOrgConfigs(orgConfigs);
+    store.byOrg.set(orgId, nextCfg);
+    savePersistedStore(store);
     await rebalanceSiteLoad(orgId);
 
     return c.json({ ok: true, config: nextCfg });
   });
 
-  // --- 动态负载均衡参数快捷设置 ---
   app.post("/api/ops/load-balance", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -691,12 +873,11 @@ export function mountCommercialRoutes(
       loadBalanceEnabled: body.loadBalanceEnabled ?? cfg.rules.loadBalanceEnabled,
     });
     cfg.updatedAt = new Date().toISOString();
-    saveAllOrgConfigs(orgConfigs);
+    savePersistedStore(store);
     const state = await rebalanceSiteLoad(orgId);
     return c.json({ ok: true, loadBalance: state });
   });
 
-  // --- 远程急救：解锁枪口 / 软重启 ---
   app.post("/api/ops/charger/unlock", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -725,7 +906,6 @@ export function mountCommercialRoutes(
     }
   });
 
-  // --- 员工分卡报表 & 月度利润分账单 API ---
   app.get("/api/ops/reports", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -827,7 +1007,6 @@ export function mountCommercialRoutes(
     });
   });
 
-  // --- 导出员工分卡用电 CSV ---
   app.get("/api/ops/reports/employees.csv", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.text("Unauthorized", 401);
@@ -859,7 +1038,7 @@ export function mountCommercialRoutes(
     return c.body(lines.join("\n"));
   });
 
-  // ==================== 运营总览 API（需登录 + 租户强隔离） ====================
+  // ==================== 运营总览 API ====================
   app.get("/api/ops/overview", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -869,22 +1048,67 @@ export function mountCommercialRoutes(
     const simulatedExtraKwh = Number(c.req.query("extraKwh") ?? 0);
 
     const cfg = getOrgConfig(orgId);
-    const rawChargers = repo.listChargers(orgId);
+    const liveChargers = repo.listChargers(orgId);
     const sessions = repo.listSessions(orgId);
     const idTags = repo.listIdTags(orgId);
 
     const activeCpSet = new Set(sessions.filter((s) => !s.stoppedAt).map((s) => s.chargePointId));
-    const chargers = rawChargers.map((cp) => {
+    const provList = store.provisionedChargers.filter((p) => p.organizationId === orgId);
+    const provMap = new Map(provList.map((p) => [p.chargePointId, p]));
+    const liveMap = new Map(liveChargers.map((cp) => [cp.chargePointId, cp]));
+
+    const mergedChargers: Array<{
+      organizationId: string;
+      chargePointId: string;
+      online: boolean;
+      provisionStatus: "ACTIVE" | "PENDING" | "AUTO_DISCOVERED";
+      spotLabel: string;
+      model: string;
+      ratedKw: number;
+      accessSecret: string;
+      allocatedAmps: number;
+      livePowerKw: number;
+      connectors: Record<number, { status: string }>;
+    }> = [];
+
+    for (const cp of liveChargers) {
+      const prov = provMap.get(cp.chargePointId);
       const allocatedAmps = chargerAllocatedAmps.get(`${orgId}::${cp.chargePointId}`) ?? 32;
       const isCharging = cp.online && activeCpSet.has(cp.chargePointId);
-      return {
-        ...cp,
+      mergedChargers.push({
+        organizationId: cp.organizationId,
+        chargePointId: cp.chargePointId,
+        online: cp.online,
+        provisionStatus: prov ? "ACTIVE" : "AUTO_DISCOVERED",
+        spotLabel: prov?.spotLabel ?? "自动发现车位",
+        model: prov?.model ?? cp.model ?? "DS-AC7K-3C",
+        ratedKw: prov?.ratedKw ?? 7,
+        accessSecret: prov?.accessSecret ?? "dev-open-mode",
         allocatedAmps,
         livePowerKw: isCharging ? Number(((allocatedAmps * 220) / 1000).toFixed(1)) : 0,
-      };
-    });
+        connectors: cp.connectors ?? { 1: { status: "Unknown" } },
+      });
+    }
 
-    const activeChargingChargers = chargers.filter((cp) => cp.livePowerKw > 0);
+    for (const prov of provList) {
+      if (!liveMap.has(prov.chargePointId)) {
+        mergedChargers.push({
+          organizationId: prov.organizationId,
+          chargePointId: prov.chargePointId,
+          online: false,
+          provisionStatus: "PENDING",
+          spotLabel: prov.spotLabel,
+          model: prov.model,
+          ratedKw: prov.ratedKw,
+          accessSecret: prov.accessSecret,
+          allocatedAmps: 32,
+          livePowerKw: 0,
+          connectors: { 1: { status: "Pending" } },
+        });
+      }
+    }
+
+    const activeChargingChargers = mergedChargers.filter((cp) => cp.livePowerKw > 0);
     const estimatedTotalKw = Number(
       activeChargingChargers.reduce((sum, cp) => sum + cp.livePowerKw, 0).toFixed(1)
     );
@@ -967,7 +1191,7 @@ export function mountCommercialRoutes(
         estimatedTotalKw,
         throttled: cfg.rules.loadBalanceEnabled && activeChargingChargers.length > 0 && targetAmps < 32,
       },
-      chargers,
+      chargers: mergedChargers,
       sessions: sessions.slice(0, 20),
       orders: orgOrders,
       refunds: orgRefunds,
@@ -977,7 +1201,7 @@ export function mountCommercialRoutes(
     });
   });
 
-  // --- 微信 JSAPI 扫码预付启动（公开给车主 H5 与已登录后台共用） ---
+  // --- 微信 JSAPI 扫码预付启动 ---
   app.post("/api/ops/pay/prepay", async (c) => {
     const body = (await c.req.json()) as {
       organizationId?: string;
@@ -1047,7 +1271,6 @@ export function mountCommercialRoutes(
     }
   });
 
-  // --- 手动结束充电（公开给车主 H5 与后台共用） ---
   app.post("/api/ops/pay/stop", async (c) => {
     const body = (await c.req.json()) as { outTradeNo: string };
     const order = orders.get(body.outTradeNo);
@@ -1069,7 +1292,6 @@ export function mountCommercialRoutes(
     return c.json({ ok: true, order });
   });
 
-  // --- 幽灵订单 / 会话强结（需登录） ---
   app.post("/api/ops/pay/force-close", async (c) => {
     const auth = getAuthSession(c);
     if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -1146,7 +1368,6 @@ export function mountCommercialRoutes(
     return c.json({ ok: true, order, transactionId: txId });
   });
 
-  // --- 零成本 RFID 录入/认领（需登录） ---
   app.post("/api/ops/rfid/add", async (c) => {
     const auth = getAuthSession(c);
     if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);

@@ -315,6 +315,348 @@
         "hostSharePct": 30
       },
       "updatedAt": "2026-12-05T23:50:06.982Z"
+    },
+    "meizhou-g": {
+      "tariff": {
+        "tariffId": "tariff-meizhou-default",
+        "version": 1,
+        "name": "梅州单位内部48时段(B2B托管)",
+        "timezoneOffsetMinutes": 480,
+        "slots": [
+          {
+            "slot": 0,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 1,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 2,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 3,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 4,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 5,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 6,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 7,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 8,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 9,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 10,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 11,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 12,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 13,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 14,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 15,
+            "period": "valley",
+            "elecPriceLi": 317,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 16,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 17,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 18,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 19,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 20,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 21,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 22,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 23,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 24,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 25,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 26,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 27,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 28,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 29,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 30,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 31,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 32,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 33,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 34,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 35,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 36,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 37,
+            "period": "peak",
+            "elecPriceLi": 1088,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 38,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 39,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 40,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 41,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 42,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 43,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 44,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 45,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 46,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          },
+          {
+            "slot": 47,
+            "period": "flat",
+            "elecPriceLi": 679,
+            "svcPriceLi": 150
+          }
+        ],
+        "timeStepSec": 0,
+        "timeStepPriceLi": 0,
+        "idleGraceSec": 1800,
+        "idlePricePerMinLi": 0,
+        "idleCapFen": 2000,
+        "idleFreeStartHour": 22,
+        "idleFreeEndHour": 8,
+        "flatFeeFen": 0
+      },
+      "rules": {
+        "safetyBufferFen": 300,
+        "minFeePerChargerFen": 5000,
+        "b2bUnitRateLi": 150,
+        "siteMaxPowerKw": 8,
+        "loadBalanceEnabled": true,
+        "wxFeeRateBp": 60,
+        "hostSharePct": 30
+      },
+      "updatedAt": "2026-12-06T00:16:58.372Z"
     }
-  }
+  },
+  "customOrgs": [
+    {
+      "id": "meizhou-g",
+      "name": "梅州经开区工"
+    }
+  ],
+  "customAccounts": [
+    {
+      "username": "test1",
+      "password": "123456",
+      "displayName": "梅州经开区工 · 甲方管理员",
+      "role": "tenant_admin",
+      "orgId": "meizhou-g"
+    }
+  ],
+  "provisionedChargers": [
+    {
+      "organizationId": "meizhou-g",
+      "chargePointId": "MZ-PARK-001",
+      "spotLabel": "B1层 08号车位",
+      "model": "DS-AC7K-3C",
+      "ratedKw": 7,
+      "accessSecret": "ds_4ce6488f9807",
+      "createdAt": "2026-12-06T00:04:37.483Z"
+    }
+  ]
 }
