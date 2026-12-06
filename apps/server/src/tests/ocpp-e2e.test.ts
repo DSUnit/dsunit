@@ -29,9 +29,9 @@ class VirtualCharger {
   readonly serverCalls: Array<{ action: string; payload: JsonRecord }> = [];
   readonly ready: Promise<void>;
 
-  constructor(baseUrl: string, chargePointId: string) {
+  constructor(baseUrl: string, chargePointId: string, targetOrgId = organizationId) {
     const url = new URL(
-      `/ocpp/1.6/${organizationId}/${chargePointId}`,
+      `/ocpp/1.6/${targetOrgId}/${chargePointId}`,
       baseUrl.replace(/^http/, "ws")
     );
     this.ws = new WebSocket(url, "ocpp1.6");
@@ -1089,6 +1089,122 @@ describe("OCPP 1.6J end-to-end flows", () => {
     const rows = (await response.text()).split("\n").slice(1);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((row) => row.split(",")[1] === '"default-org"')).toBe(true);
+  });
+
+  it("supports admin all-sites overview, test remote-start, and connection-params with strict RBAC", async () => {
+    const tenantLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "pilot_mz", password: "123456" }),
+    });
+    expect(tenantLogin.ok).toBe(true);
+    const tenantCookie = tenantLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    // Non-admin cannot access all-sites aggregated overview or billing summary
+    const tenantAllSites = await fetch(`${baseUrl}/api/ops/overview?orgId=all`, {
+      headers: { cookie: tenantCookie },
+    });
+    expect(tenantAllSites.status).toBe(403);
+
+    const tenantAllReports = await fetch(`${baseUrl}/api/ops/reports?orgId=all`, {
+      headers: { cookie: tenantCookie },
+    });
+    expect(tenantAllReports.status).toBe(403);
+
+    const adminAllReports = await requestJson("/api/ops/reports?orgId=all");
+    expect(adminAllReports.orgId).toBe("all");
+    expect(Array.isArray(adminAllReports.sites)).toBe(true);
+    expect((adminAllReports.sites as Array<JsonRecord>).length).toBeGreaterThanOrEqual(2);
+
+    const cpSiteA = "CP-ALL-SITE-A";
+    const cpSiteB = "CP-ALL-SITE-B";
+    const chargerA = new VirtualCharger(baseUrl, cpSiteA, "default-org");
+    const chargerB = new VirtualCharger(baseUrl, cpSiteB, "meizhou-gov-01");
+    try {
+      await chargerA.connect();
+      await chargerB.connect();
+
+      // Admin all-sites overview aggregates chargers across organizations with siteName
+      const allOverview = await requestJson("/api/ops/overview?orgId=all");
+      expect(allOverview.orgId).toBe("all");
+      expect(allOverview.siteName).toBe("全部场站（平台总视图）");
+      const allChargers = allOverview.chargers as Array<JsonRecord>;
+      const foundA = allChargers.find(
+        (item) => item.organizationId === "default-org" && item.chargePointId === cpSiteA
+      );
+      const foundB = allChargers.find(
+        (item) => item.organizationId === "meizhou-gov-01" && item.chargePointId === cpSiteB
+      );
+      expect(foundA).toBeDefined();
+      expect(foundB).toBeDefined();
+      expect(typeof foundA?.siteName).toBe("string");
+      expect(typeof foundB?.siteName).toBe("string");
+      expect(foundA?.siteName).not.toBe(foundB?.siteName);
+
+      // Non-admin blocked from connection-params and remote-start (403)
+      const tenantParams = await fetch(
+        `${baseUrl}/api/ops/charger/connection-params?orgId=default-org&chargePointId=${cpSiteA}`,
+        { headers: { cookie: tenantCookie } }
+      );
+      expect(tenantParams.status).toBe(403);
+
+      const tenantRemoteStart = await fetch(`${baseUrl}/api/ops/charger/remote-start`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: tenantCookie },
+        body: JSON.stringify({ orgId: "default-org", chargePointId: cpSiteA }),
+      });
+      expect(tenantRemoteStart.status).toBe(403);
+
+      // Reject orgId="all" on single-charger endpoints (400)
+      const allParamsRes = await fetch(
+        `${baseUrl}/api/ops/charger/connection-params?orgId=all&chargePointId=${cpSiteA}`,
+        { headers: { cookie: authCookie } }
+      );
+      expect(allParamsRes.status).toBe(400);
+
+      const allRemoteStartRes = await fetch(`${baseUrl}/api/ops/charger/remote-start`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: authCookie },
+        body: JSON.stringify({ orgId: "all", chargePointId: cpSiteA }),
+      });
+      expect(allRemoteStartRes.status).toBe(400);
+
+      // Admin connection-params succeeds for cross-site charger with real organizationId
+      const adminParams = await requestJson(
+        `/api/ops/charger/connection-params?orgId=meizhou-gov-01&chargePointId=${cpSiteB}`
+      );
+      expect(adminParams).toMatchObject({
+        ok: true,
+        organizationId: "meizhou-gov-01",
+        chargePointId: cpSiteB,
+        ocppPath: `/ocpp/1.6/meizhou-gov-01/${cpSiteB}`,
+        payPath: `/m/pay/${cpSiteB}?orgId=meizhou-gov-01`,
+      });
+      expect(typeof adminParams.accessSecret).toBe("string");
+
+      // Admin test remote-start succeeds on online idle charger with platform test idTag
+      const remoteStartResult = await requestJson("/api/ops/charger/remote-start", {
+        orgId: "meizhou-gov-01",
+        chargePointId: cpSiteB,
+        connectorId: 1,
+      });
+      expect(remoteStartResult).toMatchObject({
+        ok: true,
+        status: "Accepted",
+        idTag: "DSUNIT-ADMIN-TEST",
+        source: "platform_admin_test",
+      });
+      expect(
+        chargerB.serverCalls.some(
+          (call) =>
+            call.action === "RemoteStartTransaction" &&
+            call.payload.idTag === "DSUNIT-ADMIN-TEST"
+        )
+      ).toBe(true);
+    } finally {
+      await chargerA.close();
+      await chargerB.close();
+    }
   });
 });
 

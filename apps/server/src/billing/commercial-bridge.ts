@@ -1109,6 +1109,9 @@ export function mountCommercialRoutes(
     };
 
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "请选择具体场站后再登记设备" }, 400);
+    }
     const chargePointId = (body.chargePointId ?? "").trim();
     if (!/^[a-zA-Z0-9_-]{2,40}$/.test(chargePointId)) {
       return c.json({ ok: false, error: "桩号/SN码仅支持 2-40 位字母、数字、下划线或短横线" }, 400);
@@ -1145,6 +1148,9 @@ export function mountCommercialRoutes(
 
     const body = (await c.req.json()) as { orgId?: string; chargePointId?: string };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "必须指定具体场站 ID" }, 400);
+    }
     const chargePointId = (body.chargePointId ?? "").trim();
 
     const idx = store.provisionedChargers.findIndex(
@@ -1397,6 +1403,9 @@ export function mountCommercialRoutes(
       loadBalanceEnabled?: boolean;
     };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "请切换至具体场站后再调整负载均衡参数" }, 400);
+    }
     const cfg = getOrgConfig(orgId);
     cfg.rules = normalizeRules({
       ...cfg.rules,
@@ -1414,6 +1423,7 @@ export function mountCommercialRoutes(
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const body = (await c.req.json()) as { orgId?: string; chargePointId: string; connectorId?: number };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") return c.json({ ok: false, error: "Valid orgId is required" }, 400);
     try {
       const response = await gateway.sendCommand(orgId, body.chargePointId, "UnlockConnector", {
         connectorId: body.connectorId ?? 1,
@@ -1429,6 +1439,7 @@ export function mountCommercialRoutes(
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const body = (await c.req.json()) as { orgId?: string; chargePointId: string };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") return c.json({ ok: false, error: "Valid orgId is required" }, 400);
     try {
       const response = await gateway.sendCommand(orgId, body.chargePointId, "Reset", { type: "Soft" });
       return c.json({ ok: true, response });
@@ -1437,11 +1448,108 @@ export function mountCommercialRoutes(
     }
   });
 
+  app.post("/api/ops/charger/remote-start", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可执行测试远程启动" }, 403);
+    }
+    const body = (await c.req.json()) as { orgId?: string; chargePointId?: string; connectorId?: number };
+    const orgId = (body.orgId ?? "").trim();
+    const chargePointId = (body.chargePointId ?? "").trim();
+    if (!orgId || orgId === "all") {
+      return c.json({ ok: false, error: "必须提供具体的场站租户 ID（orgId）" }, 400);
+    }
+    if (!chargePointId) {
+      return c.json({ ok: false, error: "chargePointId is required" }, 400);
+    }
+    const charger = repo.getCharger(orgId, chargePointId);
+    if (!charger || !charger.online) {
+      return c.json({ ok: false, status: "Offline", error: "充电桩当前离线，无法下发测试远程启动" }, 409);
+    }
+    const activeSession = repo
+      .listSessions(orgId)
+      .find((item) => item.chargePointId === chargePointId && !item.stoppedAt);
+    const connectorCharging = Object.values(charger.connectors ?? {}).some(
+      (connector) => connector.status === "Charging"
+    );
+    if (activeSession || connectorCharging) {
+      return c.json({ ok: false, status: "Charging", error: "充电桩当前正在充电中，请先结束当前会话" }, 409);
+    }
+    const testIdTag = "DSUNIT-ADMIN-TEST";
+    const connectorId = Math.max(1, Number(body.connectorId ?? 1) || 1);
+    try {
+      const response = await gateway.remoteStart({
+        organizationId: orgId,
+        chargePointId,
+        connectorId,
+        idTag: testIdTag,
+        triggerSource: "cpo_ui",
+        externalRefId: `admin-test-${Date.now()}`,
+      });
+      const status = String(response?.status ?? "Unknown");
+      return c.json({
+        ok: true,
+        status,
+        response,
+        idTag: testIdTag,
+        source: "platform_admin_test",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Remote start failed";
+      const isTimeout = /timeout|timed out/i.test(message);
+      return c.json(
+        {
+          ok: false,
+          status: isTimeout ? "Timeout" : "Failed",
+          error: isTimeout ? "下发远程启动超时，请检查设备心跳与网络连接" : message,
+        },
+        isTimeout ? 504 : 400
+      );
+    }
+  });
+
+  app.get("/api/ops/charger/connection-params", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可查看设备连接参数" }, 403);
+    }
+    const orgId = (c.req.query("orgId") ?? "").trim();
+    const chargePointId = (c.req.query("chargePointId") ?? "").trim();
+    if (!orgId || orgId === "all") {
+      return c.json({ ok: false, error: "必须提供具体的场站租户 ID（orgId）" }, 400);
+    }
+    if (!chargePointId) {
+      return c.json({ ok: false, error: "chargePointId is required" }, 400);
+    }
+    const live = repo.getCharger(orgId, chargePointId);
+    const prov = store.provisionedChargers.find(
+      (item) => item.organizationId === orgId && item.chargePointId === chargePointId
+    );
+    if (!live && !prov) {
+      return c.json({ ok: false, error: "未找到该充电桩" }, 404);
+    }
+    return c.json({
+      ok: true,
+      organizationId: orgId,
+      siteName: getSiteName(orgId),
+      chargePointId,
+      spotLabel: prov?.spotLabel ?? "自动发现车位",
+      model: prov?.model ?? live?.model ?? "DS-AC7K-3C",
+      ratedKw: prov?.ratedKw ?? 7,
+      accessSecret: prov?.accessSecret ?? "dev-open-mode",
+      ocppPath: `/ocpp/1.6/${encodeURIComponent(orgId)}/${encodeURIComponent(chargePointId)}`,
+      payPath: `/m/pay/${encodeURIComponent(chargePointId)}?orgId=${encodeURIComponent(orgId)}`,
+    });
+  });
+
   app.post("/api/ops/charger/remote-stop", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const body = (await c.req.json()) as { orgId?: string; chargePointId?: string };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") return c.json({ ok: false, error: "Valid orgId is required" }, 400);
     const chargePointId = body.chargePointId?.trim();
     if (!chargePointId) return c.json({ ok: false, error: "chargePointId is required" }, 400);
     const activeSession = repo
@@ -1489,7 +1597,117 @@ export function mountCommercialRoutes(
   app.get("/api/ops/reports", (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const orgId = resolveAuthorizedOrgId(session, c.req.query("orgId"));
+    const requestedOrg = c.req.query("orgId")?.trim();
+    if (requestedOrg === "all" && session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可查看全平台分站营收汇总" }, 403);
+    }
+
+    if (requestedOrg === "all" && session.role === "super_admin") {
+      const organizations = listOrganizations();
+      const sites = organizations.map((org) => {
+        const siteCfg = getOrgConfig(org.id);
+        const siteSessions = repo.listSessions(org.id);
+        const siteLiveChargers = repo.listChargers(org.id);
+        const siteProvChargers = store.provisionedChargers.filter(
+          (item) => item.organizationId === org.id
+        );
+        const managedCpIds = new Set<string>([
+          ...siteLiveChargers.map((item) => item.chargePointId),
+          ...siteProvChargers.map((item) => item.chargePointId),
+        ]);
+        const managedChargerCount = managedCpIds.size;
+
+        let rfidTotalWh = 0;
+        let scanTotalWh = 0;
+        for (const s of siteSessions) {
+          const wh = Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh);
+          if (s.triggerSource === "rfid") rfidTotalWh += wh;
+          else scanTotalWh += wh;
+        }
+
+        const siteOrders = Array.from(orders.values()).filter(
+          (order) => order.organizationId === org.id
+        );
+        let b2cElecFen = 0;
+        let b2cSvcFen = 0;
+        let b2cActualFen = 0;
+        let b2cRefundFen = 0;
+        for (const order of siteOrders) {
+          b2cElecFen += order.elecFeeFen;
+          b2cSvcFen += order.svcFeeFen;
+          b2cActualFen += order.actualFen;
+          b2cRefundFen += order.refundFen;
+        }
+
+        const wxFeeFen = Math.round((b2cActualFen * siteCfg.rules.wxFeeRateBp) / 10000);
+        const netSvcAfterWxFen = Math.max(0, b2cSvcFen - wxFeeFen);
+        const hostShareFen = Math.round((netSvcAfterWxFen * siteCfg.rules.hostSharePct) / 100);
+        const dsunitNetFen = netSvcAfterWxFen - hostShareFen;
+        const b2bSettlement = calculateMonthlySiteSettlement({
+          chargerCount: Math.max(1, managedChargerCount),
+          totalEnergyWh: rfidTotalWh + scanTotalWh,
+          minFeePerChargerFen: siteCfg.rules.minFeePerChargerFen,
+          unitRateLi: siteCfg.rules.b2bUnitRateLi,
+        });
+
+        return {
+          orgId: org.id,
+          siteName: org.name,
+          chargerCount: managedChargerCount,
+          finance: {
+            rfidTotalKwh: Number((rfidTotalWh / 1000).toFixed(2)),
+            scanTotalKwh: Number((scanTotalWh / 1000).toFixed(2)),
+            b2cOrderCount: siteOrders.length,
+            b2cActualFen,
+            b2cElecFen,
+            b2cSvcFen,
+            b2cRefundFen,
+            wxFeeRateBp: siteCfg.rules.wxFeeRateBp,
+            wxFeeFen,
+            hostSharePct: siteCfg.rules.hostSharePct,
+            hostShareFen,
+            dsunitNetFen,
+            b2bSettlement,
+          },
+        };
+      });
+
+      const totals = sites.reduce(
+        (acc, site) => {
+          acc.chargerCount += site.chargerCount;
+          acc.totalKwh = Number(
+            (acc.totalKwh + site.finance.rfidTotalKwh + site.finance.scanTotalKwh).toFixed(2)
+          );
+          acc.b2cOrderCount += site.finance.b2cOrderCount;
+          acc.b2cActualFen += site.finance.b2cActualFen;
+          acc.b2cSvcFen += site.finance.b2cSvcFen;
+          acc.hostShareFen += site.finance.hostShareFen;
+          acc.dsunitNetFen += site.finance.dsunitNetFen;
+          acc.b2bPayableFen += site.finance.b2bSettlement.payableFen;
+          return acc;
+        },
+        {
+          chargerCount: 0,
+          totalKwh: 0,
+          b2cOrderCount: 0,
+          b2cActualFen: 0,
+          b2cSvcFen: 0,
+          hostShareFen: 0,
+          dsunitNetFen: 0,
+          b2bPayableFen: 0,
+        }
+      );
+
+      return c.json({
+        orgId: "all",
+        siteName: "全部场站（平台总视图）",
+        generatedAt: new Date().toISOString(),
+        sites,
+        totals,
+      });
+    }
+
+    const orgId = resolveAuthorizedOrgId(session, requestedOrg);
     const chargerCountParam = Number(c.req.query("chargerCount") ?? 10);
     const simulatedExtraKwh = Number(c.req.query("extraKwh") ?? 0);
 
@@ -1711,22 +1929,43 @@ export function mountCommercialRoutes(
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
 
-    const orgId = resolveAuthorizedOrgId(session, c.req.query("orgId"));
+    const requestedOrg = c.req.query("orgId")?.trim();
+    if (requestedOrg === "all" && session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可访问全平台汇总视图" }, 403);
+    }
+
+    const isAllSites = session.role === "super_admin" && requestedOrg === "all";
+    const orgId = isAllSites ? "all" : resolveAuthorizedOrgId(session, requestedOrg);
     const chargerCountParam = Number(c.req.query("chargerCount") ?? 10);
     const simulatedExtraKwh = Number(c.req.query("extraKwh") ?? 0);
 
-    const cfg = getOrgConfig(orgId);
-    const liveChargers = repo.listChargers(orgId);
-    const sessions = repo.listSessions(orgId);
-    const idTags = repo.listIdTags(orgId);
+    const allOrganizations = listOrganizations();
+    const orgNameById = new Map(allOrganizations.map((item) => [item.id, item.name]));
+    const cfg = getOrgConfig(isAllSites ? "default-org" : orgId);
+    const liveChargers = isAllSites ? repo.listChargers() : repo.listChargers(orgId);
+    const sessions = isAllSites ? repo.listSessions() : repo.listSessions(orgId);
+    const idTags = isAllSites
+      ? allOrganizations.flatMap((org) => repo.listIdTags(org.id))
+      : repo.listIdTags(orgId);
 
-    const activeCpSet = new Set(sessions.filter((s) => !s.stoppedAt).map((s) => s.chargePointId));
-    const provList = store.provisionedChargers.filter((p) => p.organizationId === orgId);
-    const provMap = new Map(provList.map((p) => [p.chargePointId, p]));
-    const liveMap = new Map(liveChargers.map((cp) => [cp.chargePointId, cp]));
+    const activeCpSet = new Set(
+      sessions
+        .filter((s) => !s.stoppedAt)
+        .map((s) => `${s.organizationId}::${s.chargePointId}`)
+    );
+    const provList = isAllSites
+      ? store.provisionedChargers
+      : store.provisionedChargers.filter((p) => p.organizationId === orgId);
+    const provMap = new Map(
+      provList.map((p) => [`${p.organizationId}::${p.chargePointId}`, p])
+    );
+    const liveMap = new Map(
+      liveChargers.map((cp) => [`${cp.organizationId}::${cp.chargePointId}`, cp])
+    );
 
     const mergedChargers: Array<{
       organizationId: string;
+      siteName: string;
       chargePointId: string;
       online: boolean;
       provisionStatus: "ACTIVE" | "PENDING" | "AUTO_DISCOVERED";
@@ -1740,11 +1979,13 @@ export function mountCommercialRoutes(
     }> = [];
 
     for (const cp of liveChargers) {
-      const prov = provMap.get(cp.chargePointId);
-      const allocatedAmps = chargerAllocatedAmps.get(`${orgId}::${cp.chargePointId}`) ?? 32;
-      const isCharging = cp.online && activeCpSet.has(cp.chargePointId);
+      const key = `${cp.organizationId}::${cp.chargePointId}`;
+      const prov = provMap.get(key);
+      const allocatedAmps = chargerAllocatedAmps.get(key) ?? 32;
+      const isCharging = cp.online && activeCpSet.has(key);
       mergedChargers.push({
         organizationId: cp.organizationId,
+        siteName: orgNameById.get(cp.organizationId) ?? getSiteName(cp.organizationId),
         chargePointId: cp.chargePointId,
         online: cp.online,
         provisionStatus: prov ? "ACTIVE" : "AUTO_DISCOVERED",
@@ -1759,9 +2000,11 @@ export function mountCommercialRoutes(
     }
 
     for (const prov of provList) {
-      if (!liveMap.has(prov.chargePointId)) {
+      const key = `${prov.organizationId}::${prov.chargePointId}`;
+      if (!liveMap.has(key)) {
         mergedChargers.push({
           organizationId: prov.organizationId,
+          siteName: orgNameById.get(prov.organizationId) ?? getSiteName(prov.organizationId),
           chargePointId: prov.chargePointId,
           online: false,
           provisionStatus: "PENDING",
@@ -1782,21 +2025,25 @@ export function mountCommercialRoutes(
     );
     const targetAmps = activeChargingChargers[0]?.allocatedAmps ?? 32;
 
-    const knownTagSet = new Set(idTags.map((t) => t.tagId.toUpperCase()));
-    const traces = repo.listTraces(orgId, undefined, 200);
+    const knownTagSet = new Set(idTags.map((t) => `${t.organizationId}::${t.tagId.toUpperCase()}`));
+    const traces = isAllSites
+      ? repo.listTraces(undefined, undefined, 200)
+      : repo.listTraces(orgId, undefined, 200);
     const unrecognizedMap = new Map<
       string,
-      { idTag: string; chargePointId: string; lastSeenAt: string; count: number }
+      { organizationId: string; idTag: string; chargePointId: string; lastSeenAt: string; count: number }
     >();
     for (const tr of traces) {
       if (tr.direction === "inbound" && tr.action === "Authorize" && tr.payload && typeof tr.payload === "object") {
         const rawTag = String((tr.payload as Record<string, unknown>).idTag ?? "").toUpperCase();
-        if (rawTag && !knownTagSet.has(rawTag)) {
-          const existing = unrecognizedMap.get(rawTag);
+        const tagKey = `${tr.organizationId}::${rawTag}`;
+        if (rawTag && !knownTagSet.has(tagKey)) {
+          const existing = unrecognizedMap.get(tagKey);
           if (existing) {
             existing.count += 1;
           } else {
-            unrecognizedMap.set(rawTag, {
+            unrecognizedMap.set(tagKey, {
+              organizationId: tr.organizationId,
               idTag: rawTag,
               chargePointId: tr.chargePointId,
               lastSeenAt: tr.timestamp,
@@ -1835,7 +2082,11 @@ export function mountCommercialRoutes(
     );
     const ordersByTransaction = new Map(
       Array.from(orders.values())
-        .filter((order) => order.organizationId === orgId && order.ocppTransactionId !== undefined)
+        .filter(
+          (order) =>
+            (isAllSites || order.organizationId === orgId) &&
+            order.ocppTransactionId !== undefined
+        )
         .map((order) => [order.ocppTransactionId!, order])
     );
     const monthlyRevenueFen = monthSessions.reduce((sum, session) => {
@@ -1872,10 +2123,10 @@ export function mountCommercialRoutes(
     const currentRule = cfg.tariff.slots[nowSlot];
 
     const orgOrders = Array.from(orders.values())
-      .filter((o) => o.organizationId === orgId)
+      .filter((o) => isAllSites || o.organizationId === orgId)
       .reverse();
     const orgRefunds = Array.from(refunds.values())
-      .filter((r) => r.organizationId === orgId)
+      .filter((r) => isAllSites || r.organizationId === orgId)
       .reverse();
     const todayRevenueFen = orgOrders.reduce((sum, order) => {
       const recognizedAt = Date.parse(order.stoppedAt ?? order.createdAt);
@@ -1886,8 +2137,14 @@ export function mountCommercialRoutes(
 
     const visibleOrgs =
       session.role === "super_admin"
-        ? listOrganizations()
+        ? allOrganizations
         : [{ id: orgId, name: getSiteName(orgId) }];
+    const siteMaxPowerKw = isAllSites
+      ? allOrganizations.reduce(
+          (sum, org) => sum + getOrgConfig(org.id).rules.siteMaxPowerKw,
+          0
+        )
+      : cfg.rules.siteMaxPowerKw;
 
     return c.json({
       now: new Date().toISOString(),
@@ -1898,7 +2155,7 @@ export function mountCommercialRoutes(
         orgId: session.orgId ?? null,
       },
       orgId,
-      siteName: getSiteName(orgId),
+      siteName: isAllSites ? "全部场站（平台总视图）" : getSiteName(orgId),
       organizations: visibleOrgs,
       currentSlot: currentRule,
       tariffMeta: {
@@ -1909,7 +2166,7 @@ export function mountCommercialRoutes(
       rules: cfg.rules,
       loadBalance: {
         enabled: cfg.rules.loadBalanceEnabled,
-        siteMaxPowerKw: cfg.rules.siteMaxPowerKw,
+        siteMaxPowerKw,
         activeChargerCount: activeChargingChargers.length,
         targetAmpsPerCharger: targetAmps,
         estimatedTotalKw,
