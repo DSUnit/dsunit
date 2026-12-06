@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:e2e": "vitest run apps/server/src/tests/ocpp-e2e.test.ts",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
     "clean": "pnpm -r clean"

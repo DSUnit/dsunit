@@ -1,0 +1,470 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
+
+const organizationId = "default-org";
+const rootDir = resolve(fileURLToPath(new URL("../../../../", import.meta.url)));
+const serverDir = join(rootDir, "apps/server");
+
+type JsonRecord = Record<string, unknown>;
+
+interface PendingCall {
+  resolve: (payload: JsonRecord) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
+class VirtualCharger {
+  private readonly ws: WebSocket;
+  private readonly pendingCalls = new Map<string, PendingCall>();
+  private nextTransactionId: number | undefined;
+  private meterWh = 100_000;
+  private backgroundError: Error | undefined;
+  readonly serverCalls: Array<{ action: string; payload: JsonRecord }> = [];
+  readonly ready: Promise<void>;
+
+  constructor(baseUrl: string, chargePointId: string) {
+    const url = new URL(
+      `/ocpp/1.6/${organizationId}/${chargePointId}`,
+      baseUrl.replace(/^http/, "ws")
+    );
+    this.ws = new WebSocket(url, "ocpp1.6");
+    this.ws.on("message", (raw) => {
+      void this.handleFrame(raw.toString()).catch((error: unknown) => {
+        this.backgroundError = error instanceof Error ? error : new Error(String(error));
+      });
+    });
+    this.ws.on("error", (error) => {
+      this.backgroundError = error;
+      for (const pending of this.pendingCalls.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(error);
+      }
+      this.pendingCalls.clear();
+    });
+    this.ready = new Promise<void>((resolve, reject) => {
+      this.ws.once("open", () => resolve());
+      this.ws.once("error", reject);
+    });
+  }
+
+  async connect(): Promise<void> {
+    await this.ready;
+    const result = await this.call("BootNotification", {
+      chargePointVendor: "DSUnit E2E",
+      chargePointModel: "Virtual Charger",
+      firmwareVersion: "1.0",
+    });
+    expect(result.status).toBe("Accepted");
+  }
+
+  async authorize(idTag: string): Promise<JsonRecord> {
+    return this.call("Authorize", { idTag });
+  }
+
+  async startCharging(idTag: string): Promise<number> {
+    const authorization = await this.authorize(idTag);
+    expect((authorization.idTagInfo as JsonRecord | undefined)?.status).toBe("Accepted");
+
+    await this.call("StatusNotification", {
+      connectorId: 1,
+      errorCode: "NoError",
+      status: "Charging",
+      timestamp: new Date().toISOString(),
+    });
+    const result = await this.call("StartTransaction", {
+      connectorId: 1,
+      idTag,
+      meterStart: this.meterWh,
+      timestamp: new Date().toISOString(),
+    });
+    expect((result.idTagInfo as JsonRecord | undefined)?.status).toBe("Accepted");
+    if (typeof result.transactionId !== "number") {
+      throw new Error("StartTransaction response did not include a transaction ID");
+    }
+    this.nextTransactionId = result.transactionId;
+    return this.nextTransactionId;
+  }
+
+  async reportMeterValue(deltaWh: number): Promise<void> {
+    if (this.nextTransactionId === undefined) {
+      throw new Error("Cannot report meter values before starting a transaction");
+    }
+    this.meterWh += deltaWh;
+    await this.call("MeterValues", {
+      connectorId: 1,
+      transactionId: this.nextTransactionId,
+      meterValue: [
+        {
+          timestamp: new Date().toISOString(),
+          sampledValue: [
+            {
+              value: String(this.meterWh),
+              measurand: "Energy.Active.Import.Register",
+              unit: "Wh",
+            },
+            { value: "7000", measurand: "Power.Active.Import", unit: "W" },
+          ],
+        },
+      ],
+    });
+  }
+
+  async reportFault(): Promise<void> {
+    await this.call("StatusNotification", {
+      connectorId: 1,
+      errorCode: "OtherError",
+      status: "Faulted",
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  async close(): Promise<void> {
+    if (this.ws.readyState === WebSocket.CLOSED) return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.ws.terminate();
+        resolve();
+      }, 1000);
+      this.ws.once("close", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      this.ws.close();
+    });
+  }
+
+  private call(action: string, payload: JsonRecord): Promise<JsonRecord> {
+    if (this.backgroundError) return Promise.reject(this.backgroundError);
+    const messageId = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingCalls.delete(messageId);
+        reject(new Error(`Timed out waiting for ${action} response`));
+      }, 5000);
+      this.pendingCalls.set(messageId, { resolve, reject, timer });
+      this.ws.send(JSON.stringify([2, messageId, action, payload]), (error) => {
+        if (!error) return;
+        clearTimeout(timer);
+        this.pendingCalls.delete(messageId);
+        reject(error);
+      });
+    });
+  }
+
+  private async handleFrame(raw: string): Promise<void> {
+    const frame = JSON.parse(raw) as unknown[];
+    if (frame[0] === 3) {
+      const id = String(frame[1]);
+      const pending = this.pendingCalls.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      this.pendingCalls.delete(id);
+      pending.resolve((frame[2] ?? {}) as JsonRecord);
+      return;
+    }
+
+    if (frame[0] !== 2) return;
+    const messageId = String(frame[1]);
+    const action = String(frame[2]);
+    const payload = (frame[3] ?? {}) as JsonRecord;
+    this.serverCalls.push({ action, payload });
+
+    const response: JsonRecord = { status: "Accepted" };
+    this.ws.send(JSON.stringify([3, messageId, response]));
+
+    if (
+      action === "RemoteStopTransaction" &&
+      typeof payload.transactionId === "number" &&
+      this.nextTransactionId === payload.transactionId
+    ) {
+      this.nextTransactionId = undefined;
+      void this.call("StopTransaction", {
+        transactionId: payload.transactionId,
+        meterStop: this.meterWh,
+        timestamp: new Date().toISOString(),
+        reason: "Remote",
+      }).catch((error: unknown) => {
+        this.backgroundError = error instanceof Error ? error : new Error(String(error));
+      });
+    }
+  }
+}
+
+async function reservePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", resolve);
+  });
+  const address = probe.address();
+  if (!address || typeof address === "string") {
+    throw new Error("Could not reserve a temporary TCP port");
+  }
+  const { port } = address;
+  await new Promise<void>((resolve, reject) => {
+    probe.close((error) => (error ? reject(error) : resolve()));
+  });
+  return port;
+}
+
+let serverProcess: ChildProcess | undefined;
+let temporaryDirectory: string | undefined;
+let baseUrl: string;
+let authCookie: string;
+let serverOutput = "";
+
+async function waitForServer(): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    if (serverProcess?.exitCode !== null && serverProcess?.exitCode !== undefined) {
+      throw new Error(`DSUnit exited early (${serverProcess.exitCode}).\n${serverOutput}`);
+    }
+    try {
+      const response = await fetch(`${baseUrl}/health`);
+      if (response.ok) return;
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`DSUnit did not become ready: ${String(lastError)}\n${serverOutput}`);
+}
+
+async function requestJson(
+  path: string,
+  body?: JsonRecord,
+  authenticated = true
+): Promise<JsonRecord> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      ...(body ? { "content-type": "application/json" } : {}),
+      ...(authenticated && authCookie ? { cookie: authCookie } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await response.text();
+  let payload: JsonRecord = {};
+  if (text) payload = JSON.parse(text) as JsonRecord;
+  if (!response.ok) {
+    throw new Error(`${path} returned ${response.status}: ${text}`);
+  }
+  return payload;
+}
+
+async function waitUntil(
+  predicate: () => boolean | Promise<boolean>,
+  description: string,
+  timeoutMs = 8000
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`Timed out waiting for ${description}`);
+}
+
+describe("OCPP 1.6J end-to-end flows", () => {
+  beforeAll(async () => {
+    temporaryDirectory = await mkdtemp(join(tmpdir(), "dsunit-ocpp-e2e-"));
+    const port = await reservePort();
+    baseUrl = `http://127.0.0.1:${port}`;
+    serverProcess = spawn(
+      process.execPath,
+      ["--import", "tsx", "src/index.ts"],
+      {
+        cwd: serverDir,
+        env: {
+          ...process.env,
+          PORT: String(port),
+          DATA_FILE: join(temporaryDirectory, "state.json"),
+          COMMERCIAL_CONFIG_FILE: join(temporaryDirectory, "commercial.json"),
+          MAX_CHARGERS_PER_ORG: "0",
+          ADMIN_PASSWORD: "e2e-test-password",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      }
+    );
+    serverProcess.stdout?.on("data", (chunk: Buffer) => {
+      serverOutput = `${serverOutput}${chunk.toString()}`.slice(-8000);
+    });
+    serverProcess.stderr?.on("data", (chunk: Buffer) => {
+      serverOutput = `${serverOutput}${chunk.toString()}`.slice(-8000);
+    });
+
+    await waitForServer();
+    const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "admin", password: "e2e-test-password" }),
+    });
+    expect(login.ok).toBe(true);
+    authCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(authCookie).toContain("dsunit_sid=");
+  }, 25_000);
+
+  afterAll(async () => {
+    if (serverProcess && serverProcess.exitCode === null) {
+      const exited = new Promise<void>((resolve) => {
+        serverProcess?.once("exit", () => resolve());
+      });
+      serverProcess.kill("SIGTERM");
+      await Promise.race([
+        exited,
+        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+      ]);
+      if (serverProcess.exitCode === null) serverProcess.kill("SIGKILL");
+    }
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
+  }, 10_000);
+
+  it("rejects Authorize from an unregistered card", async () => {
+    const charger = new VirtualCharger(baseUrl, "CP-UNREGISTERED");
+    try {
+      await charger.connect();
+      const result = await charger.authorize("NOT-REGISTERED-E2E");
+      expect((result.idTagInfo as JsonRecord).status).toBe("Invalid");
+    } finally {
+      await charger.close();
+    }
+  }, 15_000);
+
+  it("automatically stops a prepaid session at the safety buffer and records its debit", async () => {
+    const tagId = "PREPAID-E2E-001";
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "E2E prepaid card",
+      billingMode: "prepaid",
+      initialBalanceYuan: 10,
+    });
+    await requestJson("/api/ops/tariff?orgId=default-org", {
+      name: "E2E high-rate tariff",
+      slots: Array.from({ length: 48 }, (_, slot) => ({
+        slot,
+        period: "flat",
+        elecPriceLi: 10_000,
+        svcPriceLi: 0,
+      })),
+      rules: { safetyBufferFen: 300 },
+    });
+
+    const charger = new VirtualCharger(baseUrl, "CP-PREPAID");
+    try {
+      await charger.connect();
+      const transactionId = await charger.startCharging(tagId);
+      await charger.reportMeterValue(350);
+      await charger.reportMeterValue(350);
+
+      await waitUntil(
+        () =>
+          charger.serverCalls.some(
+            (call) =>
+              call.action === "RemoteStopTransaction" &&
+              call.payload.transactionId === transactionId
+          ),
+        "server-initiated RemoteStopTransaction"
+      );
+      await waitUntil(async () => {
+        const tagsResponse = await fetch(`${baseUrl}/api/tags/${organizationId}`);
+        const tags = (await tagsResponse.json()) as Array<JsonRecord>;
+        const tag = tags.find((item) => item.tagId === tagId);
+        return tag?.balanceFen === 300 && tag.activeTxId === null;
+      }, "prepaid balance settlement");
+
+      const ledgerResponse = await requestJson(
+        `/api/ops/rfid/ledger?orgId=${organizationId}&tagId=${tagId}`
+      );
+      const entries = ledgerResponse.entries as Array<JsonRecord>;
+      expect(entries.some((entry) => entry.type === "CONSUME")).toBe(true);
+      expect(entries.find((entry) => entry.type === "CONSUME")).toMatchObject({
+        deltaFen: -700,
+        balanceAfterFen: 300,
+        refTxId: transactionId,
+      });
+    } finally {
+      await charger.close();
+    }
+  }, 25_000);
+
+  it("throttles four simultaneous chargers below 32A under a 21 kW site limit", async () => {
+    const chargePoints = ["CP-LIMIT-1", "CP-LIMIT-2", "CP-LIMIT-3", "CP-LIMIT-4"];
+    const chargers = chargePoints.map((chargePointId) => new VirtualCharger(baseUrl, chargePointId));
+    try {
+      await Promise.all(
+        chargePoints.map((chargePointId, index) =>
+          requestJson(
+            `/api/tags/${organizationId}`,
+            { tagId: `LOAD-BALANCE-${index}`, label: `Load balance test ${index}` },
+            false
+          )
+        )
+      );
+      await Promise.all(chargers.map((charger) => charger.connect()));
+      await requestJson("/api/ops/load-balance", {
+        orgId: organizationId,
+        siteMaxPowerKw: 21,
+        loadBalanceEnabled: true,
+      });
+      await Promise.all(
+        chargers.map((charger, index) => charger.startCharging(`LOAD-BALANCE-${index}`))
+      );
+      const balanceState = await requestJson("/api/ops/load-balance", {
+        orgId: organizationId,
+        siteMaxPowerKw: 21,
+        loadBalanceEnabled: true,
+      });
+      expect((balanceState.loadBalance as JsonRecord).siteMaxPowerKw).toBe(21);
+      expect((balanceState.loadBalance as JsonRecord).targetAmpsPerCharger).toBeLessThan(32);
+
+      await waitUntil(
+        () =>
+          chargers.every((charger) =>
+            charger.serverCalls.some(
+              (call) =>
+                call.action === "SetChargingProfile" &&
+                getChargingLimit(call.payload) < 32
+            )
+          ),
+        "SetChargingProfile with a sub-32A limit for all four chargers"
+      );
+    } finally {
+      await Promise.all(chargers.map((charger) => charger.close()));
+    }
+  }, 30_000);
+
+  it("sends Reset after a charger reports Faulted", async () => {
+    const chargePointId = "CP-FAULT-RESET";
+    const charger = new VirtualCharger(baseUrl, chargePointId);
+    try {
+      await charger.connect();
+      await charger.reportFault();
+      await requestJson("/api/ops/charger/reset", {
+        organizationId,
+        chargePointId,
+      });
+      expect(charger.serverCalls.some((call) => call.action === "Reset")).toBe(true);
+    } finally {
+      await charger.close();
+    }
+  }, 15_000);
+});
+
+function getChargingLimit(payload: JsonRecord): number {
+  const profile = payload.csChargingProfiles as JsonRecord | undefined;
+  const schedule = profile?.chargingSchedule as JsonRecord | undefined;
+  const periods = schedule?.chargingSchedulePeriod as Array<JsonRecord> | undefined;
+  const limit = periods?.[0]?.limit;
+  return typeof limit === "number" ? limit : Number.POSITIVE_INFINITY;
+}
