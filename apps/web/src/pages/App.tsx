@@ -119,7 +119,7 @@ export function App() {
           element={<LoginPage onLogin={handleLogin} />}
         />
         <Route
-          path="/ops"
+          path="/ops/*"
           element={
             <ProtectedPage user={user} allowed={user?.role !== "partner"}>
               {user && (
@@ -209,8 +209,13 @@ function Workspace({
   const links =
     area === "运营管理"
       ? [
-          { to: "/ops", label: "运营总览", icon: "总" },
-          { to: "/lab", label: "桩企测试", icon: "测" },
+          { to: "/ops/overview", label: "总览与设备监控", icon: "总" },
+          { to: "/ops/billing", label: "订单与计费分账", icon: "账" },
+          { to: "/ops/rfid", label: "RFID 卡片与账本", icon: "卡" },
+          { to: "/ops/work-orders", label: "服务工单管理", icon: "单" },
+          ...(user?.role === "super_admin"
+            ? [{ to: "/ops/lab-reports", label: "桩企测评审核", icon: "审" }]
+            : []),
         ]
       : area === "服务伙伴"
         ? [

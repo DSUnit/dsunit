@@ -428,6 +428,49 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(apiResponse.status).toBe(401);
   });
 
+  it("supports RFID card status changes and exposes daily operations metrics", async () => {
+    const tagId = "RFID-STATUS-E2E";
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "RFID status test",
+      billingMode: "prepaid",
+      initialBalanceYuan: 20,
+      active: false,
+    });
+
+    const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+    const cards = overview.idTags as Array<JsonRecord>;
+    expect(cards.find((card) => card.tagId === tagId)?.active).toBe(false);
+    const daily = overview.daily as JsonRecord;
+    expect(typeof daily.kwh).toBe("number");
+    expect(typeof daily.revenueFen).toBe("number");
+    expect(typeof daily.faultedChargerCount).toBe("number");
+
+    const unauthenticatedExport = await fetch(
+      `${baseUrl}/api/ops/sessions/export.csv?orgId=${organizationId}`
+    );
+    expect(unauthenticatedExport.status).toBe(401);
+    const authenticatedExport = await fetch(
+      `${baseUrl}/api/ops/sessions/export.csv?orgId=${organizationId}`,
+      { headers: { cookie: authCookie } }
+    );
+    expect(authenticatedExport.status).toBe(200);
+    expect(await authenticatedExport.text()).toContain("transaction_id");
+
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "RFID status test",
+      billingMode: "prepaid",
+      active: true,
+    });
+    const enabledOverview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+    const enabledCards = enabledOverview.idTags as Array<JsonRecord>;
+    expect(enabledCards.find((card) => card.tagId === tagId)?.active).toBe(true);
+    expect(enabledCards.find((card) => card.tagId === tagId)?.balanceFen).toBe(2000);
+  });
+
   it("automatically stops a prepaid session at the safety buffer and records its debit", async () => {
     const tagId = "PREPAID-E2E-001";
     await requestJson("/api/ops/rfid/add", {
@@ -730,6 +773,24 @@ describe("OCPP 1.6J end-to-end flows", () => {
     });
     expect(approved.status).toBe("COMPLETED");
   }, 15_000);
+
+  it("locks session CSV exports to the signed-in tenant", async () => {
+    const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "pilot_mz", password: "123456" }),
+    });
+    expect(login.ok).toBe(true);
+    const tenantCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const response = await fetch(
+      `${baseUrl}/api/ops/sessions/export.csv?orgId=meizhou-gov-01`,
+      { headers: { cookie: tenantCookie } }
+    );
+    expect(response.ok).toBe(true);
+    const rows = (await response.text()).split("\n").slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.split(",")[1] === '"default-org"')).toBe(true);
+  });
 });
 
 function getChargingLimit(payload: JsonRecord): number {

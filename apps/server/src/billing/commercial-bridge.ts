@@ -1106,6 +1106,7 @@ export function mountCommercialRoutes(
       label: string;
       billingMode?: CardBillingMode;
       initialBalanceYuan?: number;
+      active?: boolean;
     };
     const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
     const variants = generateRfidVariants(body.rawTag);
@@ -1119,7 +1120,7 @@ export function mountCommercialRoutes(
       organizationId: orgId,
       tagId: variants.tagRaw,
       label: body.label || existing?.label || `员工卡 (${variants.tagHexBe})`,
-      active: true,
+      active: body.active ?? true,
       billingMode,
       balanceFen: existing ? existing.balanceFen ?? 0 : initFen,
       activeTxId: existing?.activeTxId ?? null,
@@ -1542,6 +1543,50 @@ export function mountCommercialRoutes(
     return c.body(lines.join("\n"));
   });
 
+  app.get("/api/ops/sessions/export.csv", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.text("Unauthorized", 401);
+    const orgId = resolveAuthorizedOrgId(session, c.req.query("orgId"));
+    const csvCell = (value: string | number) =>
+      `"${String(value).replaceAll('"', '""')}"`;
+    const header = [
+      "transaction_id",
+      "organization_id",
+      "charge_point_id",
+      "connector_id",
+      "id_tag",
+      "trigger_source",
+      "meter_start_wh",
+      "meter_stop_wh",
+      "energy_kwh",
+      "started_at",
+      "stopped_at",
+      "stop_reason",
+    ];
+    const rows = repo.listSessions(orgId).map((chargingSession) => {
+      const stopWh = chargingSession.meterStopWh ?? chargingSession.lastMeterWh;
+      return [
+        chargingSession.transactionId,
+        chargingSession.organizationId,
+        chargingSession.chargePointId,
+        chargingSession.connectorId,
+        chargingSession.idTag,
+        chargingSession.triggerSource,
+        chargingSession.meterStartWh,
+        stopWh,
+        ((stopWh - chargingSession.meterStartWh) / 1000).toFixed(3),
+        chargingSession.startedAt,
+        chargingSession.stoppedAt ?? "",
+        chargingSession.stopReason ?? "",
+      ]
+        .map(csvCell)
+        .join(",");
+    });
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="sessions-${orgId}.csv"`);
+    return c.body([header.map(csvCell).join(","), ...rows].join("\n"));
+  });
+
   // ==================== 运营总览 API ====================
   app.get("/api/ops/overview", (c) => {
     const session = getAuthSession(c);
@@ -1647,6 +1692,27 @@ export function mountCommercialRoutes(
       (sum, s) => sum + Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh),
       0
     );
+    const now = new Date();
+    const businessOffsetMs = cfg.tariff.timezoneOffsetMinutes * 60_000;
+    const businessDayStart =
+      Math.floor((now.getTime() + businessOffsetMs) / 86_400_000) * 86_400_000 -
+      businessOffsetMs;
+    const todaySessions = sessions.filter((s) => {
+      const startedAt = Date.parse(s.startedAt);
+      return startedAt >= businessDayStart && startedAt <= now.getTime();
+    });
+    const todayKwh = Number(
+      (
+        todaySessions.reduce(
+          (sum, s) =>
+            sum + Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh),
+          0
+        ) / 1000
+      ).toFixed(2)
+    );
+    const faultedChargerCount = mergedChargers.filter((charger) =>
+      Object.values(charger.connectors).some((connector) => connector.status === "Faulted")
+    ).length;
     const settlement = calculateMonthlySiteSettlement({
       chargerCount: Math.max(1, chargerCountParam),
       totalEnergyWh: totalRecordedWh + Math.round(simulatedExtraKwh * 1000),
@@ -1663,6 +1729,12 @@ export function mountCommercialRoutes(
     const orgRefunds = Array.from(refunds.values())
       .filter((r) => r.organizationId === orgId)
       .reverse();
+    const todayRevenueFen = orgOrders.reduce((sum, order) => {
+      const recognizedAt = Date.parse(order.stoppedAt ?? order.createdAt);
+      return recognizedAt >= businessDayStart && recognizedAt <= now.getTime()
+        ? sum + order.actualFen
+        : sum;
+    }, 0);
 
     const visibleOrgs =
       session.role === "super_admin"
@@ -1702,6 +1774,11 @@ export function mountCommercialRoutes(
       idTags,
       unrecognizedSwipes: Array.from(unrecognizedMap.values()),
       settlement,
+      daily: {
+        kwh: todayKwh,
+        revenueFen: todayRevenueFen,
+        faultedChargerCount,
+      },
     });
   });
 

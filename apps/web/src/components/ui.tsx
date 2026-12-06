@@ -81,7 +81,7 @@ export function Toast({
   return (
     <div
       role="status"
-      className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm shadow-lg ${tone === "success" ? "border-emerald-200 text-emerald-800" : "border-red-200 text-red-800"}`}
+      className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm ${tone === "success" ? "border-emerald-200 text-emerald-800" : "border-red-200 text-red-800"}`}
     >
       <span>{message}</span>
       <button

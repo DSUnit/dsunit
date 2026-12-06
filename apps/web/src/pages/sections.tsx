@@ -1,107 +1,11 @@
 import { useState } from "react";
 import type { User } from "../api/client";
 import { apiClient } from "../api/client";
-import { Button, Card, StatusBadge, TableContainer, Toast } from "../components/ui";
+import { Button, Card, StatusBadge, Toast } from "../components/ui";
+import { OpsConsole } from "./OpsConsole";
 
 export function OpsPage({ user }: { user: User }) {
-  const metrics = [
-    { label: "管理场站", value: user.orgId ? "1" : "03", hint: "当前账号可访问" },
-    { label: "充电桩", value: "—", hint: "设备数据将在工作台接入" },
-    { label: "在线设备", value: "—", hint: "实时状态" },
-    { label: "今日充电", value: "—", hint: "会话统计" },
-  ];
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-slate-500">运营管理 / 总览</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-            早上好，{user.displayName}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            查看您的场站、设备与运营数据。
-          </p>
-        </div>
-        <div className="text-sm text-slate-500">
-          {new Intl.DateTimeFormat("zh-CN", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            weekday: "long",
-          }).format(new Date())}
-        </div>
-      </div>
-      <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric, index) => (
-          <Card key={metric.label} className="p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-500">{metric.label}</p>
-              <span className="grid h-8 w-8 place-items-center rounded-md bg-slate-50 text-xs font-medium text-slate-500">
-                0{index + 1}
-              </span>
-            </div>
-            <p className="mt-4 text-3xl font-semibold tracking-tight text-slate-900">
-              {metric.value}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">{metric.hint}</p>
-          </Card>
-        ))}
-      </div>
-      <div className="mt-6 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-800">设备运行概况</h2>
-              <p className="mt-1 text-xs text-slate-500">当前场站设备连接状态</p>
-            </div>
-            <StatusBadge status="online">服务正常</StatusBadge>
-          </div>
-          <TableContainer>
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
-                <tr>
-                  <th className="px-5 py-3 font-medium">设备编号</th>
-                  <th className="px-5 py-3 font-medium">所属场站</th>
-                  <th className="px-5 py-3 font-medium">连接状态</th>
-                  <th className="px-5 py-3 font-medium">当前功率</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td colSpan={4} className="px-5 py-10 text-center text-sm text-slate-400">
-                    暂无设备数据
-                    <span className="mt-1 block text-xs">设备接入后将在此显示实时状态</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </TableContainer>
-        </Card>
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-800">快速入口</h2>
-          <p className="mt-1 text-xs text-slate-500">常用的管理与验证工具</p>
-          <div className="mt-5 space-y-3">
-            <QuickLink title="场站与充电桩" detail="维护场站信息与设备接入" />
-            <QuickLink title="运营报表" detail="查看充电会话与能耗统计" />
-            <QuickLink title="OCPP 桩企测试" detail="在隔离环境验证设备协议" />
-          </div>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function QuickLink({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div className="flex items-center justify-between rounded-md border border-slate-100 px-3.5 py-3">
-      <div>
-        <p className="text-sm font-medium text-slate-700">{title}</p>
-        <p className="mt-1 text-xs text-slate-500">{detail}</p>
-      </div>
-      <span className="text-slate-300">→</span>
-    </div>
-  );
+  return <OpsConsole user={user} />;
 }
 
 export function PartnerPage({ user }: { user: User }) {
