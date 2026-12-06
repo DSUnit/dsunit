@@ -44,8 +44,8 @@ export async function apiClient<T>(
   return body as T;
 }
 
-export function getCurrentUser(): Promise<{ user: User }> {
-  return apiClient("/api/ops/auth/me");
+export function getCurrentUser(): Promise<{ user: User | null }> {
+  return apiClient("/api/ops/auth/session");
 }
 
 export function signIn(username: string, password: string): Promise<{ user: User }> {

@@ -966,6 +966,19 @@ export function mountCommercialRoutes(
     });
   });
 
+  app.get("/api/ops/auth/session", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ user: null });
+    return c.json({
+      user: {
+        username: session.username,
+        displayName: session.displayName,
+        role: session.role,
+        orgId: session.orgId,
+      },
+    });
+  });
+
   app.post("/api/ops/auth/logout", (c) => {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
     authSessions.delete(token);
@@ -977,7 +990,7 @@ export function mountCommercialRoutes(
     const session = getAuthSession(c);
     if (!session) return c.redirect("/ops/login");
     if (hasWebBuild()) return c.html(readWebIndex());
-    return c.html(renderOpsDashboardHtml());
+    return c.html(renderOpsDashboardHtml(session.role === "super_admin"));
   });
 
   // ==================== 新建场站与新桩登记 API ====================
@@ -1037,6 +1050,9 @@ export function mountCommercialRoutes(
   app.post("/api/ops/chargers/register", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可登记新充电桩" }, 403);
+    }
 
     const body = (await c.req.json()) as {
       orgId?: string;
@@ -1767,7 +1783,10 @@ export function mountCommercialRoutes(
         estimatedTotalKw,
         throttled: cfg.rules.loadBalanceEnabled && activeChargingChargers.length > 0 && targetAmps < 32,
       },
-      chargers: mergedChargers,
+      chargers: mergedChargers.map((charger) => ({
+        ...charger,
+        accessSecret: session.role === "super_admin" ? charger.accessSecret : undefined,
+      })),
       sessions: sessions.slice(0, 20),
       orders: orgOrders,
       refunds: orgRefunds,

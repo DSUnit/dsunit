@@ -1,4 +1,4 @@
-export function renderOpsDashboardHtml(): string {
+export function renderOpsDashboardHtml(isPlatformAdmin = false): string {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -156,7 +156,7 @@ export function renderOpsDashboardHtml(): string {
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px;">
           <h3 style="margin:0;">在线桩实时监控 & 远程急救</h3>
-          <button class="btn btn-outline btn-sm" onclick="switchTab('manage')">去登记新桩 / 调负荷 →</button>
+          <button class="btn btn-outline btn-sm" onclick="switchTab('manage')">${isPlatformAdmin ? "去登记新桩 / 调负荷" : "设备管理 / 调整负载"} →</button>
         </div>
         <div id="chargerList" class="muted">等待充电桩上线...</div>
       </div>
@@ -208,8 +208,8 @@ export function renderOpsDashboardHtml(): string {
 
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-        <h3 style="margin:0;">充电桩登记与入网台账</h3>
-        <button class="btn btn-sm" onclick="openRegChargerModal()">+ 登记新桩</button>
+        <h3 style="margin:0;">${isPlatformAdmin ? "充电桩登记与入网台账" : "场站充电桩台账"}</h3>
+        ${isPlatformAdmin ? '<button class="btn btn-sm" onclick="openRegChargerModal()">+ 平台设备入网登记</button>' : ""}
       </div>
       <table>
         <thead>
@@ -409,7 +409,7 @@ export function renderOpsDashboardHtml(): string {
   </div>
 </div>
 
-<!-- 弹窗 2: 登记新桩 -->
+${isPlatformAdmin ? `<!-- 弹窗 2: 登记新桩 -->
 <div id="regChargerModal" class="modal-mask hidden" onclick="closeModal('regChargerModal')">
   <div class="modal-card" onclick="event.stopPropagation()">
     <div class="modal-title">🔌 登记新充电桩到当前场站</div>
@@ -420,6 +420,7 @@ export function renderOpsDashboardHtml(): string {
       <div class="field"><label>设备型号</label><input id="regModel" value="DS-AC7K-3C" /></div>
       <div class="field"><label>额定功率 (kW)</label><input id="regKw" type="number" step="0.5" value="7" /></div>
     </div>
+    ` : ""}
     <div class="row" style="justify-content:flex-end;margin-top:14px;">
       <button class="btn btn-outline" onclick="closeModal('regChargerModal')">取消</button>
       <button class="btn" onclick="submitRegCharger()">确认登记并生成配置单</button>
@@ -1311,7 +1312,7 @@ export function renderOpsDashboardHtml(): string {
     const activeDevices = data.chargers.filter(cp => cp.provisionStatus !== "PENDING");
     const cEl = document.getElementById("chargerList");
     if (!activeDevices.length) {
-      cEl.innerHTML = '<div class="muted">当前场站暂无已上线设备。请前往 <strong>「设备与卡片管理」</strong> 登记新桩并获取入网配置单。</div>';
+      cEl.innerHTML = '<div class="muted">当前场站暂无已上线设备，请等待设备连接后查看状态。</div>';
     } else {
       cEl.innerHTML = activeDevices.map(cp => {
         const conn1 = cp.connectors && cp.connectors[1] ? cp.connectors[1].status : "Unknown";
@@ -1341,7 +1342,7 @@ export function renderOpsDashboardHtml(): string {
 
     const mRows = document.getElementById("managedChargerRows");
     if (!data.chargers.length) {
-      mRows.innerHTML = '<tr><td colspan="5" class="muted">暂无充电桩记录，点击右上角「+ 登记新桩」提前建档</td></tr>';
+      mRows.innerHTML = '<tr><td colspan="5" class="muted">当前场站暂无充电桩记录。</td></tr>';
     } else {
       mRows.innerHTML = data.chargers.map(cp => {
         const isPending = cp.provisionStatus === "PENDING";

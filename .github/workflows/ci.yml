@@ -42,8 +42,86 @@ jobs:
       - name: OCPP integration tests
         run: pnpm test:e2e
 
+      - name: Install Chromium for browser smoke tests
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/node_modules/.cache/ms-playwright
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Build production Docker image
-        run: docker build .
+        run: docker build --tag dsunit-browser-smoke:ci .
+
+      - name: Start Docker container and run browser smoke tests
+        env:
+          CONTAINER_NAME: dsunit-browser-smoke-${{ github.run_id }}
+          IMAGE_TAG: dsunit-browser-smoke:ci
+          BASE_URL: http://127.0.0.1:3000
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/node_modules/.cache/ms-playwright
+        run: |
+          set -euo pipefail
+
+          cleanup() {
+            result=$?
+            trap - EXIT
+            if [ "$result" -ne 0 ]; then
+              docker logs --tail 200 "$CONTAINER_NAME" || true
+            fi
+            docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+            exit "$result"
+          }
+          trap cleanup EXIT
+
+          docker run --detach --rm \
+            --name "$CONTAINER_NAME" \
+            --publish 127.0.0.1:3000:3000 \
+            --env PORT=3000 \
+            --env ADMIN_PASSWORD=dsunit2026 \
+            --env PILOT_PASSWORD=123456 \
+            --env GOV_PASSWORD=123456 \
+            --env HOTEL_PASSWORD=123456 \
+            --env PARTNER_PASSWORD=123456 \
+            --env DATA_FILE=/tmp/dsunit-browser-state.json \
+            --env COMMERCIAL_CONFIG_FILE=/tmp/dsunit-browser-commercial.json \
+            --env MAX_CHARGERS_PER_ORG=0 \
+            "$IMAGE_TAG"
+
+          for attempt in $(seq 1 60); do
+            if node -e "fetch('$BASE_URL/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              echo "Container did not become healthy."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          node --input-type=module <<'NODE'
+          const baseUrl = process.env.BASE_URL;
+          const page = await fetch(`${baseUrl}/login`);
+          if (page.status !== 200) {
+            throw new Error(`/login returned ${page.status}`);
+          }
+          const html = await page.text();
+          const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)]
+            .map((match) => match[1]);
+          const script = assets.find((asset) => asset.endsWith(".js"));
+          const stylesheet = assets.find((asset) => asset.endsWith(".css"));
+          if (!script || !stylesheet) {
+            throw new Error("/login did not reference both a JS bundle and stylesheet");
+          }
+          for (const [asset, expectedType] of [
+            [script, "javascript"],
+            [stylesheet, "text/css"],
+          ]) {
+            const response = await fetch(new URL(asset, baseUrl));
+            const contentType = response.headers.get("content-type") ?? "";
+            if (response.status !== 200 || !contentType.includes(expectedType)) {
+              throw new Error(`${asset}: status ${response.status}, content-type ${contentType}`);
+            }
+          }
+          NODE
+
+          pnpm test:browser
 
   dco-check:
     name: DCO Sign-off Check

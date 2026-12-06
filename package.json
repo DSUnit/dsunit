@@ -11,11 +11,13 @@
     "dev:web": "pnpm --filter @dsunit/web dev",
     "test": "vitest run",
     "test:e2e": "vitest run apps/server/src/tests/ocpp-e2e.test.ts",
+    "test:browser": "playwright test --config=playwright.config.ts",
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm -r build",
     "clean": "pnpm -r clean"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "typescript": "^5.7.2",
     "vitest": "^3.2.7"
   },

@@ -164,7 +164,12 @@ export function App() {
         <Route
           path="/lab"
           element={
-            <Workspace area="桩企测试" onLogout={handleLogout}>
+            <Workspace
+              area="桩企测试"
+              user={user}
+              roleLabel={user ? roleName(user) : undefined}
+              onLogout={handleLogout}
+            >
               <LabPage />
             </Workspace>
           }

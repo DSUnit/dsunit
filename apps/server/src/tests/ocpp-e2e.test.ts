@@ -800,6 +800,71 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(approved.status).toBe("COMPLETED");
   }, 15_000);
 
+  it("restricts charger registration to platform admins and hides device secrets from tenants", async () => {
+    const chargePointId = `CP-ROLE-${randomUUID().slice(0, 8)}`;
+    const registration = await requestJson("/api/ops/chargers/register", {
+      orgId: organizationId,
+      chargePointId,
+      spotLabel: "权限测试车位",
+      model: "DS-AC7K-3C",
+      ratedKw: 7,
+    });
+    const charger = registration.charger as JsonRecord;
+    expect(charger).toMatchObject({
+      organizationId,
+      chargePointId,
+      spotLabel: "权限测试车位",
+    });
+    expect(charger.accessSecret).toMatch(/^ds_/);
+
+    const tenantLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "pilot_mz", password: "123456" }),
+    });
+    expect(tenantLogin.ok).toBe(true);
+    const tenantCookie = tenantLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const tenantRegistration = await fetch(`${baseUrl}/api/ops/chargers/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: tenantCookie },
+      body: JSON.stringify({
+        orgId: organizationId,
+        chargePointId: `${chargePointId}-TENANT`,
+        spotLabel: "不应登记",
+      }),
+    });
+    expect(tenantRegistration.status).toBe(403);
+
+    const partnerLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "partner_mz", password: "123456" }),
+    });
+    expect(partnerLogin.ok).toBe(true);
+    const partnerCookie = partnerLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const partnerRegistration = await fetch(`${baseUrl}/api/ops/chargers/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: partnerCookie },
+      body: JSON.stringify({
+        orgId: organizationId,
+        chargePointId: `${chargePointId}-PARTNER`,
+        spotLabel: "不应登记",
+      }),
+    });
+    expect(partnerRegistration.status).toBe(403);
+
+    const tenantOverviewResponse = await fetch(
+      `${baseUrl}/api/ops/overview?orgId=${organizationId}`,
+      { headers: { cookie: tenantCookie } }
+    );
+    expect(tenantOverviewResponse.ok).toBe(true);
+    const tenantOverview = (await tenantOverviewResponse.json()) as JsonRecord;
+    const tenantChargers = tenantOverview.chargers as JsonRecord[];
+    expect(
+      tenantChargers.find((item) => item.chargePointId === chargePointId)
+    ).not.toHaveProperty("accessSecret");
+  });
+
   it("locks session CSV exports to the signed-in tenant", async () => {
     const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
       method: "POST",

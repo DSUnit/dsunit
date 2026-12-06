@@ -273,7 +273,7 @@ export const ChargerBayGrid: React.FC<ChargerBayGridProps> = ({
         <EmptyChargerIllustration />
         <p className="mt-3 text-sm font-medium text-[#0F172A]">暂无纳管充电桩</p>
         <p className="mt-1 text-xs text-[#52637A]">
-          点击右上角「登记新桩」或等待现场 OCPP 设备首次连接后，车位态势将实时呈现。
+          等待现场 OCPP 设备首次连接后，车位态势将实时呈现。
         </p>
       </div>
     );

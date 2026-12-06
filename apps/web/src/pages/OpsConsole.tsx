@@ -38,6 +38,16 @@ interface Charger {
   connectors: Record<string, { status: string }>;
 }
 
+interface ProvisionedCharger {
+  organizationId: string;
+  chargePointId: string;
+  spotLabel: string;
+  model: string;
+  ratedKw: number;
+  accessSecret: string;
+  createdAt: string;
+}
+
 interface ChargeSession {
   transactionId: number;
   chargePointId: string;
@@ -539,6 +549,8 @@ function OverviewModule({
   const [maxPower, setMaxPower] = useState(35);
   const [balanceEnabled, setBalanceEnabled] = useState(true);
   const [showRegistration, setShowRegistration] = useState(false);
+  const [registrationOrgId, setRegistrationOrgId] = useState(orgId);
+  const [registeredCharger, setRegisteredCharger] = useState<ProvisionedCharger | null>(null);
   const [chargePointId, setChargePointId] = useState("");
   const [spotLabel, setSpotLabel] = useState("");
   const [model, setModel] = useState("DS-AC7K-3C");
@@ -612,15 +624,26 @@ function OverviewModule({
 
   async function registerCharger(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    let createdCharger: ProvisionedCharger | undefined;
     const saved = await runMutation(
       "register-charger",
-      () => apiClient("/api/ops/chargers/register", {
-        method: "POST",
-        body: JSON.stringify({ orgId, chargePointId, spotLabel, model, ratedKw }),
-      }),
-      "充电桩已登记"
+      async () => {
+        const result = await apiClient<{ charger: ProvisionedCharger }>("/api/ops/chargers/register", {
+          method: "POST",
+          body: JSON.stringify({
+            orgId: registrationOrgId,
+            chargePointId,
+            spotLabel,
+            model,
+            ratedKw,
+          }),
+        });
+        createdCharger = result.charger;
+      },
+      "设备已登记，入网参数与桩贴配置已生成"
     );
-    if (saved) {
+    if (saved && createdCharger) {
+      setRegisteredCharger(createdCharger);
       setChargePointId("");
       setSpotLabel("");
       setShowRegistration(false);
@@ -727,14 +750,39 @@ function OverviewModule({
                   列表视图
                 </button>
               </div>
-              <Button variant="secondary" className="px-3 py-1.5" onClick={() => setShowRegistration((value) => !value)}>
-                {showRegistration ? "收起登记" : "登记新桩"}
-              </Button>
+              {user.role === "super_admin" && (
+                <Button
+                  variant="secondary"
+                  className="px-3 py-1.5"
+                  onClick={() => {
+                    setRegistrationOrgId(orgId);
+                    setRegisteredCharger(null);
+                    setShowRegistration((value) => !value);
+                  }}
+                >
+                  {showRegistration ? "收起登记" : "平台设备入网登记"}
+                </Button>
+              )}
             </div>
           }
         />
-        {showRegistration && (
+        {showRegistration && user.role === "super_admin" && (
           <form onSubmit={(event) => void registerCharger(event)} className="grid gap-3 border-b border-[#DCE4F0] bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-5">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">目标运营商 / 场站</span>
+              <select
+                required
+                className="form-input"
+                value={registrationOrgId}
+                onChange={(event) => setRegistrationOrgId(event.target.value)}
+              >
+                {overview?.organizations.map((organization) => (
+                  <option key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <input required className="form-input" placeholder="桩号 / SN" value={chargePointId} onChange={(event) => setChargePointId(event.target.value)} />
             <input className="form-input" placeholder="车位说明" value={spotLabel} onChange={(event) => setSpotLabel(event.target.value)} />
             <input required className="form-input" placeholder="设备型号" value={model} onChange={(event) => setModel(event.target.value)} />
@@ -744,6 +792,16 @@ function OverviewModule({
             </label>
             <Button disabled={busyKey === "register-charger"}>{busyKey === "register-charger" ? "提交中…" : "确认登记"}</Button>
           </form>
+        )}
+        {registeredCharger && user.role === "super_admin" && (
+          <ProvisionedChargerCard
+            charger={registeredCharger}
+            siteName={
+              overview?.organizations.find(
+                (organization) => organization.id === registeredCharger.organizationId
+              )?.name ?? registeredCharger.organizationId
+            }
+          />
         )}
         {loading && !overview ? (
           <LoadingState label="正在读取设备状态…" />
@@ -959,6 +1017,145 @@ function OverviewModule({
             <Button disabled={busyKey === "load-balance"}>{busyKey === "load-balance" ? "保存中…" : "保存并重算"}</Button>
           </form>
       </LoadGaugeCard>
+    </div>
+  );
+}
+
+function ProvisionedChargerCard({
+  charger,
+  siteName,
+}: {
+  charger: ProvisionedCharger;
+  siteName: string;
+}) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const websocketProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const websocketUrl = `${websocketProtocol}//${window.location.host}/ocpp/1.6/${encodeURIComponent(charger.organizationId)}/${encodeURIComponent(charger.chargePointId)}`;
+  const paymentUrl = `${window.location.origin}/m/pay/${encodeURIComponent(charger.chargePointId)}?orgId=${encodeURIComponent(charger.organizationId)}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(paymentUrl)}`;
+
+  function printSticker() {
+    const printWindow = window.open("", "_blank", "width=440,height=600");
+    if (!printWindow) {
+      setNotice({ message: "浏览器阻止了打印窗口，请允许弹出窗口后重试", tone: "error" });
+      return;
+    }
+
+    const document = printWindow.document;
+    document.title = `充电桩贴纸 - ${charger.chargePointId}`;
+    const style = document.createElement("style");
+    style.textContent = `
+      body { margin: 0; padding: 24px; font-family: sans-serif; color: #0F172A; }
+      .sticker { width: 320px; margin: 0 auto; border: 2px solid #163A70; border-radius: 12px; overflow: hidden; text-align: center; }
+      .head { padding: 14px; color: white; background: #163A70; font-weight: 700; }
+      .site { margin-top: 4px; font-size: 12px; font-weight: 400; }
+      .body { padding: 16px; }
+      .spot { color: #52637A; font-size: 13px; }
+      .cp { margin: 8px 0; color: #163A70; font: 700 20px ui-monospace, monospace; }
+      img { width: 190px; height: 190px; object-fit: contain; }
+      .foot { padding: 10px; background: #EBF2FA; color: #163A70; font-size: 11px; }
+      @media print { body { padding: 0; } }
+    `;
+    const sticker = document.createElement("main");
+    sticker.className = "sticker";
+    const header = document.createElement("header");
+    header.className = "head";
+    header.append(document.createTextNode("DSUnit · 扫码充电"));
+    const site = document.createElement("div");
+    site.className = "site";
+    site.textContent = siteName;
+    header.append(site);
+
+    const body = document.createElement("section");
+    body.className = "body";
+    const spot = document.createElement("div");
+    spot.className = "spot";
+    spot.textContent = charger.spotLabel || "充电车位";
+    const chargePoint = document.createElement("div");
+    chargePoint.className = "cp";
+    chargePoint.textContent = charger.chargePointId;
+    const qr = document.createElement("img");
+    qr.alt = "扫码充电";
+    qr.src = qrUrl;
+    const payment = document.createElement("div");
+    payment.className = "spot";
+    payment.textContent = "微信扫码 · 预付直充";
+    body.append(spot, chargePoint, qr, payment);
+
+    const footer = document.createElement("footer");
+    footer.className = "foot";
+    footer.textContent = "东山优能 DSUnit · 客服 / 报修请扫码查看";
+    sticker.append(header, body, footer);
+    document.head.append(style);
+    document.body.replaceChildren(sticker);
+
+    const print = () => {
+      printWindow.focus();
+      printWindow.print();
+    };
+    if (qr.complete) print();
+    else {
+      qr.onload = print;
+      qr.onerror = print;
+    }
+  }
+
+  return (
+    <Card className="border-[#B8CBE3] bg-[#F8FAFD] p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">入网配置单已生成</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            {siteName} · {charger.chargePointId} · {charger.model} · {charger.ratedKw} kW
+          </p>
+        </div>
+        <Button variant="secondary" onClick={printSticker}>打印桩贴</Button>
+      </div>
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="space-y-3">
+          <ProvisionValue label="OCPP 1.6J WSS 接入地址" value={websocketUrl} />
+          <ProvisionValue label="充电桩编号 / ChargePointId" value={charger.chargePointId} />
+          <ProvisionValue label="设备鉴权密钥（Basic Auth）" value={charger.accessSecret} />
+          <ProvisionValue label="桩贴扫码地址" value={paymentUrl} />
+          <p className="text-xs leading-5 text-slate-500">
+            将 WSS 地址、桩号和鉴权密钥录入设备配网端；扫码地址绑定到此设备与目标场站。
+          </p>
+        </div>
+        <div className="rounded-md border border-[#DCE4F0] bg-white p-3 text-center">
+          <img
+            src={qrUrl}
+            alt={`${charger.chargePointId} 桩贴二维码`}
+            className="mx-auto aspect-square w-40"
+          />
+          <p className="mt-2 break-all text-[11px] text-slate-500">{charger.spotLabel}</p>
+          <a
+            href={paymentUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-block text-xs font-medium text-[#163A70] hover:underline"
+          >
+            打开扫码地址
+          </a>
+        </div>
+      </div>
+      {notice && (
+        <Toast
+          message={notice.message}
+          tone={notice.tone}
+          onDismiss={() => setNotice(null)}
+        />
+      )}
+    </Card>
+  );
+}
+
+function ProvisionValue({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <code className="mt-1 block break-all rounded border border-[#DCE4F0] bg-white px-3 py-2 text-xs leading-5 text-slate-800">
+        {value}
+      </code>
     </div>
   );
 }

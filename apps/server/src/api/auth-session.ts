@@ -56,9 +56,12 @@ export function installPartnerApiGuard(app: Hono, sessions: AuthSessionStore): v
       session?.role === "partner" &&
       c.req.path !== "/api/ops/auth/logout" &&
       c.req.path !== "/api/ops/auth/me" &&
+      c.req.path !== "/api/ops/auth/session" &&
       !(
         c.req.path === "/api/partner/work-orders" ||
-        c.req.path.startsWith("/api/partner/work-orders/")
+        c.req.path.startsWith("/api/partner/work-orders/") ||
+        c.req.path === "/api/lab/sessions" ||
+        c.req.path.startsWith("/api/lab/sessions/")
       )
     ) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
