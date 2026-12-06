@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -19,7 +19,14 @@ export function readWebIndex(): string {
 export function mountWebFrontend(app: Hono): void {
   if (!hasWebBuild()) return;
 
-  const staticFiles = serveStatic({ root: relative(process.cwd(), webDistPath) });
+  const staticFiles = serveStatic({
+    root: webDistPath,
+    onFound: (path, c) => {
+      if (path.endsWith(".js")) {
+        c.header("Content-Type", "application/javascript; charset=utf-8");
+      }
+    },
+  });
   const isReservedPath = (path: string) =>
     path === "/api" ||
     path.startsWith("/api/") ||
@@ -35,7 +42,7 @@ export function mountWebFrontend(app: Hono): void {
     if (c.req.method !== "GET" || isReservedPath(path)) {
       return next();
     }
-    await staticFiles(c, next);
+    return staticFiles(c, next);
   });
 
   app.notFound((c) =>

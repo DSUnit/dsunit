@@ -428,6 +428,32 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(apiResponse.status).toBe(401);
   });
 
+  it.skipIf(!existsSync(join(rootDir, "apps/web/dist/index.html")))(
+    "serves built JavaScript and CSS assets with the correct MIME types",
+    async () => {
+      const pageResponse = await fetch(`${baseUrl}/lab`);
+      expect(pageResponse.status).toBe(200);
+      const html = await pageResponse.text();
+      const assetPaths = Array.from(
+        html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g),
+        (match) => match[1]
+      );
+      expect(assetPaths.some((path) => path?.endsWith(".js"))).toBe(true);
+      expect(assetPaths.some((path) => path?.endsWith(".css"))).toBe(true);
+
+      for (const assetPath of assetPaths) {
+        if (!assetPath) continue;
+        const response = await fetch(`${baseUrl}${assetPath}`);
+        expect(response.status).toBe(200);
+        const contentType = response.headers.get("content-type") ?? "";
+        expect(contentType).toContain(
+          assetPath.endsWith(".js") ? "application/javascript" : "text/css"
+        );
+        expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      }
+    }
+  );
+
   it("supports RFID card status changes and exposes daily operations metrics", async () => {
     const tagId = "RFID-STATUS-E2E";
     await requestJson("/api/ops/rfid/add", {
