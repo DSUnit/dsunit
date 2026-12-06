@@ -101,6 +101,29 @@ export interface OcppTraceEntry {
   timestamp: string;
 }
 
+export type WorkOrderType = "install" | "repair";
+export type WorkOrderStatus =
+  | "PENDING"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "PENDING_REVIEW"
+  | "COMPLETED";
+
+export interface WorkOrderRecord {
+  id: string;
+  organizationId: string;
+  chargePointId: string;
+  type: WorkOrderType;
+  status: WorkOrderStatus;
+  title: string;
+  description: string;
+  assigneePartner?: string;
+  evidenceNotes?: string;
+  evidencePhotos: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type PersistentDataTable =
   | "payment_orders"
   | "refunds"
@@ -140,6 +163,10 @@ export interface StorageRepository {
   ): SessionRecord | undefined;
   nextTransactionId(): number;
   upsertSession(session: SessionRecord): SessionRecord;
+
+  listWorkOrders(organizationId?: string): WorkOrderRecord[];
+  getWorkOrder(id: string): WorkOrderRecord | undefined;
+  upsertWorkOrder(workOrder: WorkOrderRecord): WorkOrderRecord;
 
   appendTrace(entry: OcppTraceEntry): void;
   listTraces(organizationId?: string, chargePointId?: string, limit?: number): OcppTraceEntry[];

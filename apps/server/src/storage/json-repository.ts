@@ -7,6 +7,7 @@ import type {
   RfidLedgerEntry,
   SessionRecord,
   StorageRepository,
+  WorkOrderRecord,
 } from "./types.js";
 
 interface PersistedState {
@@ -15,6 +16,7 @@ interface PersistedState {
   idTags: IdTagRecord[];
   rfidLedger?: RfidLedgerEntry[];
   sessions: SessionRecord[];
+  workOrders?: WorkOrderRecord[];
   traces: OcppTraceEntry[];
 }
 
@@ -27,6 +29,7 @@ export class JsonFileRepository implements StorageRepository {
   private idTags = new Map<string, IdTagRecord>();
   private rfidLedger: RfidLedgerEntry[] = [];
   private sessions = new Map<number, SessionRecord>();
+  private workOrders = new Map<string, WorkOrderRecord>();
   private traces: OcppTraceEntry[] = [];
   private txCounter = 1000;
   private flushTimer: NodeJS.Timeout | undefined;
@@ -73,6 +76,9 @@ export class JsonFileRepository implements StorageRepository {
       for (const session of parsed.sessions ?? []) {
         this.sessions.set(session.transactionId, session);
       }
+      for (const workOrder of parsed.workOrders ?? []) {
+        this.workOrders.set(workOrder.id, workOrder);
+      }
       this.traces = Array.isArray(parsed.traces) ? parsed.traces : [];
     } catch {
       this.upsertIdTag({
@@ -105,6 +111,7 @@ export class JsonFileRepository implements StorageRepository {
       idTags: Array.from(this.idTags.values()),
       rfidLedger: this.rfidLedger.slice(-MAX_LEDGER_ENTRIES),
       sessions: Array.from(this.sessions.values()),
+      workOrders: Array.from(this.workOrders.values()),
       traces: this.traces.slice(-2000),
     };
     await mkdir(dirname(this.filePath), { recursive: true });
@@ -215,6 +222,28 @@ export class JsonFileRepository implements StorageRepository {
     this.sessions.set(session.transactionId, session);
     this.scheduleFlush();
     return session;
+  }
+
+  listWorkOrders(organizationId?: string): WorkOrderRecord[] {
+    const orders = Array.from(this.workOrders.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+    return organizationId
+      ? orders.filter((workOrder) => workOrder.organizationId === organizationId)
+      : orders;
+  }
+
+  getWorkOrder(id: string): WorkOrderRecord | undefined {
+    return this.workOrders.get(id);
+  }
+
+  upsertWorkOrder(workOrder: WorkOrderRecord): WorkOrderRecord {
+    this.workOrders.set(workOrder.id, {
+      ...workOrder,
+      evidencePhotos: [...workOrder.evidencePhotos],
+    });
+    this.scheduleFlush();
+    return workOrder;
   }
 
   appendTrace(entry: OcppTraceEntry): void {

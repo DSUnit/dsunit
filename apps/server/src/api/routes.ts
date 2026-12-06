@@ -3,14 +3,17 @@ import { streamSSE } from "hono/streaming";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
 import type { TraceInspector } from "../inspector/trace-stream.js";
 import type { AuthMode, StorageRepository } from "../storage/types.js";
+import { AuthSessionStore, installPartnerApiGuard } from "./auth-session.js";
 import { DEBUG_CONSOLE_HTML } from "./debug-ui.js";
 
 export function createApiApp(
   repo: StorageRepository,
   gateway: OcppGateway,
-  inspector: TraceInspector
+  inspector: TraceInspector,
+  authSessions: AuthSessionStore
 ): Hono {
   const app = new Hono();
+  installPartnerApiGuard(app, authSessions);
 
   app.get("/", (c) => c.html(DEBUG_CONSOLE_HTML));
 

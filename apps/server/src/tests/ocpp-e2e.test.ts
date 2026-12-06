@@ -459,6 +459,73 @@ describe("OCPP 1.6J end-to-end flows", () => {
       await charger.close();
     }
   }, 15_000);
+
+  it("authenticates the demo partner and isolates the complete work-order flow", async () => {
+    const login = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "partner_mz", password: "123456" }),
+    });
+    expect(login.ok).toBe(true);
+    const loginBody = (await login.json()) as JsonRecord;
+    expect((loginBody.user as JsonRecord).role).toBe("partner");
+    const partnerCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(partnerCookie).toContain("dsunit_sid=");
+
+    const created = await requestJson("/api/ops/work-orders", {
+      organizationId,
+      chargePointId: "CP-WORK-ORDER-E2E",
+      type: "repair",
+      title: "E2E repair",
+      description: "Repair and verify the charger",
+    });
+    const workOrderId = String(created.id);
+    await requestJson(`/api/ops/work-orders/${workOrderId}/assign`, {
+      assigneePartner: "partner_mz",
+    });
+
+    const partnerListResponse = await fetch(`${baseUrl}/api/partner/work-orders`, {
+      headers: { cookie: partnerCookie },
+    });
+    expect(partnerListResponse.ok).toBe(true);
+    const partnerOrders = (await partnerListResponse.json()) as Array<JsonRecord>;
+    expect(partnerOrders).toContainEqual(
+      expect.objectContaining({ id: workOrderId, status: "ASSIGNED" })
+    );
+
+    const tariffResponse = await fetch(
+      `${baseUrl}/api/ops/tariff?orgId=${organizationId}`,
+      { headers: { cookie: partnerCookie } }
+    );
+    expect(tariffResponse.status).toBe(403);
+
+    const acceptResponse = await fetch(
+      `${baseUrl}/api/partner/work-orders/${workOrderId}/accept`,
+      { method: "POST", headers: { cookie: partnerCookie } }
+    );
+    expect(acceptResponse.ok).toBe(true);
+    const submitResponse = await fetch(
+      `${baseUrl}/api/partner/work-orders/${workOrderId}/submit`,
+      {
+        method: "POST",
+        headers: {
+          cookie: partnerCookie,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          evidenceNotes: "维修完成，设备运行正常",
+          evidencePhotos: ["https://example.test/e2e/repair.jpg"],
+        }),
+      }
+    );
+    expect(submitResponse.ok).toBe(true);
+    expect(await submitResponse.json()).toMatchObject({ status: "PENDING_REVIEW" });
+
+    const approved = await requestJson(`/api/ops/work-orders/${workOrderId}/review`, {
+      decision: "approve",
+    });
+    expect(approved.status).toBe("COMPLETED");
+  }, 15_000);
 });
 
 function getChargingLimit(payload: JsonRecord): number {

@@ -122,6 +122,7 @@ describe("LocalAuthResolver", () => {
       },
     };
     const tags = tag ? [tag] : [];
+    const workOrders: import("../storage/types.js").WorkOrderRecord[] = [];
 
     return {
       init: async () => {},
@@ -160,6 +161,15 @@ describe("LocalAuthResolver", () => {
       getActiveSession: () => undefined,
       nextTransactionId: () => 1,
       upsertSession: (session) => session,
+      listWorkOrders: (orgId) =>
+        orgId ? workOrders.filter((workOrder) => workOrder.organizationId === orgId) : workOrders,
+      getWorkOrder: (id) => workOrders.find((workOrder) => workOrder.id === id),
+      upsertWorkOrder: (workOrder) => {
+        const index = workOrders.findIndex((current) => current.id === workOrder.id);
+        if (index >= 0) workOrders[index] = workOrder;
+        else workOrders.push(workOrder);
+        return workOrder;
+      },
       appendTrace: () => {},
       listTraces: () => [],
       clearTraces: () => {},

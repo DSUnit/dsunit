@@ -164,3 +164,30 @@ export const refundRecords = pgTable(
   },
   (t) => [index("idx_refund_retry").on(t.status, t.nextRetryAt)]
 );
+
+/** Service installation and maintenance work orders. */
+export const workOrders = pgTable(
+  "work_orders",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull(),
+    chargePointId: text("charge_point_id").notNull(),
+    type: text("type", { enum: ["install", "repair"] }).notNull(),
+    status: text("status", {
+      enum: ["PENDING", "ASSIGNED", "IN_PROGRESS", "PENDING_REVIEW", "COMPLETED"],
+    })
+      .notNull()
+      .default("PENDING"),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    assigneePartner: text("assignee_partner"),
+    evidenceNotes: text("evidence_notes"),
+    evidencePhotos: text("evidence_photos").array().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("idx_work_orders_org_status").on(t.organizationId, t.status),
+    index("idx_work_orders_partner_status").on(t.assigneePartner, t.status),
+  ]
+);

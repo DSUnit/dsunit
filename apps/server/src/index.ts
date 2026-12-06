@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "node:http";
 import { serve } from "@hono/node-server";
 import { builtinVendorQuirks } from "@dsunit/ext-vendors";
 import { createApiApp } from "./api/routes.js";
+import { AuthSessionStore } from "./api/auth-session.js";
 import { DefaultPowerArbiter, LocalAuthResolver } from "./engine/auth-power.js";
 import { InMemoryEventBus } from "./engine/event-bus.js";
 import { OcppGateway } from "./gateway/ocpp-gateway.js";
@@ -53,8 +54,9 @@ async function main() {
     );
   });
 
-  const app = createApiApp(repo, gateway, inspector);
-  mountCommercialRoutes(app, repo, gateway, eventBus); // 新增这一行
+  const authSessions = new AuthSessionStore();
+  const app = createApiApp(repo, gateway, inspector, authSessions);
+  mountCommercialRoutes(app, repo, gateway, eventBus, authSessions);
 
   const server = serve({
     fetch: app.fetch,

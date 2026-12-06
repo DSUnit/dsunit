@@ -8,6 +8,7 @@ import type {
   RfidLedgerEntry,
   SessionRecord,
   StorageRepository,
+  WorkOrderRecord,
 } from "./types.js";
 
 const MAX_TRACES_PER_CHARGER = 1000;
@@ -38,6 +39,26 @@ const CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_sessions_active
     ON sessions (organization_id, charge_point_id, connector_id)
     WHERE stopped_at IS NULL;
+  CREATE TABLE IF NOT EXISTS work_orders (
+    id text PRIMARY KEY,
+    organization_id text NOT NULL,
+    charge_point_id text NOT NULL,
+    type text NOT NULL CHECK (type IN ('install', 'repair')),
+    status text NOT NULL CHECK (
+      status IN ('PENDING', 'ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW', 'COMPLETED')
+    ),
+    title text NOT NULL,
+    description text NOT NULL,
+    assignee_partner text,
+    evidence_notes text,
+    evidence_photos text[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_work_orders_org_status
+    ON work_orders (organization_id, status);
+  CREATE INDEX IF NOT EXISTS idx_work_orders_partner_status
+    ON work_orders (assignee_partner, status);
   CREATE TABLE IF NOT EXISTS id_tags (
     organization_id text NOT NULL,
     tag_id text NOT NULL,
@@ -125,6 +146,7 @@ export class PostgresRepository implements StorageRepository {
   private readonly idTags = new Map<string, IdTagRecord>();
   private readonly rfidLedger: RfidLedgerEntry[] = [];
   private readonly sessions = new Map<number, SessionRecord>();
+  private readonly workOrders = new Map<string, WorkOrderRecord>();
   private readonly traces: OcppTraceEntry[] = [];
   private readonly persistentData = new Map<PersistentDataTable, Map<string, unknown>>();
   private txCounter = 1000;
@@ -173,6 +195,7 @@ export class PostgresRepository implements StorageRepository {
       tagRows,
       ledgerRows,
       sessionRows,
+      workOrderRows,
       traceRows,
       metadata,
       ...persistentRows
@@ -181,6 +204,20 @@ export class PostgresRepository implements StorageRepository {
       this.pool.query<{ data: unknown }>("SELECT data FROM id_tags"),
       this.pool.query<{ data: unknown }>("SELECT data FROM rfid_ledger ORDER BY created_at"),
       this.pool.query<{ data: unknown }>("SELECT data FROM sessions"),
+      this.pool.query<{
+        id: string;
+        organization_id: string;
+        charge_point_id: string;
+        type: WorkOrderRecord["type"];
+        status: WorkOrderRecord["status"];
+        title: string;
+        description: string;
+        assignee_partner: string | null;
+        evidence_notes: string | null;
+        evidence_photos: string[];
+        created_at: Date | string;
+        updated_at: Date | string;
+      }>("SELECT * FROM work_orders ORDER BY created_at DESC"),
       this.pool.query<{ data: unknown }>(
         "SELECT data FROM ocpp_traces ORDER BY timestamp"
       ),
@@ -219,6 +256,22 @@ export class PostgresRepository implements StorageRepository {
       const session = jsonValue<SessionRecord>(row.data);
       this.sessions.set(session.transactionId, session);
       this.txCounter = Math.max(this.txCounter, session.transactionId);
+    }
+    for (const row of workOrderRows.rows) {
+      this.workOrders.set(row.id, {
+        id: row.id,
+        organizationId: row.organization_id,
+        chargePointId: row.charge_point_id,
+        type: row.type,
+        status: row.status,
+        title: row.title,
+        description: row.description,
+        ...(row.assignee_partner ? { assigneePartner: row.assignee_partner } : {}),
+        ...(row.evidence_notes ? { evidenceNotes: row.evidence_notes } : {}),
+        evidencePhotos: row.evidence_photos ?? [],
+        createdAt: new Date(row.created_at).toISOString(),
+        updatedAt: new Date(row.updated_at).toISOString(),
+      });
     }
     for (const row of traceRows.rows) {
       this.traces.push(jsonValue<OcppTraceEntry>(row.data));
@@ -476,6 +529,56 @@ export class PostgresRepository implements StorageRepository {
       [session.organizationId]
     );
     return session;
+  }
+
+  listWorkOrders(organizationId?: string): WorkOrderRecord[] {
+    const orders = Array.from(this.workOrders.values()).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+    return organizationId
+      ? orders.filter((workOrder) => workOrder.organizationId === organizationId)
+      : orders;
+  }
+
+  getWorkOrder(id: string): WorkOrderRecord | undefined {
+    return this.workOrders.get(id);
+  }
+
+  upsertWorkOrder(workOrder: WorkOrderRecord): WorkOrderRecord {
+    const saved = { ...workOrder, evidencePhotos: [...workOrder.evidencePhotos] };
+    this.workOrders.set(saved.id, saved);
+    this.enqueueWrite(
+      `INSERT INTO work_orders (
+         id, organization_id, charge_point_id, type, status, title, description,
+         assignee_partner, evidence_notes, evidence_photos, created_at, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (id) DO UPDATE SET
+         organization_id = EXCLUDED.organization_id,
+         charge_point_id = EXCLUDED.charge_point_id,
+         type = EXCLUDED.type,
+         status = EXCLUDED.status,
+         title = EXCLUDED.title,
+         description = EXCLUDED.description,
+         assignee_partner = EXCLUDED.assignee_partner,
+         evidence_notes = EXCLUDED.evidence_notes,
+         evidence_photos = EXCLUDED.evidence_photos,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        saved.id,
+        saved.organizationId,
+        saved.chargePointId,
+        saved.type,
+        saved.status,
+        saved.title,
+        saved.description,
+        saved.assigneePartner ?? null,
+        saved.evidenceNotes ?? null,
+        saved.evidencePhotos,
+        saved.createdAt,
+        saved.updatedAt,
+      ]
+    );
+    return saved;
   }
 
   appendTrace(entry: OcppTraceEntry): void {

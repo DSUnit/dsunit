@@ -24,6 +24,14 @@ import {
 import { renderOpsDashboardHtml } from "../api/ops-ui.js";
 import { renderMobilePayHtml } from "../api/mobile-pay-ui.js";
 import { renderLoginHtml } from "../api/login-ui.js";
+import {
+  AuthSessionStore,
+  getCookieValue,
+  SESSION_COOKIE_NAME,
+  type AuthSession,
+  type UserRole,
+} from "../api/auth-session.js";
+import { mountWorkOrderRoutes } from "../api/work-orders.js";
 
 export type OrderStatus =
   | "PENDING_PAY"
@@ -118,17 +126,8 @@ interface OpsUserAccount {
   username: string;
   password: string;
   displayName: string;
-  role: "super_admin" | "tenant_admin";
+  role: UserRole;
   orgId?: string;
-}
-
-interface AuthSession {
-  token: string;
-  username: string;
-  displayName: string;
-  role: "super_admin" | "tenant_admin";
-  orgId?: string;
-  createdAt: string;
 }
 
 interface PersistedStoreData {
@@ -172,19 +171,15 @@ const DEMO_ACCOUNTS: OpsUserAccount[] = [
     role: "tenant_admin",
     orgId: "meizhou-hotel-01",
   },
+  {
+    username: "partner_mz",
+    password: process.env.PARTNER_PASSWORD ?? "123456",
+    displayName: "梅州演示电工",
+    role: "partner",
+  },
 ];
 
 const CONFIG_FILE = process.env.COMMERCIAL_CONFIG_FILE ?? "./data/dsunit-commercial-config.json";
-const SESSION_COOKIE_NAME = "dsunit_sid";
-
-function getCookieValue(cookieHeader: string | undefined, name: string): string | undefined {
-  if (!cookieHeader) return undefined;
-  for (const part of cookieHeader.split(";")) {
-    const [rawKey, ...rest] = part.trim().split("=");
-    if (rawKey === name) return decodeURIComponent(rest.join("="));
-  }
-  return undefined;
-}
 
 function normalizeRules(raw?: Partial<CommercialRuleConfig>): CommercialRuleConfig {
   const parsedMaxKw = Number(raw?.siteMaxPowerKw ?? 35);
@@ -374,7 +369,8 @@ export function mountCommercialRoutes(
   app: Hono,
   repo: StorageRepository,
   gateway: OcppGateway,
-  eventBus: EventBus
+  eventBus: EventBus,
+  authSessions: AuthSessionStore
 ): void {
   const orders = createPersistentMap<PaymentOrderState>(
     repo,
@@ -392,7 +388,6 @@ export function mountCommercialRoutes(
   const cardSessions = new Map<number, ActiveCardSessionTracker>();
   const startTimers = new Map<string, NodeJS.Timeout>();
   const stopTimers = new Map<string, NodeJS.Timeout>();
-  const authSessions = new Map<string, AuthSession>();
   const chargerAllocatedAmps = new Map<string, number>();
 
   const store = loadPersistedStore(repo);
@@ -521,9 +516,7 @@ export function mountCommercialRoutes(
   restoreActiveSessions();
 
   function getAuthSession(c: Context): AuthSession | null {
-    const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
-    if (!token) return null;
-    return authSessions.get(token) ?? null;
+    return authSessions.getFromCookie(c.req.header("cookie"));
   }
 
   function resolveAuthorizedOrgId(session: AuthSession, requestedOrgId?: string): string {
@@ -566,6 +559,16 @@ export function mountCommercialRoutes(
   function getAllAccounts(): OpsUserAccount[] {
     return [...DEMO_ACCOUNTS, ...store.customAccounts];
   }
+
+  mountWorkOrderRoutes(
+    app,
+    repo,
+    getAuthSession,
+    (username) =>
+      getAllAccounts().some(
+        (account) => account.username === username && account.role === "partner"
+      )
+  );
 
   // --- 结算储值/补贴卡扣款并释放并发锁 ---
   function settlePrepaidCardSession(
@@ -927,17 +930,13 @@ export function mountCommercialRoutes(
       return c.json({ ok: false, error: "账号或密码错误，请重新输入" }, 401);
     }
 
-    const token = randomUUID();
-    const session: AuthSession = {
-      token,
+    const session = authSessions.create({
       username: account.username,
       displayName: account.displayName,
       role: account.role,
       orgId: account.orgId,
-      createdAt: new Date().toISOString(),
-    };
-    authSessions.set(token, session);
-    c.header("Set-Cookie", `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+    });
+    c.header("Set-Cookie", `${SESSION_COOKIE_NAME}=${encodeURIComponent(session.token)}; Path=/; HttpOnly; SameSite=Lax`);
     return c.json({
       ok: true,
       user: {
@@ -951,7 +950,7 @@ export function mountCommercialRoutes(
 
   app.post("/api/ops/auth/logout", (c) => {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
-    if (token) authSessions.delete(token);
+    authSessions.delete(token);
     c.header("Set-Cookie", `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax`);
     return c.json({ ok: true });
   });

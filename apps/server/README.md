@@ -35,5 +35,24 @@ Example: `ws://localhost:3000/ocpp/1.6/default-org/MY-AC-01`
 | `ELECTRICITY_RATE` | `0.28` | Default rate (EUR/kWh) for session cost estimation |
 
 When `DATABASE_URL` is set, the server creates its PostgreSQL tables on startup and restores
-charger, session, RFID, payment, refund, and commercial configuration data. Without it, the
-server continues to use the JSON repository for local development and tests.
+charger, session, RFID, work-order, payment, refund, and commercial configuration data. Without
+it, the server continues to use the JSON repository for local development and tests.
+
+## Service Work Orders
+
+The demo electrician account is `partner_mz` / `123456`. It uses the normal
+`POST /api/ops/auth/login` flow and receives a `dsunit_sid` cookie. Partner sessions can only
+access `/api/partner/work-orders` and logout; operations, financial, charger, and tariff APIs are
+denied.
+
+Operations can create and filter installation (`install`) or repair (`repair`) tickets under
+`/api/ops/work-orders`, create a repair ticket from a faulted charger at
+`POST /api/ops/work-orders/from-fault`, assign a ticket at `POST /:id/assign`, and approve or
+reject submissions at `POST /:id/review` (`decision: "approve" | "reject"`). Tenant admins are
+restricted to their own organization.
+
+Partners can list and view only tickets assigned to their login name, clock in at
+`POST /api/partner/work-orders/:id/accept`, then submit `evidenceNotes` and HTTP(S)
+`evidencePhotos` URLs at `POST /api/partner/work-orders/:id/submit`. Rejected tickets return to
+`IN_PROGRESS` with the review reason appended to the evidence notes. Approved tickets become
+`COMPLETED`.
