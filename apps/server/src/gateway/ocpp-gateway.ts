@@ -13,6 +13,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { TraceInspector } from "../inspector/trace-stream.js";
 import { validateOcpp16Payload } from "../inspector/validator.js";
 import type { ChargerRecord, StorageRepository } from "../storage/types.js";
+import { stopReasonLabel } from "../utils/stop-reason.js";
 
 const CALL = 2;
 const CALLRESULT = 3;
@@ -559,6 +560,7 @@ export class OcppGateway {
             currentPowerW: 0,
             stoppedAt: typeof payload.timestamp === "string" ? payload.timestamp : now,
             stopReason,
+            stopReasonLabel: stopReasonLabel(stopReason),
             estimatedCost,
           });
 

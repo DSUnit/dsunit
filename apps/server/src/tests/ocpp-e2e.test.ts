@@ -116,12 +116,30 @@ class VirtualCharger {
     });
   }
 
-  async reportFault(): Promise<void> {
+  async reportFault(
+    errorCode = "OtherError",
+    info?: string,
+    vendorErrorCode?: string
+  ): Promise<void> {
     await this.call("StatusNotification", {
       connectorId: 1,
-      errorCode: "OtherError",
+      errorCode,
+      info,
+      vendorErrorCode,
       status: "Faulted",
       timestamp: new Date().toISOString(),
+    });
+  }
+
+  async stopCharging(reason: string): Promise<void> {
+    const transactionId = this.nextTransactionId;
+    if (transactionId === undefined) throw new Error("Cannot stop before starting a transaction");
+    this.nextTransactionId = undefined;
+    await this.call("StopTransaction", {
+      transactionId,
+      meterStop: this.meterWh,
+      timestamp: new Date().toISOString(),
+      reason,
     });
   }
 
@@ -472,6 +490,8 @@ describe("OCPP 1.6J end-to-end flows", () => {
     expect(typeof daily.kwh).toBe("number");
     expect(typeof daily.revenueFen).toBe("number");
     expect(typeof daily.faultedChargerCount).toBe("number");
+    expect(typeof (overview.monthly as JsonRecord).kwh).toBe("number");
+    expect(typeof (overview.monthly as JsonRecord).revenueFen).toBe("number");
 
     const unauthenticatedExport = await fetch(
       `${baseUrl}/api/ops/sessions/export.csv?orgId=${organizationId}`
@@ -491,10 +511,64 @@ describe("OCPP 1.6J end-to-end flows", () => {
       billingMode: "prepaid",
       active: true,
     });
+
     const enabledOverview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
     const enabledCards = enabledOverview.idTags as Array<JsonRecord>;
     expect(enabledCards.find((card) => card.tagId === tagId)?.active).toBe(true);
     expect(enabledCards.find((card) => card.tagId === tagId)?.balanceFen).toBe(2000);
+  });
+
+  it("persists StatusNotification fault details for station monitoring", async () => {
+    const charger = new VirtualCharger(baseUrl, "CP-FAULT-DETAILS");
+    try {
+      await charger.connect();
+      await charger.reportFault("HighTemperature", "散热风道温度过高", "TEMP-42");
+      const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+      const chargers = overview.chargers as Array<JsonRecord>;
+      const faulted = chargers.find((item) => item.chargePointId === "CP-FAULT-DETAILS");
+      expect(faulted?.connectors).toMatchObject({
+        1: {
+          status: "Faulted",
+          errorCode: "HighTemperature",
+          info: "散热风道温度过高",
+          vendorErrorCode: "TEMP-42",
+        },
+      });
+    } finally {
+      await charger.close();
+    }
+  });
+
+  it("aggregates current-month session energy and records localized stop reasons", async () => {
+    const tagId = `MONTHLY-KPI-${randomUUID().slice(0, 8)}`;
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "Monthly KPI session",
+      billingMode: "prepaid",
+      initialBalanceYuan: 1000,
+    });
+    const before = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+    const beforeKwh = Number((before.monthly as JsonRecord).kwh);
+    const charger = new VirtualCharger(baseUrl, "CP-MONTHLY-KPI");
+    try {
+      await charger.connect();
+      const transactionId = await charger.startCharging(tagId);
+      await charger.reportMeterValue(10_000);
+      await charger.stopCharging("Local");
+
+      const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+      const monthly = overview.monthly as JsonRecord;
+      expect(monthly.kwh).toBeCloseTo(beforeKwh + 10, 2);
+      expect(Number(monthly.revenueFen)).toBeGreaterThan(0);
+      const sessions = overview.sessions as Array<JsonRecord>;
+      expect(sessions.find((session) => session.transactionId === transactionId)).toMatchObject({
+        stopReason: "Local",
+        stopReasonLabel: "刷卡/本地停止",
+      });
+    } finally {
+      await charger.close();
+    }
   });
 
   it("requires a reason and prevents RFID balance adjustments below zero", async () => {
@@ -591,6 +665,12 @@ describe("OCPP 1.6J end-to-end flows", () => {
         deltaFen: -700,
         balanceAfterFen: 300,
         refTxId: transactionId,
+      });
+      const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+      const sessions = overview.sessions as Array<JsonRecord>;
+      expect(sessions.find((session) => session.transactionId === transactionId)).toMatchObject({
+        stopReason: "LOW_BALANCE_AUTO_STOP",
+        stopReasonLabel: "费用耗尽停止",
       });
     } finally {
       await charger.close();

@@ -1,40 +1,24 @@
 import React, { useState } from 'react';
-import {
-  EmptyChargerIllustration,
-  IconCarbonLeaf,
-  IconChargerGun,
-  IconTreePine,
-} from './BrandAssets';
 
 /* -------------------------------------------------------------------------- */
-/* 1. 场站态势 Hero 横幅（青花山水瓷白底纹 + 绿色双碳换算）                      */
+/* 1. 场站态势 Hero 横幅（青花山水瓷白底纹）                                    */
 /* -------------------------------------------------------------------------- */
 
 export interface StationHeroBannerProps {
   stationName: string;
-  stationCode?: string;
   onlineCount: number;
   totalCount: number;
   chargingCount: number;
   faultCount: number;
-  /** 累计或当日充电电量 (kWh)，用于自动换算减碳与等效植树 */
-  totalKwh: number;
-  kwhLabel?: string;
 }
 
 export const StationHeroBanner: React.FC<StationHeroBannerProps> = ({
   stationName,
-  stationCode,
   onlineCount,
   totalCount,
   chargingCount,
   faultCount,
-  totalKwh,
-  kwhLabel = '当日绿电折算',
 }) => {
-  const safeKwh = Number.isFinite(totalKwh) && totalKwh > 0 ? totalKwh : 0;
-  const co2Kg = safeKwh * 0.58;
-  const equivalentTrees = co2Kg > 0 ? Math.max(1, Math.round(co2Kg / 18)) : 0;
   const healthText = faultCount > 0 ? '存在设备告警' : totalCount > 0 ? '运行平稳健康' : '待接入充电设备';
   const healthDotColor = faultCount > 0 ? 'bg-[#C83737] text-[#C83737]' : totalCount > 0 ? 'bg-[#0F8A5F] text-[#0F8A5F]' : 'bg-[#2B5EA7] text-[#2B5EA7]';
 
@@ -64,9 +48,6 @@ export const StationHeroBanner: React.FC<StationHeroBannerProps> = ({
               <span className={`ds-status-pulse inline-block h-2 w-2 rounded-full ${healthDotColor}`} />
               {healthText}
             </span>
-            {stationCode && (
-              <span className="text-xs font-mono text-[#52637A]">{stationCode}</span>
-            )}
           </div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0F172A] sm:text-2xl">
             {stationName}
@@ -78,30 +59,6 @@ export const StationHeroBanner: React.FC<StationHeroBannerProps> = ({
           </p>
         </div>
 
-        {/* 右侧双碳成果展示组 */}
-        <div className="grid grid-cols-2 gap-3 sm:min-w-[330px]">
-          <div className="rounded-xl border border-[#DCE4F0] bg-white/90 px-4 py-3 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[#0F8A5F]">
-              <IconCarbonLeaf size={15} />
-              <span>{kwhLabel} · 减碳</span>
-            </div>
-            <div className="ds-tabular mt-1.5 text-xl font-semibold text-[#0F172A]">
-              {co2Kg.toFixed(1)}
-              <span className="ml-1 text-xs font-normal text-[#52637A]">kg CO₂</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#DCE4F0] bg-white/90 px-4 py-3 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[#163A70]">
-              <IconTreePine size={15} />
-              <span>等效公益植树</span>
-            </div>
-            <div className="ds-tabular mt-1.5 text-xl font-semibold text-[#0F172A]">
-              {equivalentTrees}
-              <span className="ml-1 text-xs font-normal text-[#52637A]">棵</span>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -243,172 +200,7 @@ export const LoadGaugeCard: React.FC<LoadGaugeCardProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/* 3. 可视化充电桩车位矩阵 (Visual Bay Grid)                                     */
-/* -------------------------------------------------------------------------- */
-
-export interface ChargerBayItem {
-  id: string;
-  name?: string;
-  online: boolean;
-  status: string; // e.g. Available, Charging, Faulted, Offline
-  powerKw?: number;
-  maxPowerKw?: number;
-  connectorCount?: number;
-  provisioned?: boolean;
-  charging?: boolean;
-}
-
-export interface ChargerBayGridProps {
-  chargers: ChargerBayItem[];
-  onUnlock?: (cpId: string) => void;
-  onReset?: (cpId: string) => void;
-  onRemoteStop?: (cpId: string) => void;
-  onViewConfig?: (cpId: string) => void;
-}
-
-export const ChargerBayGrid: React.FC<ChargerBayGridProps> = ({
-  chargers,
-  onUnlock,
-  onReset,
-  onRemoteStop,
-  onViewConfig,
-}) => {
-  if (!chargers.length) {
-    return (
-      <div className="flex flex-col items-center justify-center py-10 text-center">
-        <EmptyChargerIllustration />
-        <p className="mt-3 text-sm font-medium text-[#0F172A]">暂无纳管充电桩</p>
-        <p className="mt-1 text-xs text-[#52637A]">
-          等待现场 OCPP 设备首次连接后，车位态势将实时呈现。
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {chargers.map((cp) => {
-        const lower = (cp.status || '').toLowerCase();
-        const isFault = lower.includes('fault') || lower.includes('error');
-        const isCharging = cp.online && (lower.includes('charg') || lower.includes('prepar'));
-        const isAvailable = cp.online && !isFault && !isCharging;
-
-        let badgeText = '离线';
-        let badgeStyle = 'bg-slate-100 text-slate-600 border-slate-200';
-        let dotStyle = 'bg-slate-400';
-        let topBar = 'bg-slate-300';
-
-        if (isFault) {
-          badgeText = '故障告警';
-          badgeStyle = 'bg-red-50 text-[#C83737] border-red-200';
-          dotStyle = 'bg-[#C83737] text-[#C83737] ds-status-pulse';
-          topBar = 'bg-[#C83737]';
-        } else if (isCharging) {
-          badgeText = '充电中';
-          badgeStyle = 'bg-[#EBF2FA] text-[#163A70] border-[#BFDBFE]';
-          dotStyle = 'bg-[#2B5EA7] text-[#2B5EA7] ds-status-pulse';
-          topBar = 'bg-[#2B5EA7]';
-        } else if (isAvailable) {
-          badgeText = '空闲可用';
-          badgeStyle = 'bg-emerald-50 text-[#0F8A5F] border-emerald-200';
-          dotStyle = 'bg-[#0F8A5F]';
-          topBar = 'bg-[#0F8A5F]';
-        }
-
-        const power = cp.powerKw ?? 0;
-        const maxPower = cp.maxPowerKw && cp.maxPowerKw > 0 ? cp.maxPowerKw : 7;
-        const powerRatio = Math.min(100, Math.round((power / maxPower) * 100));
-
-        return (
-          <div
-            key={cp.id}
-            className="relative overflow-hidden rounded-xl border border-[#DCE4F0] bg-white p-4 transition-shadow hover:shadow-md"
-          >
-            <div className={`absolute inset-x-0 top-0 h-1 ${topBar}`} />
-
-            <div className="flex items-start justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F6F8FC] text-[#163A70] border border-[#EBF2FA]">
-                  <IconChargerGun size={18} />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-[#0F172A]">{cp.name || cp.id}</div>
-                  <div className="truncate font-mono text-[11px] text-[#52637A]">{cp.id}</div>
-                </div>
-              </div>
-              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badgeStyle}`}>
-                <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotStyle}`} />
-                {badgeText}
-              </span>
-            </div>
-
-            {/* 实时功率迷你能量条 */}
-            <div className="mt-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#52637A]">实时输出功率</span>
-                <span className="ds-tabular font-semibold text-[#0F172A]">
-                  {power.toFixed(1)} <span className="font-normal text-[#52637A]">/ {maxPower} kW</span>
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EBF2FA]">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${isFault ? 'bg-[#C83737]' : 'bg-[#2B5EA7]'}`}
-                  style={{ width: `${powerRatio}%` }}
-                />
-              </div>
-            </div>
-
-            {/* 底部快捷操作 */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-3 text-xs">
-              <span className="text-[#52637A]">接口数：{cp.connectorCount ?? 1} 枪</span>
-              <div className="flex flex-wrap gap-2">
-                {onUnlock && (
-                  <button
-                    type="button"
-                    onClick={() => onUnlock(cp.id)}
-                    className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
-                  >
-                    远程解锁
-                  </button>
-                )}
-                {onReset && (
-                  <button
-                    type="button"
-                    onClick={() => onReset(cp.id)}
-                    className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
-                  >
-                    远程重启
-                  </button>
-                )}
-                {cp.charging && onRemoteStop && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoteStop(cp.id)}
-                    className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-                  >
-                    强制停止 / 强结退差
-                  </button>
-                )}
-                {cp.provisioned && onViewConfig && (
-                  <button
-                    type="button"
-                    onClick={() => onViewConfig(cp.id)}
-                    className="rounded-md border border-[#DCE4F0] px-2.5 py-1 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
-                  >
-                    查看配置 / 桩贴
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/* 4. 24小时（48时段）峰平谷电价阶梯面积图                                       */
+/* 3. 24小时（48时段）峰平谷电价阶梯面积图                                       */
 /* -------------------------------------------------------------------------- */
 
 export interface TariffStepChartProps {

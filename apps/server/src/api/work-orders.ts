@@ -55,7 +55,8 @@ export function mountWorkOrderRoutes(
   getSession: SessionResolver,
   isPartnerAccount: (username: string) => boolean,
   isRegisteredCharger: (organizationId: string, chargePointId: string) => boolean =
-    (organizationId, chargePointId) => Boolean(repo.getCharger(organizationId, chargePointId))
+    (organizationId, chargePointId) => Boolean(repo.getCharger(organizationId, chargePointId)),
+  getPartnerDisplayName: (username: string) => string | undefined = () => undefined
 ): void {
   function getOpsSession(context: Context): AuthSession | Response {
     const session = getSession(context);
@@ -134,6 +135,7 @@ export function mountWorkOrderRoutes(
       chargePointId?: string;
       chargePointIds?: unknown;
       generalFault?: unknown;
+      assigneePartner?: unknown;
       type?: WorkOrderType;
       title?: string;
       description?: string;
@@ -144,6 +146,12 @@ export function mountWorkOrderRoutes(
       body.organizationId !== session.orgId
     ) {
       return jsonError(context, "Forbidden", 403);
+    }
+    if (body.assigneePartner !== undefined && session.role !== "super_admin") {
+      return jsonError(context, "Only platform administrators can assign service providers", 403);
+    }
+    if (body.assigneePartner !== undefined) {
+      return jsonError(context, "Create the work order first, then assign it", 400);
     }
     const organizationId =
       session.role === "tenant_admin" ? session.orgId : body.organizationId;
@@ -189,7 +197,7 @@ export function mountWorkOrderRoutes(
       repo.upsertWorkOrder({
         id: randomUUID(),
         organizationId,
-        chargePointId: body.generalFault === true ? "普遍故障" : chargePointIds.join(", "),
+        chargePointId: body.generalFault === true ? "通用" : chargePointIds.join(", "),
         chargePointIds,
         generalFault: body.generalFault === true,
         type: body.type,
@@ -254,6 +262,9 @@ export function mountWorkOrderRoutes(
   app.post("/api/ops/work-orders/:id/assign", async (context) => {
     const session = getOpsSession(context);
     if (session instanceof Response) return session;
+    if (session.role !== "super_admin") {
+      return jsonError(context, "Only platform administrators can assign work orders", 403);
+    }
     const workOrder = repo.getWorkOrder(context.req.param("id"));
     if (!workOrder) return jsonError(context, "Work order not found", 404);
     if (!canManageOrganization(session, workOrder.organizationId)) {
@@ -269,12 +280,15 @@ export function mountWorkOrderRoutes(
       return jsonError(context, "Unknown partner account", 400);
     }
 
+    const dispatchedAt = new Date().toISOString();
     return context.json(
       repo.upsertWorkOrder({
         ...workOrder,
         assigneePartner,
+        partnerName: getPartnerDisplayName(assigneePartner) ?? assigneePartner,
+        dispatchedAt,
         status: "ASSIGNED",
-        updatedAt: new Date().toISOString(),
+        updatedAt: dispatchedAt,
       })
     );
   });

@@ -77,6 +77,7 @@ export interface SessionRecord {
   startedAt: string;
   stoppedAt?: string;
   stopReason?: string;
+  stopReasonLabel?: string;
   estimatedCost?: number;
 }
 
@@ -120,6 +121,8 @@ export interface WorkOrderRecord {
   title: string;
   description: string;
   assigneePartner?: string;
+  partnerName?: string;
+  dispatchedAt?: string;
   evidenceNotes?: string;
   evidencePhotos: string[];
   createdAt: string;

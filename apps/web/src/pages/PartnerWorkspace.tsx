@@ -22,6 +22,8 @@ interface WorkOrder {
   title: string;
   description: string;
   assigneePartner?: string;
+  partnerName?: string;
+  dispatchedAt?: string;
   evidenceNotes?: string;
   evidencePhotos: string[];
   createdAt: string;
@@ -308,8 +310,10 @@ function PartnerOrderCard({
         <div>
           <dt className="text-xs text-slate-400">场站 / 设备</dt>
           <dd className="mt-1 break-all text-slate-700">
-            {order.organizationId} · {order.generalFault
-              ? "普遍故障"
+            {order.organizationId} · {order.generalFault ||
+            order.chargePointId === "普遍故障" ||
+            order.chargePointId === "通用"
+              ? "通用"
               : order.chargePointIds?.length
                 ? order.chargePointIds.join("、")
                 : order.chargePointId}

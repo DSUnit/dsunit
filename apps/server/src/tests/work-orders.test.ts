@@ -70,7 +70,9 @@ describe("work-order lifecycle and partner access", () => {
       app,
       repo,
       (context) => sessions.getFromCookie(context.req.header("cookie")),
-      (username) => username === "partner_mz" || username === "partner_other"
+      (username) => username === "partner_mz" || username === "partner_other",
+      undefined,
+      (username) => username === "partner_mz" ? "梅州安装服务商" : undefined
     );
   });
 
@@ -128,7 +130,12 @@ describe("work-order lifecycle and partner access", () => {
       "POST",
       { assigneePartner: "partner_mz" }
     );
-    expect(assigned.body).toMatchObject({ status: "ASSIGNED", assigneePartner: "partner_mz" });
+    expect(assigned.body).toMatchObject({
+      status: "ASSIGNED",
+      assigneePartner: "partner_mz",
+      partnerName: "梅州安装服务商",
+    });
+    expect(Date.parse(String((assigned.body as WorkOrderRecord).dispatchedAt))).not.toBeNaN();
 
     const ownOrders = await request("/api/partner/work-orders", partner);
     expect(ownOrders.body).toContainEqual(expect.objectContaining({ id: created.id }));
@@ -228,7 +235,7 @@ describe("work-order lifecycle and partner access", () => {
     });
     expect(general.response.status).toBe(201);
     expect(general.body).toMatchObject({
-      chargePointId: "普遍故障",
+      chargePointId: "通用",
       chargePointIds: [],
       generalFault: true,
     });
@@ -251,6 +258,41 @@ describe("work-order lifecycle and partner access", () => {
       description: "Must be rejected",
     });
     expect(unregistered.response.status).toBe(400);
+  });
+
+  it("restricts work-order dispatch and direct provider selection to platform admins", async () => {
+    const pending = await createOrder();
+    const tenantDirectAssignment = await request("/api/ops/work-orders", tenant, "POST", {
+      organizationId: "default-org",
+      chargePointId: "CP-WO-1",
+      assigneePartner: "partner_mz",
+      type: "repair",
+      title: "Operator cannot dispatch",
+      description: "Dispatch is controlled by platform administrators",
+    });
+    expect(tenantDirectAssignment.response.status).toBe(403);
+
+    const tenantDispatch = await request(
+      `/api/ops/work-orders/${pending.id}/assign`,
+      tenant,
+      "POST",
+      { assigneePartner: "partner_mz" }
+    );
+    expect(tenantDispatch.response.status).toBe(403);
+
+    const adminDispatch = await request(
+      `/api/ops/work-orders/${pending.id}/assign`,
+      admin,
+      "POST",
+      { assigneePartner: "partner_mz" }
+    );
+    expect(adminDispatch.response.status).toBe(200);
+    expect(adminDispatch.body).toMatchObject({
+      status: "ASSIGNED",
+      partnerName: "梅州安装服务商",
+      assigneePartner: "partner_mz",
+    });
+    expect(Date.parse(String((adminDispatch.body as WorkOrderRecord).dispatchedAt))).not.toBeNaN();
   });
 
   it("creates a repair ticket from a faulted charger and blocks other orgs for tenants", async () => {

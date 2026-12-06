@@ -33,6 +33,7 @@ import {
 } from "../api/auth-session.js";
 import { mountWorkOrderRoutes } from "../api/work-orders.js";
 import { hasWebBuild, readWebIndex } from "../web-frontend.js";
+import { stopReasonLabel } from "../utils/stop-reason.js";
 
 export type OrderStatus =
   | "PENDING_PAY"
@@ -68,6 +69,7 @@ export interface PaymentOrderState {
   startedAt?: string;
   stoppedAt?: string;
   stopReason?: string;
+  stopReasonLabel?: string;
 }
 
 export interface RefundRecordState {
@@ -139,7 +141,7 @@ interface PersistedStoreData {
 }
 
 const PRESET_ORGS: Array<{ id: string; name: string }> = [
-  { id: "default-org", name: "梅州东山优能 · 试点1号场 (default-org)" },
+  { id: "default-org", name: "梅州东山优能 · 试点1号场" },
   { id: "meizhou-gov-01", name: "梅州某单位内部车棚 (B2B托管)" },
   { id: "meizhou-hotel-01", name: "梅州客天下酒店停车场 (B2C自营)" },
 ];
@@ -580,7 +582,11 @@ export function mountCommercialRoutes(
         (charger) =>
           charger.organizationId === organizationId &&
           charger.chargePointId === chargePointId
-      )
+      ),
+    (username) =>
+      getAllAccounts().find(
+        (account) => account.username === username && account.role === "partner"
+      )?.displayName
   );
 
   // --- 结算储值/补贴卡扣款并释放并发锁 ---
@@ -814,6 +820,10 @@ export function mountCommercialRoutes(
     const snapshot = order?.tariffSnapshot ?? cardTracker?.tariffSnapshot ?? orgCfg.tariff;
 
     const breakdown = applyMeterSample(acc, snapshot, session.lastMeterWh, new Date(evt.occurredAt));
+    repo.upsertSession({
+      ...session,
+      estimatedCost: breakdown.totalFen / 100,
+    });
     const bufferFen = orgCfg.rules.safetyBufferFen;
 
     if (order) {
@@ -825,6 +835,7 @@ export function mountCommercialRoutes(
       if (order.status === "CHARGING" && shouldTriggerLowBalanceStop(order.prepaidFen, breakdown.totalFen, bufferFen)) {
         order.status = "STOPPING";
         order.stopReason = "LOW_BALANCE_AUTO_STOP";
+        order.stopReasonLabel = stopReasonLabel(order.stopReason);
         armStopTimeout(order);
         await gateway
           .sendCommand(order.organizationId, order.chargePointId, "RemoteStopTransaction", {
@@ -871,6 +882,7 @@ export function mountCommercialRoutes(
         session.meterStopWh = frozen.meterStopWh;
         session.stoppedAt = frozen.stoppedAt;
         session.stopReason = frozen.stopReason;
+        session.stopReasonLabel = stopReasonLabel(frozen.stopReason);
         repo.upsertSession(session);
       }
       const cardTracker = cardSessions.get(transactionId);
@@ -883,15 +895,33 @@ export function mountCommercialRoutes(
 
     const acc = accumulators.get(transactionId);
     const cardTracker = cardSessions.get(transactionId);
-    let cardFinalFen = cardTracker?.lastActualFen ?? 0;
-    if (acc && cardTracker) {
-      const finalCardCost = applyMeterSample(acc, cardTracker.tariffSnapshot, meterStopWh, new Date(evt.occurredAt));
-      cardFinalFen = finalCardCost.totalFen;
-    }
-    settlePrepaidCardSession(transactionId, cardFinalFen, stopReason ?? "Normal");
-
     const orderNo = txToOrderNo.get(transactionId);
     const order = orderNo ? orders.get(orderNo) : undefined;
+    const finalCost = acc
+      ? applyMeterSample(
+          acc,
+          order?.tariffSnapshot ?? cardTracker?.tariffSnapshot ?? getOrgConfig(evt.organizationId).tariff,
+          meterStopWh,
+          new Date(evt.occurredAt)
+        )
+      : undefined;
+    const cardFinalFen = finalCost?.totalFen ?? cardTracker?.lastActualFen ?? 0;
+    const session = repo.getSessionByTransactionId(transactionId);
+    const finalStopReason =
+      order?.stopReason ??
+      (session?.stopReason === "FORCE_CLOSED_BY_OPS"
+        ? session.stopReason
+        : undefined) ??
+      (cardSessions.get(transactionId)?.autoStopTriggered
+        ? "LOW_BALANCE_AUTO_STOP"
+        : stopReason ?? "Normal");
+    if (session) {
+      session.stopReason = finalStopReason;
+      session.stopReasonLabel = stopReasonLabel(finalStopReason);
+      if (finalCost) session.estimatedCost = finalCost.totalFen / 100;
+      repo.upsertSession(session);
+    }
+    settlePrepaidCardSession(transactionId, cardFinalFen, finalStopReason);
 
     if (order) {
       const stTimer = stopTimers.get(order.outTradeNo);
@@ -903,10 +933,10 @@ export function mountCommercialRoutes(
       if (order.status !== "COMPLETED" && order.status !== "REFUNDING") {
         order.status = "SETTLING";
         order.stoppedAt = evt.occurredAt;
-        order.stopReason = order.stopReason ?? stopReason ?? "Normal";
+        order.stopReason = finalStopReason;
+        order.stopReasonLabel = stopReasonLabel(finalStopReason);
 
-        if (acc) {
-          const finalCost = applyMeterSample(acc, order.tariffSnapshot, meterStopWh, new Date(evt.occurredAt));
+        if (acc && finalCost) {
           order.totalEnergyWh = acc.totalEnergyWh;
           order.elecFeeFen = finalCost.elecFeeFen;
           order.svcFeeFen = finalCost.svcFeeFen;
@@ -1420,12 +1450,35 @@ export function mountCommercialRoutes(
     if (!activeSession) {
       return c.json({ ok: false, error: "No active charging session found" }, 409);
     }
+    const previousStopReason = activeSession.stopReason;
+    const previousStopReasonLabel = activeSession.stopReasonLabel;
+    activeSession.stopReason = "FORCE_CLOSED_BY_OPS";
+    activeSession.stopReasonLabel = stopReasonLabel(activeSession.stopReason);
+    repo.upsertSession(activeSession);
+    const orderNo = txToOrderNo.get(activeSession.transactionId);
+    const activeOrder = orderNo ? orders.get(orderNo) : undefined;
+    const previousOrderStopReason = activeOrder?.stopReason;
+    const previousOrderStopReasonLabel = activeOrder?.stopReasonLabel;
+    if (activeOrder) {
+      activeOrder.stopReason = "FORCE_CLOSED_BY_OPS";
+      activeOrder.stopReasonLabel = stopReasonLabel(activeOrder.stopReason);
+    }
     try {
       const response = await gateway.sendCommand(orgId, chargePointId, "RemoteStopTransaction", {
         transactionId: activeSession.transactionId,
       });
       return c.json({ ok: true, response, transactionId: activeSession.transactionId });
     } catch (error) {
+      const currentSession = repo.getSessionByTransactionId(activeSession.transactionId);
+      if (currentSession && !currentSession.stoppedAt) {
+        currentSession.stopReason = previousStopReason;
+        currentSession.stopReasonLabel = previousStopReasonLabel;
+        repo.upsertSession(currentSession);
+      }
+      if (activeOrder && activeOrder.stopReason === "FORCE_CLOSED_BY_OPS") {
+        activeOrder.stopReason = previousOrderStopReason;
+        activeOrder.stopReasonLabel = previousOrderStopReasonLabel;
+      }
       return c.json(
         { ok: false, error: error instanceof Error ? error.message : "Remote stop failed" },
         400
@@ -1760,9 +1813,38 @@ export function mountCommercialRoutes(
     );
     const now = new Date();
     const businessOffsetMs = cfg.tariff.timezoneOffsetMinutes * 60_000;
+    const businessDate = new Date(now.getTime() + businessOffsetMs);
+    const businessMonthStart =
+      Date.UTC(businessDate.getUTCFullYear(), businessDate.getUTCMonth(), 1) -
+      businessOffsetMs;
     const businessDayStart =
       Math.floor((now.getTime() + businessOffsetMs) / 86_400_000) * 86_400_000 -
       businessOffsetMs;
+    const monthSessions = sessions.filter((session) => {
+      const startedAt = Date.parse(session.startedAt);
+      return startedAt >= businessMonthStart && startedAt <= now.getTime();
+    });
+    const monthlyKwh = Number(
+      (
+        monthSessions.reduce(
+          (sum, session) =>
+            sum + Math.max(0, (session.meterStopWh ?? session.lastMeterWh) - session.meterStartWh),
+          0
+        ) / 1000
+      ).toFixed(2)
+    );
+    const ordersByTransaction = new Map(
+      Array.from(orders.values())
+        .filter((order) => order.organizationId === orgId && order.ocppTransactionId !== undefined)
+        .map((order) => [order.ocppTransactionId!, order])
+    );
+    const monthlyRevenueFen = monthSessions.reduce((sum, session) => {
+      const order = ordersByTransaction.get(session.transactionId);
+      const sessionRevenueFen = order
+        ? order.actualFen
+        : Math.round((session.estimatedCost ?? 0) * 100);
+      return sum + Math.max(0, sessionRevenueFen);
+    }, 0);
     const todaySessions = sessions.filter((s) => {
       const startedAt = Date.parse(s.startedAt);
       return startedAt >= businessDayStart && startedAt <= now.getTime();
@@ -1848,6 +1930,10 @@ export function mountCommercialRoutes(
         revenueFen: todayRevenueFen,
         faultedChargerCount,
       },
+      monthly: {
+        kwh: monthlyKwh,
+        revenueFen: monthlyRevenueFen,
+      },
     });
   });
 
@@ -1929,6 +2015,7 @@ export function mountCommercialRoutes(
     }
     order.status = "STOPPING";
     order.stopReason = "USER_MANUAL_STOP";
+    order.stopReasonLabel = stopReasonLabel(order.stopReason);
     armStopTimeout(order);
 
     await gateway
@@ -1976,6 +2063,7 @@ export function mountCommercialRoutes(
         session.meterStopWh = snapshot.meterStopWh;
         session.stoppedAt = snapshot.stoppedAt;
         session.stopReason = snapshot.stopReason;
+        session.stopReasonLabel = stopReasonLabel(snapshot.stopReason);
         repo.upsertSession(session);
 
         void gateway
@@ -2001,6 +2089,7 @@ export function mountCommercialRoutes(
       }
       order.stoppedAt = nowIso;
       order.stopReason = "FORCE_CLOSED_BY_OPS";
+      order.stopReasonLabel = stopReasonLabel(order.stopReason);
 
       const { refundFen, writeOffFen } = calculateSettlementRefund(order.prepaidFen, order.actualFen);
       order.writeOffFen = writeOffFen;

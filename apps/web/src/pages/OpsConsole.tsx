@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { User } from "../api/client";
 import { apiClient } from "../api/client";
+import { connectorFaultReason } from "../utils/charger-fault.js";
 import {
-  ChargerBayGrid,
   LoadGaugeCard,
   RevenueDonutChart,
   StationHeroBanner,
   TariffStepChart,
 } from "../components/ExecutiveCharts";
-import { IconGridView, IconTableView } from "../components/BrandAssets";
 import { Button, Card, StatusBadge, TableContainer, Toast } from "../components/ui";
 
 type TariffPeriod = "valley" | "flat" | "peak" | "super_peak";
@@ -37,7 +36,12 @@ interface Charger {
   accessSecret?: string;
   allocatedAmps: number;
   livePowerKw: number;
-  connectors: Record<string, { status: string }>;
+  connectors: Record<string, {
+    status: string;
+    errorCode?: string;
+    info?: string;
+    vendorErrorCode?: string;
+  }>;
 }
 
 interface ProvisionedCharger {
@@ -62,6 +66,7 @@ interface ChargeSession {
   startedAt: string;
   stoppedAt?: string;
   stopReason?: string;
+  stopReasonLabel?: string;
 }
 
 interface PaymentOrder {
@@ -77,6 +82,7 @@ interface PaymentOrder {
   createdAt: string;
   stoppedAt?: string;
   stopReason?: string;
+  stopReasonLabel?: string;
 }
 
 interface RfidCard {
@@ -123,6 +129,10 @@ interface Overview {
     revenueFen: number;
     faultedChargerCount: number;
   };
+  monthly: {
+    kwh: number;
+    revenueFen: number;
+  };
 }
 
 interface TariffSlot {
@@ -163,6 +173,8 @@ interface WorkOrder {
   title: string;
   description: string;
   assigneePartner?: string;
+  partnerName?: string;
+  dispatchedAt?: string;
   evidenceNotes?: string;
   evidencePhotos: string[];
   createdAt: string;
@@ -562,7 +574,6 @@ function OverviewModule({
   const [model, setModel] = useState("DS-AC7K-3C");
   const [ratedKw, setRatedKw] = useState(7);
   const [showNewOrg, setShowNewOrg] = useState(false);
-  const [chargerView, setChargerView] = useState<"grid" | "list">("grid");
   const [newOrgId, setNewOrgId] = useState("");
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgBillingMode, setNewOrgBillingMode] = useState<"b2b" | "b2c">("b2c");
@@ -594,6 +605,8 @@ function OverviewModule({
     { label: "故障数", value: loading ? "…" : String(overview?.daily.faultedChargerCount ?? 0), hint: "至少一个接口故障的设备" },
     { label: "当日电量", value: loading ? "…" : `${(overview?.daily.kwh ?? 0).toFixed(2)} kWh`, hint: "按场站业务时区统计" },
     { label: "当日营收", value: loading ? "…" : money(overview?.daily.revenueFen), hint: "按订单结算时间统计" },
+    { label: "当月电量", value: loading ? "…" : `${(overview?.monthly.kwh ?? 0).toFixed(2)} kWh`, hint: "当前自然月有效会话累计" },
+    { label: "当月营收", value: loading ? "…" : money(overview?.monthly.revenueFen), hint: "当前自然月会话实际结算" },
   ];
 
   async function resetCharger(chargerId: string) {
@@ -728,12 +741,10 @@ function OverviewModule({
     <div className="space-y-5">
       <StationHeroBanner
         stationName={overview?.siteName ?? orgId}
-        stationCode={overview?.orgId ?? orgId}
         onlineCount={onlineCount}
         totalCount={overview?.chargers.length ?? 0}
         chargingCount={overview?.loadBalance.activeChargerCount ?? activeChargers.size}
         faultCount={faultCount}
-        totalKwh={overview?.daily.kwh ?? 0}
       />
       {user.role === "super_admin" && (
         <Card className="overflow-hidden">
@@ -774,7 +785,7 @@ function OverviewModule({
           )}
         </Card>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
         {metricCards.map((metric) => (
           <Card key={metric.label} className="p-5">
             <p className="text-sm text-slate-500">{metric.label}</p>
@@ -792,26 +803,6 @@ function OverviewModule({
           detail={`${overview?.siteName ?? orgId} · 实时连接与接口状态`}
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-md border border-[#DCE4F0] p-0.5" aria-label="充电桩视图">
-                <button
-                  type="button"
-                  aria-pressed={chargerView === "grid"}
-                  onClick={() => setChargerView("grid")}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium ${chargerView === "grid" ? "bg-[#163A70] text-white" : "text-slate-600 hover:bg-slate-50"}`}
-                >
-                  <IconGridView />
-                  图形视图
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={chargerView === "list"}
-                  onClick={() => setChargerView("list")}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium ${chargerView === "list" ? "bg-[#163A70] text-white" : "text-slate-600 hover:bg-slate-50"}`}
-                >
-                  <IconTableView />
-                  列表视图
-                </button>
-              </div>
               {user.role === "super_admin" && (
                 <Button
                   variant="secondary"
@@ -856,36 +847,6 @@ function OverviewModule({
         ) : !overview?.chargers.length ? (
           <EmptyState title="暂无纳管设备" detail="登记设备或等待充电桩首次连接后，设备状态会显示在此处。" />
         ) : (
-          chargerView === "grid" ? (
-            <div className="p-4">
-              <ChargerBayGrid
-                chargers={overview.chargers.map((charger) => {
-                  const active = activeChargers.has(charger.chargePointId);
-                  return {
-                    id: charger.chargePointId,
-                    name: charger.spotLabel,
-                    online: charger.online,
-                    status: chargerFaulted(charger)
-                      ? "Faulted"
-                      : active
-                        ? "Charging"
-                        : charger.online
-                          ? "Available"
-                          : "Offline",
-                    powerKw: charger.livePowerKw,
-                    maxPowerKw: charger.ratedKw,
-                    connectorCount: Object.keys(charger.connectors).length,
-                    charging: active || Object.values(charger.connectors).some((connector) => connector.status === "Charging"),
-                    provisioned: charger.provisionStatus !== "AUTO_DISCOVERED" && typeof charger.accessSecret === "string",
-                  };
-                })}
-                onUnlock={unlockCharger}
-                onReset={(chargerId) => void resetCharger(chargerId)}
-                onRemoteStop={(chargerId) => void remoteStopCharger(chargerId)}
-                onViewConfig={(chargerId) => setSelectedProvisioningId(chargerId)}
-              />
-            </div>
-          ) : (
           <TableContainer>
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
@@ -921,7 +882,14 @@ function OverviewModule({
                       <td className="px-4 py-3 text-right tabular-nums">{charger.allocatedAmps}</td>
                       <td className="px-4 py-3 text-xs text-slate-600">
                         {Object.entries(charger.connectors).map(([connector, value]) => (
-                          <span key={connector} className="mr-2 whitespace-nowrap">#{connector} {value.status}</span>
+                          <span key={connector} className="mr-2 inline-flex max-w-full flex-wrap gap-x-1 whitespace-nowrap">
+                            <span>#{connector} {value.status}</span>
+                            {value.status === "Faulted" && (
+                              <span className="whitespace-normal text-red-700">
+                                故障原因：{connectorFaultReason(value)}
+                              </span>
+                            )}
+                          </span>
                         ))}
                       </td>
                       <td className="px-4 py-3">
@@ -989,7 +957,6 @@ function OverviewModule({
               </tbody>
             </table>
           </TableContainer>
-          )
         )}
       </Card>
 
@@ -1429,6 +1396,7 @@ function BillingModule({
                   <th className="px-4 py-3 font-medium">开始时间</th>
                   <th className="px-4 py-3 font-medium">结束时间</th>
                   <th className="px-4 py-3 font-medium">状态</th>
+                  <th className="px-4 py-3 font-medium">停充原因</th>
                   <th className="px-4 py-3 font-medium">操作</th>
                 </tr>
               </thead>
@@ -1442,6 +1410,7 @@ function BillingModule({
                     <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{time(session.startedAt)}</td>
                     <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{time(session.stoppedAt)}</td>
                     <td className="px-4 py-3"><StatusBadge status={session.stoppedAt ? "offline" : "online"}>{session.stoppedAt ? "已结束" : "进行中"}</StatusBadge></td>
+                    <td className="px-4 py-3 text-xs text-slate-600">{session.stopReasonLabel ?? session.stopReason ?? "—"}</td>
                     <td className="px-4 py-3">
                       {!session.stoppedAt && (
                         <Button
@@ -1548,7 +1517,7 @@ function BillingModule({
                         >
                           强制结单
                         </Button>
-                      ) : <span className="text-xs text-slate-400">{order.stopReason || "—"}</span>}
+                      ) : <span className="text-xs text-slate-400">—</span>}
                     </td>
                   </tr>
                 ))}
@@ -2345,7 +2314,7 @@ function WorkOrdersModule({
   const [error, setError] = useState("");
   const [type, setType] = useState<WorkOrderType>("repair");
   const [chargePointIds, setChargePointIds] = useState<string[]>([]);
-  const [generalFault, setGeneralFault] = useState(false);
+  const [generalFault, setGeneralFault] = useState(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [expandedId, setExpandedId] = useState("");
@@ -2390,7 +2359,7 @@ function WorkOrdersModule({
     );
     if (success) {
       setChargePointIds([]);
-      setGeneralFault(false);
+      setGeneralFault(true);
       setTitle("");
       setDescription("");
       await loadOrders();
@@ -2446,10 +2415,10 @@ function WorkOrdersModule({
               required={!generalFault}
               size={Math.min(5, Math.max(2, chargers.length + 1))}
               className="form-input mt-1 min-h-24"
-              value={generalFault ? ["__general_fault__"] : chargePointIds}
+              value={generalFault ? ["__general__"] : chargePointIds}
               onChange={(event) => {
                 const values = Array.from(event.currentTarget.selectedOptions, (option) => option.value);
-                if (values.includes("__general_fault__")) {
+                if (values.includes("__general__")) {
                   setGeneralFault(true);
                   setChargePointIds([]);
                 } else {
@@ -2458,13 +2427,13 @@ function WorkOrdersModule({
                 }
               }}
             >
-              <option value="__general_fault__">普遍故障</option>
+              <option value="__general__">通用</option>
               {chargers.map((chargerId) => (
                 <option key={chargerId} value={chargerId}>{chargerId}</option>
               ))}
             </select>
             <span className="mt-1 block font-normal text-slate-500">
-              可选择一台或多台；选择「普遍故障」后将清空具体桩号。
+              默认选择「通用」；选择具体桩号会清空「通用」，也可多选桩号。
             </span>
           </label>
           <input required className="form-input sm:col-span-2" placeholder="工单标题" value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -2513,21 +2482,24 @@ function WorkOrdersModule({
                       </div>
                       <h3 className="mt-2 text-sm font-semibold text-slate-800">{order.title}</h3>
                       <p className="mt-1 text-sm text-slate-600">
-                        {order.generalFault
-                          ? "普遍故障"
+                        {order.generalFault || order.chargePointId === "普遍故障" || order.chargePointId === "通用"
+                          ? "通用"
                           : order.chargePointIds?.length
                             ? order.chargePointIds.join("、")
                             : order.chargePointId}
                         {" · "}{order.description}
                       </p>
-                      <p className="mt-1 text-xs tabular-nums text-slate-400">创建于 {time(order.createdAt)} · 服务商 {order.assigneePartner ?? "尚未派单"}</p>
+                      <p className="mt-1 text-xs tabular-nums text-slate-400">
+                        创建于 {time(order.createdAt)} · 服务商 {order.partnerName ?? order.assigneePartner ?? "尚未派单"}
+                        {order.dispatchedAt ? ` · 平台派单时间 ${time(order.dispatchedAt)}` : ""}
+                      </p>
                     </div>
                     <Button variant="secondary" className="px-3 py-1.5" onClick={() => setExpandedId(expanded ? "" : order.id)}>
                       {expanded ? "收起详情" : "施工 / 验收详情"}
                     </Button>
                   </div>
 
-                  {(order.status === "PENDING" || order.status === "ASSIGNED") && (
+                  {user.role === "super_admin" && (order.status === "PENDING" || order.status === "ASSIGNED") && (
                     <div className="mt-4 flex flex-wrap items-end gap-2 rounded-md bg-slate-50 p-3">
                       <label className="w-52 text-xs text-slate-600">
                         派单服务商

@@ -43,6 +43,13 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
     await expect(page).toHaveURL(/\/ops\/overview$/);
     await expect(page.getByRole("heading", { name: "总览与设备监控" })).toBeVisible();
     await expect(page.getByText("控制台", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("图形视图", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("列表视图", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("当日绿电折算·减碳")).toHaveCount(0);
+    await expect(page.getByText("等效公益植树")).toHaveCount(0);
+    await expect(page.getByText("当月电量")).toBeVisible();
+    await expect(page.getByText("当月营收")).toBeVisible();
+    await expect(page.locator("div.rounded-2xl").first()).not.toContainText("default-org");
 
     await page.getByRole("button", { name: "新建场站" }).click();
     const orgIdInput = page.getByLabel("场站 ID");
@@ -76,7 +83,7 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
 
     await page.getByRole("button", { name: "平台设备入网登记" }).click();
     await expect(page.getByLabel("登记至当前场站")).toHaveValue(
-      "梅州东山优能 · 试点1号场 (default-org)"
+      "梅州东山优能 · 试点1号场"
     );
     await expect(page.getByText("目标运营商 / 场站")).toHaveCount(0);
     await page.getByPlaceholder("桩号 / SN").fill("PW-CONFIG-01");
@@ -118,6 +125,17 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
     await expect(page.getByRole("heading", { name: "订单与计费分账" })).toBeVisible();
     await page.getByRole("link", { name: /服务工单管理/ }).click();
     await expect(page.getByRole("heading", { name: "服务工单管理" })).toBeVisible();
+    const chargerSelection = page.getByLabel("充电桩编号（可多选）");
+    const selectedChargerValues = () =>
+      chargerSelection.locator("option:checked").evaluateAll((options) =>
+        options.map((option) => (option as HTMLOptionElement).value)
+      );
+    await expect.poll(selectedChargerValues).toEqual(["__general__"]);
+    await expect(chargerSelection.locator('option[value="__general__"]')).toHaveText("通用");
+    await chargerSelection.selectOption(["PW-CONFIG-01"]);
+    await expect.poll(selectedChargerValues).toEqual(["PW-CONFIG-01"]);
+    await chargerSelection.selectOption("__general__");
+    await expect.poll(selectedChargerValues).toEqual(["__general__"]);
 
     const order = await page.evaluate(async () => {
       const response = await fetch("/api/ops/work-orders", {
@@ -135,14 +153,32 @@ test("Docker browser smoke: auth, operations, partner, and OCPP lab", async ({ p
       if (!response.ok) throw new Error(`Create work order failed: ${response.status}`);
       return (await response.json()) as { id: string };
     });
-    await page.evaluate(async (orderId) => {
-      const response = await fetch(`/api/ops/work-orders/${encodeURIComponent(orderId)}/assign`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ assigneePartner: "partner_mz" }),
-      });
-      if (!response.ok) throw new Error(`Assign work order failed: ${response.status}`);
-    }, order.id);
+    await signOut(page);
+    await signIn(page, "pilot_mz", "123456");
+    const operatorDispatchResponse = await page.context().request.post(
+      new URL(`/api/ops/work-orders/${encodeURIComponent(order.id)}/assign`, page.url()).toString(),
+      { data: { assigneePartner: "partner_mz" } }
+    );
+    expect(operatorDispatchResponse.status()).toBe(403);
+    await page.goto("/ops/work-orders");
+    await expect(page.getByRole("heading", { name: "服务工单管理" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "派单", exact: true })).toHaveCount(0);
+
+    await signOut(page);
+    await signIn(page, "admin", "dsunit2026");
+    const adminDispatchResponse = await page.context().request.post(
+      new URL(`/api/ops/work-orders/${encodeURIComponent(order.id)}/assign`, page.url()).toString(),
+      { data: { assigneePartner: "partner_mz" } }
+    );
+    expect(adminDispatchResponse.status()).toBe(200);
+    const assignedOrder = (await adminDispatchResponse.json()) as {
+      partnerName: string;
+      dispatchedAt: string;
+    };
+    expect(assignedOrder.partnerName).toBeTruthy();
+    expect(assignedOrder.dispatchedAt).toBeTruthy();
+    await page.goto("/ops/work-orders");
+    await expect(page.getByText(/平台派单时间/)).toBeVisible();
 
     await signOut(page);
     await signIn(page, "partner_mz", "123456");
