@@ -28,13 +28,20 @@ class VirtualCharger {
   private backgroundError: Error | undefined;
   readonly serverCalls: Array<{ action: string; payload: JsonRecord }> = [];
   readonly ready: Promise<void>;
+  rejectRemoteStart = false;
+  autoStartOnRemoteStart = false;
 
-  constructor(baseUrl: string, chargePointId: string, targetOrgId = organizationId) {
+  constructor(
+    baseUrl: string,
+    chargePointId: string,
+    targetOrgId = organizationId,
+    headers?: Record<string, string>
+  ) {
     const url = new URL(
       `/ocpp/1.6/${targetOrgId}/${chargePointId}`,
       baseUrl.replace(/^http/, "ws")
     );
-    this.ws = new WebSocket(url, "ocpp1.6");
+    this.ws = new WebSocket(url, "ocpp1.6", headers ? { headers } : undefined);
     this.ws.on("message", (raw) => {
       void this.handleFrame(raw.toString()).catch((error: unknown) => {
         this.backgroundError = error instanceof Error ? error : new Error(String(error));
@@ -194,8 +201,34 @@ class VirtualCharger {
     const payload = (frame[3] ?? {}) as JsonRecord;
     this.serverCalls.push({ action, payload });
 
-    const response: JsonRecord = { status: "Accepted" };
+    const response: JsonRecord =
+      action === "RemoteStartTransaction" && this.rejectRemoteStart
+        ? { status: "Rejected" }
+        : { status: "Accepted" };
     this.ws.send(JSON.stringify([3, messageId, response]));
+
+    if (
+      action === "RemoteStartTransaction" &&
+      !this.rejectRemoteStart &&
+      this.autoStartOnRemoteStart &&
+      typeof payload.idTag === "string"
+    ) {
+      const idTag = payload.idTag;
+      void this.call("StartTransaction", {
+        connectorId: typeof payload.connectorId === "number" ? payload.connectorId : 1,
+        idTag,
+        meterStart: this.meterWh,
+        timestamp: new Date().toISOString(),
+      })
+        .then((res) => {
+          if (typeof res.transactionId === "number") {
+            this.nextTransactionId = res.transactionId;
+          }
+        })
+        .catch((error: unknown) => {
+          this.backgroundError = error instanceof Error ? error : new Error(String(error));
+        });
+    }
 
     if (
       action === "RemoteStopTransaction" &&
@@ -650,7 +683,9 @@ describe("OCPP 1.6J end-to-end flows", () => {
         "server-initiated RemoteStopTransaction"
       );
       await waitUntil(async () => {
-        const tagsResponse = await fetch(`${baseUrl}/api/tags/${organizationId}`);
+        const tagsResponse = await fetch(`${baseUrl}/api/tags/${organizationId}`, {
+          headers: { cookie: authCookie },
+        });
         const tags = (await tagsResponse.json()) as Array<JsonRecord>;
         const tag = tags.find((item) => item.tagId === tagId);
         return tag?.balanceFen === 300 && tag.activeTxId === null;
@@ -686,7 +721,7 @@ describe("OCPP 1.6J end-to-end flows", () => {
           requestJson(
             `/api/tags/${organizationId}`,
             { tagId: `LOAD-BALANCE-${index}`, label: `Load balance test ${index}` },
-            false
+            true
           )
         )
       );
@@ -1204,6 +1239,339 @@ describe("OCPP 1.6J end-to-end flows", () => {
     } finally {
       await chargerA.close();
       await chargerB.close();
+    }
+  });
+
+  it("blocks anonymous access to /api/* routes, isolates tenant_admin, and preserves RFID balance on tag upsert", async () => {
+    const anonChargers = await fetch(`${baseUrl}/api/chargers`);
+    expect(anonChargers.status).toBe(401);
+    const anonSessions = await fetch(`${baseUrl}/api/sessions`);
+    expect(anonSessions.status).toBe(401);
+    const anonTraces = await fetch(`${baseUrl}/api/traces`);
+    expect(anonTraces.status).toBe(401);
+    const anonCmd = await fetch(`${baseUrl}/api/chargers/default-org/CP-X/command`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "Reset", payload: { type: "Soft" } }),
+    });
+    expect(anonCmd.status).toBe(401);
+
+    // Public health endpoint stays accessible
+    const apiHealth = await fetch(`${baseUrl}/api/health`);
+    expect(apiHealth.status).toBe(200);
+
+    // tenant_admin cannot read/write another tenant's resources
+    const tenantLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "pilot_mz", password: "123456" }),
+    });
+    const tenantCookie = tenantLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const crossTags = await fetch(`${baseUrl}/api/tags/meizhou-gov-01`, {
+      headers: { cookie: tenantCookie },
+    });
+    expect(crossTags.status).toBe(403);
+    const crossChargers = await fetch(`${baseUrl}/api/chargers?orgId=meizhou-gov-01`, {
+      headers: { cookie: tenantCookie },
+    });
+    expect(crossChargers.status).toBe(403);
+
+    // POST /api/tags/:orgId preserves existing prepaid billingMode and balanceFen
+    const tagId = "PRESERVE-BAL-01";
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "Prepaid Card",
+      billingMode: "prepaid",
+      initialBalanceYuan: 25,
+    });
+    const updatedTag = await requestJson(`/api/tags/${organizationId}`, {
+      tagId,
+      label: "Renamed Card",
+    });
+    expect(updatedTag).toMatchObject({
+      tagId,
+      label: "Renamed Card",
+      billingMode: "prepaid",
+      balanceFen: 2500,
+    });
+  });
+
+  it("enforces OCPP WebSocket Basic Auth for registered chargers with accessSecret", async () => {
+    const cpId = "CP-AUTH-SECRET-01";
+    const reg = await requestJson("/api/ops/chargers/register", {
+      orgId: organizationId,
+      chargePointId: cpId,
+      spotLabel: "Auth Bay 01",
+      model: "DS-AC7K-3C",
+      ratedKw: 7,
+    });
+    const secret = String((reg.charger as JsonRecord).accessSecret);
+    expect(secret).toMatch(/^ds_/);
+
+    // Missing Authorization header -> 401
+    await expect(
+      new Promise<void>((resolve, reject) => {
+        const ws = new WebSocket(
+          new URL(`/ocpp/1.6/${organizationId}/${cpId}`, baseUrl.replace(/^http/, "ws")),
+          "ocpp1.6"
+        );
+        ws.once("open", () => {
+          ws.close();
+          resolve();
+        });
+        ws.once("unexpected-response", (_req, res) => {
+          reject(new Error(`HTTP ${res.statusCode}`));
+        });
+        ws.once("error", reject);
+      })
+    ).rejects.toThrow("HTTP 401");
+
+    // Wrong secret -> 401
+    await expect(
+      new Promise<void>((resolve, reject) => {
+        const badAuth = Buffer.from(`${cpId}:wrong-secret`).toString("base64");
+        const ws = new WebSocket(
+          new URL(`/ocpp/1.6/${organizationId}/${cpId}`, baseUrl.replace(/^http/, "ws")),
+          "ocpp1.6",
+          { headers: { Authorization: `Basic ${badAuth}` } }
+        );
+        ws.once("open", () => {
+          ws.close();
+          resolve();
+        });
+        ws.once("unexpected-response", (_req, res) => {
+          reject(new Error(`HTTP ${res.statusCode}`));
+        });
+        ws.once("error", reject);
+      })
+    ).rejects.toThrow("HTTP 401");
+
+    // Valid Basic Auth -> accepted
+    const goodAuth = Buffer.from(`${cpId}:${secret}`).toString("base64");
+    const authedCharger = new VirtualCharger(baseUrl, cpId, organizationId, {
+      Authorization: `Basic ${goodAuth}`,
+    });
+    try {
+      await authedCharger.connect();
+    } finally {
+      await authedCharger.close();
+    }
+  });
+
+  it("enforces H5 driverToken ownership, prepay rejection refund, normal refund, and HTML XSS escaping", async () => {
+    // Reflected XSS escaping on /m/pay/:cpId
+    const xssRes = await fetch(
+      `${baseUrl}/m/pay/${encodeURIComponent('<img src=x onerror=alert(1)>')}?orgId=${encodeURIComponent('<script>x</script>')}`
+    );
+    expect(xssRes.status).toBe(200);
+    const xssHtml = await xssRes.text();
+    expect(xssHtml).not.toContain("<script>x</script>");
+    expect(xssHtml).not.toContain("<img src=x onerror=alert(1)>");
+    expect(xssHtml).toContain("&lt;img src=x onerror=alert(1)&gt;");
+
+    // Prepay rejected by charger immediately marks START_FAILED & triggers refund
+    const rejectCp = "CP-H5-REJECT";
+    const rejectCharger = new VirtualCharger(baseUrl, rejectCp);
+    rejectCharger.rejectRemoteStart = true;
+    try {
+      await rejectCharger.connect();
+      const rejRes = await fetch(`${baseUrl}/api/ops/pay/prepay`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ organizationId, chargePointId: rejectCp, prepaidYuan: 20 }),
+      });
+      expect(rejRes.status).toBe(400);
+      const rejData = (await rejRes.json()) as { order: JsonRecord };
+      expect(rejData.order.status).toBe("REFUNDING");
+      expect(rejData.order.refundFen).toBe(2000);
+    } finally {
+      await rejectCharger.close();
+    }
+
+    // Normal H5 prepay -> CHARGING -> cross-driver stop blocked (403) -> owner stop -> refund
+    const h5Cp = "CP-H5-FLOW";
+    const h5Charger = new VirtualCharger(baseUrl, h5Cp);
+    h5Charger.autoStartOnRemoteStart = true;
+    try {
+      await h5Charger.connect();
+      const prepayRes = await fetch(`${baseUrl}/api/ops/pay/prepay`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ organizationId, chargePointId: h5Cp, prepaidYuan: 30 }),
+      });
+      expect(prepayRes.status).toBe(200);
+      const prepayBody = (await prepayRes.json()) as {
+        ok: boolean;
+        order: JsonRecord;
+        driverToken: string;
+      };
+      const outTradeNo = String(prepayBody.order.outTradeNo);
+      const driverToken = prepayBody.driverToken;
+      expect(driverToken).toBeTruthy();
+      expect(prepayBody.order).not.toHaveProperty("driverToken");
+      expect(prepayBody.order).not.toHaveProperty("openid");
+
+      await waitUntil(async () => {
+        const stateRes = await fetch(
+          `${baseUrl}/api/mobile/charger-state?orgId=${organizationId}&cpId=${h5Cp}&orderNo=${outTradeNo}&driverToken=${driverToken}`
+        );
+        const state = (await stateRes.json()) as { activeOrder: JsonRecord | null };
+        return state.activeOrder?.status === "CHARGING";
+      }, "H5 order to reach CHARGING");
+
+      // Unauthenticated visitor sees busy=true but NOT another driver's activeOrder
+      const anonStateRes = await fetch(
+        `${baseUrl}/api/mobile/charger-state?orgId=${organizationId}&cpId=${h5Cp}`
+      );
+      const anonState = (await anonStateRes.json()) as { busy: boolean; activeOrder: unknown };
+      expect(anonState.busy).toBe(true);
+      expect(anonState.activeOrder).toBeNull();
+
+      // Stopping with wrong driverToken -> 403
+      const badStop = await fetch(`${baseUrl}/api/ops/pay/stop`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ outTradeNo, driverToken: "wrong-token" }),
+      });
+      expect(badStop.status).toBe(403);
+
+      // Stopping with valid driverToken -> 200 -> REFUNDING/COMPLETED
+      const goodStop = await fetch(`${baseUrl}/api/ops/pay/stop`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ outTradeNo, driverToken }),
+      });
+      expect(goodStop.status).toBe(200);
+
+      await waitUntil(async () => {
+        const stateRes = await fetch(
+          `${baseUrl}/api/mobile/charger-state?orgId=${organizationId}&cpId=${h5Cp}&orderNo=${outTradeNo}&driverToken=${driverToken}`
+        );
+        const state = (await stateRes.json()) as { activeOrder: JsonRecord | null };
+        return (
+          state.activeOrder?.status === "REFUNDING" ||
+          state.activeOrder?.status === "COMPLETED"
+        );
+      }, "H5 order settlement & refund");
+
+      // Re-stopping already settled order returns 409 and does NOT corrupt status to STALE_SESSION
+      const secondStop = await fetch(`${baseUrl}/api/ops/pay/stop`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ outTradeNo, driverToken }),
+      });
+      expect(secondStop.status).toBe(409);
+      const afterStateRes = await fetch(
+        `${baseUrl}/api/mobile/charger-state?orgId=${organizationId}&cpId=${h5Cp}&orderNo=${outTradeNo}&driverToken=${driverToken}`
+      );
+      const afterState = (await afterStateRes.json()) as { activeOrder: JsonRecord | null };
+      expect(["REFUNDING", "COMPLETED"]).toContain(afterState.activeOrder?.status);
+    } finally {
+      await h5Charger.close();
+    }
+  });
+
+  it("handles duplicate StopTransaction idempotently, parses KWH/3-phase MeterValues, and blocks mid-session RFID deduction & concurrent starts", async () => {
+    const tagId = "PREPAID-LOCK-01";
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: tagId,
+      label: "Prepaid Lock Card",
+      billingMode: "prepaid",
+      initialBalanceYuan: 500,
+    });
+
+    const cp1 = "CP-IDEMP-01";
+    const cp2 = "CP-IDEMP-02";
+    const charger1 = new VirtualCharger(baseUrl, cp1);
+    const charger2 = new VirtualCharger(baseUrl, cp2);
+    try {
+      await charger1.connect();
+      await charger2.connect();
+      const txId = await charger1.startCharging(tagId);
+
+      // Concurrent StartTransaction on second charger with same prepaid RFID card -> ConcurrentTx
+      const concurrentStart = await charger2["call"]("StartTransaction", {
+        connectorId: 1,
+        idTag: tagId,
+        meterStart: 0,
+        timestamp: new Date().toISOString(),
+      });
+      expect((concurrentStart.idTagInfo as JsonRecord)?.status).toBe("ConcurrentTx");
+
+      // Mid-session negative RFID adjustment -> 409
+      const midSessionDebit = await fetch(`${baseUrl}/api/ops/rfid/topup`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: authCookie },
+        body: JSON.stringify({
+          organizationId,
+          tagId,
+          deltaYuan: -10,
+          remark: "在充扣款应被拦截",
+        }),
+      });
+      expect(midSessionDebit.status).toBe(409);
+
+      // Uppercase KWH + 3-phase power MeterValues parsing (105.5 KWH = 105500 Wh, L1+L2+L3 = 6600 W)
+      await charger1["call"]("MeterValues", {
+        connectorId: 1,
+        transactionId: txId,
+        meterValue: [
+          {
+            timestamp: new Date().toISOString(),
+            sampledValue: [
+              { value: "105.5", measurand: "Energy.Active.Import.Register", unit: "KWH" },
+              { value: "2.2", measurand: "Power.Active.Import", unit: "KW", phase: "L1" },
+              { value: "2.2", measurand: "Power.Active.Import", unit: "KW", phase: "L2" },
+              { value: "2.2", measurand: "Power.Active.Import", unit: "KW", phase: "L3" },
+            ],
+          },
+        ],
+      });
+
+      const sessionsAfterMv = (await requestJson(
+        `/api/sessions?orgId=${organizationId}`
+      )) as unknown as Array<JsonRecord>;
+      const activeSession = sessionsAfterMv.find((s) => s.transactionId === txId);
+      expect(activeSession?.lastMeterWh).toBe(105_500);
+      expect(activeSession?.currentPowerW).toBe(6600);
+
+      // First StopTransaction
+      await charger1["call"]("StopTransaction", {
+        transactionId: txId,
+        meterStop: 105_500,
+        timestamp: new Date().toISOString(),
+        reason: "Local",
+      });
+
+      const sessionsAfterFirstStop = (await requestJson(
+        `/api/sessions?orgId=${organizationId}`
+      )) as unknown as Array<JsonRecord>;
+      const stoppedFirst = sessionsAfterFirstStop.find((s) => s.transactionId === txId);
+      const firstEstimatedCost = stoppedFirst?.estimatedCost;
+      const firstStoppedAt = stoppedFirst?.stoppedAt;
+
+      // Duplicate StopTransaction with inflated meterStop & different reason -> idempotently ignored
+      const dupRes = await charger1["call"]("StopTransaction", {
+        transactionId: txId,
+        meterStop: 999_999,
+        timestamp: new Date(Date.now() + 5000).toISOString(),
+        reason: "EmergencyStop",
+      });
+      expect((dupRes.idTagInfo as JsonRecord)?.status).toBe("Accepted");
+
+      const sessionsAfterDupStop = (await requestJson(
+        `/api/sessions?orgId=${organizationId}`
+      )) as unknown as Array<JsonRecord>;
+      const stoppedAfterDup = sessionsAfterDupStop.find((s) => s.transactionId === txId);
+      expect(stoppedAfterDup?.meterStopWh).toBe(105_500);
+      expect(stoppedAfterDup?.stopReason).toBe("Local");
+      expect(stoppedAfterDup?.stoppedAt).toBe(firstStoppedAt);
+      expect(stoppedAfterDup?.estimatedCost).toBe(firstEstimatedCost);
+    } finally {
+      await charger1.close();
+      await charger2.close();
     }
   });
 });

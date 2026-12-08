@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type {
@@ -49,8 +49,11 @@ export class OcppGateway {
   public readonly wss: WebSocketServer;
   private connections = new Map<string, ActiveConnection>();
   private pendingRemoteStarts = new Map<string, PendingRemoteStart>();
+  private inflightPrepaidLocks = new Set<string>();
   private quirks: VendorQuirk[] = [];
   private authResolvers: AuthResolver[] = [];
+  private accessSecretResolver?: (orgId: string, cpId: string) => string | undefined;
+  private disconnectListeners: Array<(orgId: string, cpId: string) => void> = [];
 
   constructor(
     private readonly repo: StorageRepository,
@@ -77,6 +80,31 @@ export class OcppGateway {
     this.authResolvers.sort((a, b) => a.priority - b.priority);
   }
 
+  setAccessSecretResolver(resolver: (orgId: string, cpId: string) => string | undefined): void {
+    this.accessSecretResolver = resolver;
+  }
+
+  onDisconnect(listener: (orgId: string, cpId: string) => void): void {
+    this.disconnectListeners.push(listener);
+  }
+
+  private verifyBasicAuth(authHeader: string | undefined, expectedSecret: string): boolean {
+    if (!authHeader || !authHeader.startsWith("Basic ")) return false;
+    let decoded: string;
+    try {
+      decoded = Buffer.from(authHeader.slice(6).trim(), "base64").toString("utf-8");
+    } catch {
+      return false;
+    }
+    const sep = decoded.indexOf(":");
+    if (sep < 0) return false;
+    const providedSecret = decoded.slice(sep + 1);
+    const a = Buffer.from(providedSecret, "utf-8");
+    const b = Buffer.from(expectedSecret, "utf-8");
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  }
+
   private connKey(orgId: string, cpId: string): string {
     return `${orgId}::${cpId}`;
   }
@@ -91,8 +119,27 @@ export class OcppGateway {
       return;
     }
 
-    const organizationId = decodeURIComponent(match[1]);
-    const chargePointId = decodeURIComponent(match[2]);
+    let organizationId: string;
+    let chargePointId: string;
+    try {
+      organizationId = decodeURIComponent(match[1]);
+      chargePointId = decodeURIComponent(match[2]);
+    } catch {
+      socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+
+    const expectedSecret = this.accessSecretResolver?.(organizationId, chargePointId);
+    if (expectedSecret && process.env.OCPP_ALLOW_ANON !== "true") {
+      if (!this.verifyBasicAuth(request.headers.authorization, expectedSecret)) {
+        socket.write(
+          'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm="DSUnit OCPP"\r\n\r\n'
+        );
+        socket.destroy();
+        return;
+      }
+    }
 
     // Enforce free-tier quota if configured (> 0)
     if (this.options.maxChargersPerOrg > 0) {
@@ -144,16 +191,49 @@ export class OcppGateway {
 
     console.info(`[OCPP] Connected: ${organizationId}/${chargePointId}`);
 
+    let isAlive = true;
+    ws.on("pong", () => {
+      isAlive = true;
+    });
+    const pingTimer = setInterval(() => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (!isAlive) {
+        console.warn(`[OCPP] Heartbeat timeout, terminating: ${organizationId}/${chargePointId}`);
+        ws.terminate();
+        return;
+      }
+      isAlive = false;
+      try {
+        ws.ping();
+      } catch {
+        ws.terminate();
+      }
+    }, 30_000);
+    pingTimer.unref();
+
+    ws.on("error", (err) => {
+      console.warn(`[OCPP] WebSocket error on ${organizationId}/${chargePointId}:`, err.message);
+    });
+
     ws.on("message", (raw) => {
+      isAlive = true;
       void this.handleRawMessage(conn, raw.toString("utf-8"));
     });
 
     ws.on("close", () => {
+      clearInterval(pingTimer);
       if (this.connections.get(key) === conn) {
         this.connections.delete(key);
         const current = this.repo.getCharger(organizationId, chargePointId);
         if (current) {
           this.repo.upsertCharger({ ...current, online: false });
+        }
+        for (const listener of this.disconnectListeners) {
+          try {
+            listener(organizationId, chargePointId);
+          } catch (err) {
+            console.warn("[OCPP] Disconnect listener failed:", err);
+          }
         }
       }
       for (const pending of conn.pendingCalls.values()) {
@@ -430,57 +510,90 @@ export class OcppGateway {
         let triggerSource: SessionTriggerSource = "rfid";
         let externalRefId: string | undefined;
 
-        if (pendingRemote && pendingRemote.expiresAt > Date.now()) {
+        if (
+          pendingRemote &&
+          pendingRemote.expiresAt > Date.now() &&
+          pendingRemote.idTag === idTag
+        ) {
           triggerSource = pendingRemote.triggerSource;
           externalRefId = pendingRemote.externalRefId;
           this.pendingRemoteStarts.delete(remoteKey);
         }
 
-        const decision =
-          triggerSource === "rfid"
-            ? await this.authorizeTag(conn.organizationId, conn.chargePointId, idTag)
-            : { status: "Accepted" as const, resolvedBy: triggerSource };
+        const prepaidLockKey = `${conn.organizationId}::${idTag.toUpperCase()}`;
+        let acquiredPrepaidLock = false;
+        if (triggerSource === "rfid") {
+          const existingTag = this.repo.getIdTag(conn.organizationId, idTag);
+          if (existingTag?.billingMode === "prepaid") {
+            if (
+              (existingTag.activeTxId !== null && existingTag.activeTxId !== undefined) ||
+              this.inflightPrepaidLocks.has(prepaidLockKey)
+            ) {
+              return { transactionId: 0, idTagInfo: { status: "ConcurrentTx" } };
+            }
+            this.inflightPrepaidLocks.add(prepaidLockKey);
+            acquiredPrepaidLock = true;
+          }
+        }
 
-        const transactionId = this.repo.nextTransactionId();
-        const sessionId = randomUUID();
+        try {
+          const decision =
+            triggerSource === "rfid"
+              ? await this.authorizeTag(conn.organizationId, conn.chargePointId, idTag)
+              : { status: "Accepted" as const, resolvedBy: triggerSource };
 
-        if (decision.status === "Accepted") {
-          this.repo.upsertSession({
-            id: sessionId,
-            organizationId: conn.organizationId,
-            chargePointId: conn.chargePointId,
-            transactionId,
-            connectorId,
-            idTag,
-            triggerSource,
-            externalRefId,
-            meterStartWh,
-            lastMeterWh: meterStartWh,
-            startedAt: typeof payload.timestamp === "string" ? payload.timestamp : now,
-          });
+          const transactionId = this.repo.nextTransactionId();
+          const sessionId = randomUUID();
 
-          await this.eventBus.publish({
-            eventId: randomUUID(),
-            type: "session.started",
-            occurredAt: now,
-            organizationId: conn.organizationId,
-            chargePointId: conn.chargePointId,
-            payload: {
-              sessionId,
+          if (decision.status === "Accepted") {
+            if (triggerSource === "rfid") {
+              const tagRec = this.repo.getIdTag(conn.organizationId, idTag);
+              if (tagRec?.billingMode === "prepaid") {
+                this.repo.upsertIdTag({ ...tagRec, activeTxId: transactionId });
+              }
+            }
+
+            this.repo.upsertSession({
+              id: sessionId,
+              organizationId: conn.organizationId,
+              chargePointId: conn.chargePointId,
               transactionId,
               connectorId,
               idTag,
-              meterStartWh,
               triggerSource,
               externalRefId,
-            },
-          });
-        }
+              meterStartWh,
+              lastMeterWh: meterStartWh,
+              startedAt: typeof payload.timestamp === "string" ? payload.timestamp : now,
+            });
 
-        return {
-          transactionId,
-          idTagInfo: { status: decision.status },
-        };
+            await this.eventBus.publish({
+              eventId: randomUUID(),
+              type: "session.started",
+              occurredAt: now,
+              organizationId: conn.organizationId,
+              chargePointId: conn.chargePointId,
+              payload: {
+                sessionId,
+                transactionId,
+                connectorId,
+                idTag,
+                meterStartWh,
+                triggerSource,
+                externalRefId,
+              },
+            });
+          }
+
+          return {
+            transactionId,
+            idTagInfo: { status: decision.status },
+          };
+        } finally {
+          if (acquiredPrepaidLock) {
+            this.inflightPrepaidLocks.delete(prepaidLockKey);
+          }
+        }
       }
 
       case "MeterValues": {
@@ -490,9 +603,18 @@ export class OcppGateway {
           ? this.repo.getSessionByTransactionId(transactionId)
           : undefined;
 
-        if (session && Array.isArray(payload.meterValue)) {
-          let latestEnergyWh = session.lastMeterWh;
-          let latestPowerW = session.currentPowerW;
+        if (
+          session &&
+          !session.stoppedAt &&
+          session.organizationId === conn.organizationId &&
+          session.chargePointId === conn.chargePointId &&
+          Array.isArray(payload.meterValue)
+        ) {
+          let aggregateEnergyWh: number | undefined;
+          let fallbackEnergyWh: number | undefined;
+          let aggregatePowerW: number | undefined;
+          let phasePowerSumW = 0;
+          let hasPhasePower = false;
 
           for (const mv of payload.meterValue) {
             if (!mv || typeof mv !== "object") continue;
@@ -507,36 +629,59 @@ export class OcppGateway {
                 typeof svObj.measurand === "string"
                   ? svObj.measurand
                   : "Energy.Active.Import.Register";
-              const unit = typeof svObj.unit === "string" ? svObj.unit : "Wh";
+              const unit = (typeof svObj.unit === "string" ? svObj.unit : "Wh").toLowerCase();
+              const phase = typeof svObj.phase === "string" ? svObj.phase : undefined;
 
               if (measurand === "Energy.Active.Import.Register") {
-                latestEnergyWh = unit === "kWh" ? Math.round(val * 1000) : Math.round(val);
+                const wh = unit === "kwh" ? Math.round(val * 1000) : Math.round(val);
+                if (phase === undefined) {
+                  aggregateEnergyWh = wh;
+                } else {
+                  fallbackEnergyWh = wh;
+                }
               } else if (measurand === "Power.Active.Import") {
-                latestPowerW = unit === "kW" ? Math.round(val * 1000) : Math.round(val);
+                const watts = unit === "kw" ? Math.round(val * 1000) : Math.round(val);
+                if (phase === undefined) {
+                  aggregatePowerW = watts;
+                } else {
+                  phasePowerSumW += watts;
+                  hasPhasePower = true;
+                }
               }
             }
           }
 
-          this.repo.upsertSession({
-            ...session,
-            lastMeterWh: latestEnergyWh,
-            currentPowerW: latestPowerW,
-          });
+          const candidateEnergyWh = aggregateEnergyWh ?? fallbackEnergyWh;
+          const candidatePowerW = aggregatePowerW ?? (hasPhasePower ? phasePowerSumW : undefined);
 
-          await this.eventBus.publish({
-            eventId: randomUUID(),
-            type: "session.meter_updated",
-            occurredAt: now,
-            organizationId: conn.organizationId,
-            chargePointId: conn.chargePointId,
-            payload: {
-              sessionId: session.id,
-              transactionId: session.transactionId,
-              connectorId: session.connectorId,
-              energyWh: latestEnergyWh,
-              powerW: latestPowerW,
-            },
-          });
+          if (candidateEnergyWh !== undefined || candidatePowerW !== undefined) {
+            const latestEnergyWh =
+              candidateEnergyWh !== undefined
+                ? Math.max(session.lastMeterWh, candidateEnergyWh)
+                : session.lastMeterWh;
+            const latestPowerW = candidatePowerW ?? session.currentPowerW;
+
+            this.repo.upsertSession({
+              ...session,
+              lastMeterWh: latestEnergyWh,
+              currentPowerW: latestPowerW,
+            });
+
+            await this.eventBus.publish({
+              eventId: randomUUID(),
+              type: "session.meter_updated",
+              occurredAt: now,
+              organizationId: conn.organizationId,
+              chargePointId: conn.chargePointId,
+              payload: {
+                sessionId: session.id,
+                transactionId: session.transactionId,
+                connectorId: session.connectorId,
+                energyWh: latestEnergyWh,
+                powerW: latestPowerW,
+              },
+            });
+          }
         }
         return {};
       }
@@ -547,16 +692,25 @@ export class OcppGateway {
         const stopReason = typeof payload.reason === "string" ? payload.reason : "Local";
         const session = this.repo.getSessionByTransactionId(transactionId);
 
-        if (session) {
-          const totalEnergyWh = Math.max(0, meterStopWh - session.meterStartWh);
+        if (
+          session &&
+          session.organizationId === conn.organizationId &&
+          session.chargePointId === conn.chargePointId
+        ) {
+          if (session.stoppedAt) {
+            return { idTagInfo: { status: "Accepted" } };
+          }
+
+          const effectiveStopWh = Math.max(session.lastMeterWh, meterStopWh);
+          const totalEnergyWh = Math.max(0, effectiveStopWh - session.meterStartWh);
           const estimatedCost = Number(
             ((totalEnergyWh / 1000) * this.options.electricityRate).toFixed(4)
           );
 
           this.repo.upsertSession({
             ...session,
-            meterStopWh,
-            lastMeterWh: meterStopWh,
+            meterStopWh: effectiveStopWh,
+            lastMeterWh: effectiveStopWh,
             currentPowerW: 0,
             stoppedAt: typeof payload.timestamp === "string" ? payload.timestamp : now,
             stopReason,
@@ -575,7 +729,7 @@ export class OcppGateway {
               transactionId: session.transactionId,
               connectorId: session.connectorId,
               meterStartWh: session.meterStartWh,
-              meterStopWh,
+              meterStopWh: effectiveStopWh,
               totalEnergyWh,
               stopReason,
               triggerSource: session.triggerSource,
@@ -654,7 +808,13 @@ export class OcppGateway {
       }, timeoutMs);
 
       conn.pendingCalls.set(messageId, { action, resolve, reject, timer });
-      this.sendFrame(conn, [CALL, messageId, action, adaptedPayload], "CALL", messageId, action, adaptedPayload);
+      try {
+        this.sendFrame(conn, [CALL, messageId, action, adaptedPayload], "CALL", messageId, action, adaptedPayload);
+      } catch (err) {
+        clearTimeout(timer);
+        conn.pendingCalls.delete(messageId);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
     });
   }
 
@@ -674,10 +834,24 @@ export class OcppGateway {
       expiresAt: Date.now() + 60_000,
     });
 
-    return this.sendCommand(params.organizationId, params.chargePointId, "RemoteStartTransaction", {
-      connectorId: params.connectorId,
-      idTag: params.idTag,
-    });
+    try {
+      const response = await this.sendCommand(
+        params.organizationId,
+        params.chargePointId,
+        "RemoteStartTransaction",
+        {
+          connectorId: params.connectorId,
+          idTag: params.idTag,
+        }
+      );
+      if (response?.status !== "Accepted") {
+        this.pendingRemoteStarts.delete(remoteKey);
+      }
+      return response;
+    } catch (err) {
+      this.pendingRemoteStarts.delete(remoteKey);
+      throw err;
+    }
   }
 
   async setCurrentLimit(params: {

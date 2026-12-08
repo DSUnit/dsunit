@@ -149,7 +149,32 @@ export class LabOcppGateway {
       console.error("[LabOCPP] Failed to record connection:", error);
       ws.close(1011, "Unable to initialize lab session");
     });
+
+    let isAlive = true;
+    ws.on("pong", () => {
+      isAlive = true;
+    });
+    const pingTimer = setInterval(() => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (!isAlive) {
+        ws.terminate();
+        return;
+      }
+      isAlive = false;
+      try {
+        ws.ping();
+      } catch {
+        ws.terminate();
+      }
+    }, 30_000);
+    pingTimer.unref();
+
+    ws.on("error", (error) => {
+      console.warn(`[LabOCPP] WebSocket error on session ${session.id}:`, error.message);
+    });
+
     ws.on("message", (raw) => {
+      isAlive = true;
       void this.enqueueConnectionWork(connection, () =>
         this.handleFrame(connection, raw.toString("utf-8"))
       )
@@ -159,6 +184,7 @@ export class LabOcppGateway {
         });
     });
     ws.on("close", () => {
+      clearInterval(pingTimer);
       if (this.connections.get(session.id) === connection) {
         this.connections.delete(session.id);
       }

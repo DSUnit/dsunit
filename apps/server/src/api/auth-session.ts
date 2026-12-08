@@ -18,15 +18,29 @@ export function getCookieValue(cookieHeader: string | undefined, name: string): 
   if (!cookieHeader) return undefined;
   for (const part of cookieHeader.split(";")) {
     const [rawKey, ...rest] = part.trim().split("=");
-    if (rawKey === name) return decodeURIComponent(rest.join("="));
+    if (rawKey === name) {
+      try {
+        return decodeURIComponent(rest.join("="));
+      } catch {
+        return undefined;
+      }
+    }
   }
   return undefined;
 }
 
+export const DEFAULT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
 export class AuthSessionStore {
   private readonly sessions = new Map<string, AuthSession>();
+  private readonly ttlMs: number;
+
+  constructor(ttlMs = DEFAULT_SESSION_TTL_MS) {
+    this.ttlMs = ttlMs;
+  }
 
   create(session: Omit<AuthSession, "token" | "createdAt">): AuthSession {
+    this.pruneExpired();
     const created: AuthSession = {
       ...session,
       token: randomUUID(),
@@ -37,7 +51,15 @@ export class AuthSessionStore {
   }
 
   get(token: string | undefined): AuthSession | null {
-    return token ? this.sessions.get(token) ?? null : null;
+    if (!token) return null;
+    const session = this.sessions.get(token);
+    if (!session) return null;
+    const ageMs = Date.now() - Date.parse(session.createdAt);
+    if (!Number.isFinite(ageMs) || ageMs > this.ttlMs) {
+      this.sessions.delete(token);
+      return null;
+    }
+    return session;
   }
 
   getFromCookie(cookieHeader: string | undefined): AuthSession | null {
@@ -47,18 +69,44 @@ export class AuthSessionStore {
   delete(token: string | undefined): void {
     if (token) this.sessions.delete(token);
   }
+
+  pruneExpired(): void {
+    const now = Date.now();
+    for (const [token, session] of this.sessions.entries()) {
+      const ageMs = now - Date.parse(session.createdAt);
+      if (!Number.isFinite(ageMs) || ageMs > this.ttlMs) {
+        this.sessions.delete(token);
+      }
+    }
+  }
 }
 
 export function installPartnerApiGuard(app: Hono, sessions: AuthSessionStore): void {
   app.use("*", async (c, next) => {
-    const session = sessions.getFromCookie(c.req.header("cookie"));
     const path = c.req.path;
+    if (!path.startsWith("/api/")) {
+      await next();
+      return;
+    }
+
+    const session = sessions.getFromCookie(c.req.header("cookie"));
     const isAuthEndpoint =
       path === "/api/ops/auth/login" ||
       path === "/api/ops/auth/logout" ||
       path === "/api/ops/auth/me" ||
       path === "/api/ops/auth/session";
-    if (session?.role === "partner" && path.startsWith("/api/") && !isAuthEndpoint) {
+    const isPublicEndpoint =
+      path === "/api/health" ||
+      isAuthEndpoint ||
+      path.startsWith("/api/mobile/") ||
+      path === "/api/ops/pay/prepay" ||
+      path === "/api/ops/pay/stop";
+
+    if (!session && !isPublicEndpoint) {
+      return c.json({ ok: false, error: "Unauthorized" }, 401);
+    }
+
+    if (session?.role === "partner" && !isAuthEndpoint) {
       if (path === "/api/partner/work-orders" || path.startsWith("/api/partner/work-orders/")) {
         await next();
         return;
@@ -66,7 +114,7 @@ export function installPartnerApiGuard(app: Hono, sessions: AuthSessionStore): v
       return c.json({ ok: false, error: "Forbidden" }, 403);
     }
 
-    if (session?.role === "vendor" && path.startsWith("/api/") && !isAuthEndpoint) {
+    if (session?.role === "vendor" && !isAuthEndpoint) {
       if (path === "/api/lab/sessions" || path.startsWith("/api/lab/sessions/")) {
         await next();
         return;

@@ -143,6 +143,9 @@ export interface PersistentDataRecord {
 
 export interface StorageRepository {
   init(): Promise<void>;
+  flushNow?(): Promise<void>;
+  flushWrites?(): Promise<void>;
+  getLastWriteError?(): Error | null;
   upsertOrganization?(organization: { id: string; name: string }): void;
   loadPersistentData?(table: PersistentDataTable): PersistentDataRecord[];
   upsertPersistentData?(table: PersistentDataTable, key: string, value: unknown): void;

@@ -1,9 +1,13 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
 import type { TraceInspector } from "../inspector/trace-stream.js";
 import type { AuthMode, StorageRepository } from "../storage/types.js";
-import { AuthSessionStore, installPartnerApiGuard } from "./auth-session.js";
+import {
+  type AuthSession,
+  AuthSessionStore,
+  installPartnerApiGuard,
+} from "./auth-session.js";
 import { hasWebBuild, readWebIndex } from "../web-frontend.js";
 
 export function createApiApp(
@@ -14,6 +18,44 @@ export function createApiApp(
 ): Hono {
   const app = new Hono();
   installPartnerApiGuard(app, authSessions);
+
+  function requireOpsSession(c: Context): AuthSession | Response {
+    const session = authSessions.getFromCookie(c.req.header("cookie"));
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin" && session.role !== "tenant_admin") {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+    return session;
+  }
+
+  function resolveQueryOrg(
+    c: Context,
+    session: AuthSession
+  ): string | undefined | Response {
+    const requestedOrg = c.req.query("orgId")?.trim();
+    if (session.role === "super_admin") {
+      return requestedOrg && requestedOrg !== "all" ? requestedOrg : undefined;
+    }
+    if (!session.orgId) {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+    if (requestedOrg && requestedOrg !== session.orgId) {
+      return c.json({ ok: false, error: "Forbidden: cross-tenant access denied" }, 403);
+    }
+    return session.orgId;
+  }
+
+  function requirePathOrg(
+    c: Context,
+    session: AuthSession,
+    targetOrgId: string
+  ): string | Response {
+    if (session.role === "super_admin") return targetOrgId;
+    if (!session.orgId || targetOrgId !== session.orgId) {
+      return c.json({ ok: false, error: "Forbidden: cross-tenant access denied" }, 403);
+    }
+    return session.orgId;
+  }
 
   app.get("/", (c) =>
     hasWebBuild()
@@ -30,14 +72,29 @@ export function createApiApp(
     })
   );
 
+  app.get("/api/health", (c) =>
+    c.json({
+      status: "ok",
+      service: "dsunit-server",
+      version: "0.1.0",
+      timestamp: new Date().toISOString(),
+    })
+  );
+
   // --- Chargers ---
   app.get("/api/chargers", (c) => {
-    const orgId = c.req.query("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = resolveQueryOrg(c, session);
+    if (orgId instanceof Response) return orgId;
     return c.json(repo.listChargers(orgId));
   });
 
   app.patch("/api/chargers/:orgId/:cpId/settings", async (c) => {
-    const orgId = c.req.param("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = requirePathOrg(c, session, c.req.param("orgId"));
+    if (orgId instanceof Response) return orgId;
     const cpId = c.req.param("cpId");
     const charger = repo.getCharger(orgId, cpId);
     if (!charger) return c.json({ error: "Charger not found" }, 404);
@@ -61,7 +118,10 @@ export function createApiApp(
   });
 
   app.post("/api/chargers/:orgId/:cpId/command", async (c) => {
-    const orgId = c.req.param("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = requirePathOrg(c, session, c.req.param("orgId"));
+    if (orgId instanceof Response) return orgId;
     const cpId = c.req.param("cpId");
     const body = (await c.req.json()) as {
       action: string;
@@ -90,7 +150,10 @@ export function createApiApp(
   });
 
   app.post("/api/chargers/:orgId/:cpId/limit", async (c) => {
-    const orgId = c.req.param("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = requirePathOrg(c, session, c.req.param("orgId"));
+    if (orgId instanceof Response) return orgId;
     const cpId = c.req.param("cpId");
     const body = (await c.req.json()) as { connectorId?: number; limitAmps: number };
 
@@ -110,33 +173,51 @@ export function createApiApp(
 
   // --- RFID Tags ---
   app.get("/api/tags/:orgId", (c) => {
-    return c.json(repo.listIdTags(c.req.param("orgId")));
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = requirePathOrg(c, session, c.req.param("orgId"));
+    if (orgId instanceof Response) return orgId;
+    return c.json(repo.listIdTags(orgId));
   });
 
   app.post("/api/tags/:orgId", async (c) => {
-    const orgId = c.req.param("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = requirePathOrg(c, session, c.req.param("orgId"));
+    if (orgId instanceof Response) return orgId;
     const body = (await c.req.json()) as { tagId: string; label?: string; expiresAt?: string };
     if (!body.tagId) return c.json({ error: "tagId is required" }, 400);
+    const normalizedTagId = body.tagId.trim().toUpperCase();
+    const existing = repo.getIdTag(orgId, normalizedTagId);
     const saved = repo.upsertIdTag({
-      id: `tag-${Date.now()}`,
+      id: existing?.id ?? `tag-${Date.now()}`,
       organizationId: orgId,
-      tagId: body.tagId,
-      label: body.label ?? body.tagId,
-      active: true,
-      expiresAt: body.expiresAt,
-      createdAt: new Date().toISOString(),
+      tagId: normalizedTagId,
+      label: body.label ?? existing?.label ?? normalizedTagId,
+      active: existing?.active ?? true,
+      expiresAt: body.expiresAt ?? existing?.expiresAt,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+      billingMode: existing?.billingMode ?? "postpaid",
+      balanceFen: existing?.balanceFen ?? 0,
+      activeTxId: existing?.activeTxId ?? null,
     });
     return c.json(saved, 201);
   });
 
   // --- Sessions & CSV Export ---
   app.get("/api/sessions", (c) => {
-    const orgId = c.req.query("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = resolveQueryOrg(c, session);
+    if (orgId instanceof Response) return orgId;
     return c.json(repo.listSessions(orgId));
   });
 
   app.get("/api/sessions/export.csv", (c) => {
-    const orgId = c.req.query("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = resolveQueryOrg(c, session);
+    if (orgId instanceof Response) return orgId;
     const sessions = repo.listSessions(orgId);
     const header = [
       "transaction_id",
@@ -185,20 +266,33 @@ export function createApiApp(
 
   // --- Live Traces & SSE ---
   app.get("/api/traces", (c) => {
-    const orgId = c.req.query("orgId");
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = resolveQueryOrg(c, session);
+    if (orgId instanceof Response) return orgId;
     const cpId = c.req.query("cpId");
     const limit = Number(c.req.query("limit") ?? 100);
     return c.json(repo.listTraces(orgId, cpId, limit));
   });
 
   app.delete("/api/traces", (c) => {
-    repo.clearTraces(c.req.query("orgId"), c.req.query("cpId"));
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const orgId = resolveQueryOrg(c, session);
+    if (orgId instanceof Response) return orgId;
+    repo.clearTraces(orgId, c.req.query("cpId"));
     return c.json({ ok: true });
   });
 
   app.get("/api/traces/stream", (c) => {
+    const session = requireOpsSession(c);
+    if (session instanceof Response) return session;
+    const scopedOrg = resolveQueryOrg(c, session);
+    if (scopedOrg instanceof Response) return scopedOrg;
+
     return streamSSE(c, async (stream) => {
       const unsubscribe = inspector.subscribe((entry) => {
+        if (scopedOrg && entry.organizationId !== scopedOrg) return;
         void stream.writeSSE({
           event: "trace",
           id: entry.id,

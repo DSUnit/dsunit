@@ -32,6 +32,7 @@ export interface LabMessageSummary {
 
 export interface LabSessionRecord {
   id: string;
+  ownerUsername?: string;
   chargePointId: string;
   vendor: string;
   model: string;

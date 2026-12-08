@@ -1,8 +1,9 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Context, Hono } from "hono";
 import type { EventBus } from "@dsunit/ocpp-core";
+import type { LocalAuthResolver } from "../engine/auth-power.js";
 import type { OcppGateway } from "../gateway/ocpp-gateway.js";
 import type {
   CardBillingMode,
@@ -55,6 +56,7 @@ export interface PaymentOrderState {
   chargePointId: string;
   connectorId: number;
   openid: string;
+  driverToken?: string;
   ocppTransactionId?: number;
   status: OrderStatus;
   prepaidFen: number;
@@ -113,6 +115,7 @@ interface FrozenSessionSnapshot {
   meterStopWh: number;
   stoppedAt: string;
   stopReason: string;
+  estimatedCost?: number;
 }
 
 interface ActiveCardSessionTracker {
@@ -146,43 +149,95 @@ const PRESET_ORGS: Array<{ id: string; name: string }> = [
   { id: "meizhou-hotel-01", name: "梅州客天下酒店停车场 (B2C自营)" },
 ];
 
+const DRIVER_COOKIE_NAME = "dsunit_drv";
+const PASSWORD_HASH_PREFIX = "scrypt:";
+
+function hashPassword(plain: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(plain, salt, 32).toString("hex");
+  return `${PASSWORD_HASH_PREFIX}${salt}:${derived}`;
+}
+
+function verifyPassword(plain: string, stored: string): boolean {
+  if (!plain || !stored) return false;
+  if (stored.startsWith(PASSWORD_HASH_PREFIX)) {
+    const rest = stored.slice(PASSWORD_HASH_PREFIX.length);
+    const sep = rest.indexOf(":");
+    if (sep < 0) return false;
+    const salt = rest.slice(0, sep);
+    const expectedHex = rest.slice(sep + 1);
+    const derived = scryptSync(plain, salt, 32);
+    const expected = Buffer.from(expectedHex, "hex");
+    if (derived.length !== expected.length) return false;
+    return timingSafeEqual(derived, expected);
+  }
+  const a = Buffer.from(plain, "utf-8");
+  const b = Buffer.from(stored, "utf-8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function safeTokenEqual(provided: string | undefined, expected: string | undefined): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, "utf-8");
+  const b = Buffer.from(expected, "utf-8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function sanitizePublicOrder(order: PaymentOrderState): Omit<PaymentOrderState, "driverToken" | "openid"> {
+  const { driverToken: _token, openid: _openid, ...rest } = order;
+  return rest;
+}
+
+function isHttpsRequest(c: Context): boolean {
+  const forwarded = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwarded === "https") return true;
+  return c.req.url.startsWith("https:");
+}
+
+function formatCookie(c: Context, name: string, value: string, maxAgeSec: number): string {
+  const secure = isHttpsRequest(c) ? "; Secure" : "";
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure}`;
+}
+
 const DEMO_ACCOUNTS: OpsUserAccount[] = [
   {
     username: "admin",
-    password: process.env.ADMIN_PASSWORD ?? "dsunit2026",
+    password: hashPassword(process.env.ADMIN_PASSWORD ?? "dsunit2026"),
     displayName: "东山优能 · 总控管理员",
     role: "super_admin",
   },
   {
     username: "pilot_mz",
-    password: process.env.PILOT_PASSWORD ?? "123456",
+    password: hashPassword(process.env.PILOT_PASSWORD ?? "123456"),
     displayName: "试点1号场 · 场站管理员",
     role: "tenant_admin",
     orgId: "default-org",
   },
   {
     username: "gov_mz",
-    password: process.env.GOV_PASSWORD ?? "123456",
+    password: hashPassword(process.env.GOV_PASSWORD ?? "123456"),
     displayName: "梅州某单位 · 行政主管",
     role: "tenant_admin",
     orgId: "meizhou-gov-01",
   },
   {
     username: "hotel_mz",
-    password: process.env.HOTEL_PASSWORD ?? "123456",
+    password: hashPassword(process.env.HOTEL_PASSWORD ?? "123456"),
     displayName: "客天下酒店 · 业主管理员",
     role: "tenant_admin",
     orgId: "meizhou-hotel-01",
   },
   {
     username: "partner_mz",
-    password: process.env.PARTNER_PASSWORD ?? "123456",
+    password: hashPassword(process.env.PARTNER_PASSWORD ?? "123456"),
     displayName: "梅州演示电工",
     role: "partner",
   },
   {
     username: "vendor_demo",
-    password: process.env.VENDOR_PASSWORD ?? "vendor2026",
+    password: hashPassword(process.env.VENDOR_PASSWORD ?? "vendor2026"),
     displayName: "DSUnit 桩企测试演示账号",
     role: "vendor",
   },
@@ -379,7 +434,8 @@ export function mountCommercialRoutes(
   repo: StorageRepository,
   gateway: OcppGateway,
   eventBus: EventBus,
-  authSessions: AuthSessionStore
+  authSessions: AuthSessionStore,
+  localAuthResolver?: LocalAuthResolver
 ): void {
   const orders = createPersistentMap<PaymentOrderState>(
     repo,
@@ -461,7 +517,7 @@ export function mountCommercialRoutes(
       }
       accumulators.set(session.transactionId, accumulator);
 
-      if (!order && session.triggerSource === "rfid" && session.idTag) {
+      if (!order && !cardSessions.has(session.transactionId) && session.triggerSource === "rfid" && session.idTag) {
         const tag = repo.getIdTag(session.organizationId, session.idTag);
         if (tag) {
           cardSessions.set(session.transactionId, {
@@ -488,15 +544,35 @@ export function mountCommercialRoutes(
           order.svcFeeFen = restoredBreakdown.svcFeeFen;
           order.actualFen = restoredBreakdown.totalFen;
         }
+        if (order.status === "STOPPING") {
+          armStopTimeout(order);
+        }
       }
       persistBillingSession(session.transactionId);
     }
 
     for (const order of orders.values()) {
-      if (order.status === "STARTING" && !order.ocppTransactionId) {
+      if (
+        order.ocppTransactionId !== undefined &&
+        order.status !== "COMPLETED" &&
+        !txToOrderNo.has(order.ocppTransactionId)
+      ) {
+        txToOrderNo.set(order.ocppTransactionId, order.outTradeNo);
+      }
+
+      if ((order.status === "STARTING" || order.status === "PAID") && !order.ocppTransactionId) {
         order.status = "START_FAILED";
         order.stopReason = "SERVER_RESTARTED_BEFORE_SESSION_START";
         triggerRefund(order, order.prepaidFen, "START_FAILED");
+      } else if (order.status === "SETTLING") {
+        const { refundFen, writeOffFen } = calculateSettlementRefund(order.prepaidFen, order.actualFen);
+        order.writeOffFen = writeOffFen;
+        if (refundFen > 0) {
+          triggerRefund(order, refundFen, "SETTLEMENT_CHANGE");
+        } else {
+          order.refundFen = 0;
+          order.status = "COMPLETED";
+        }
       } else if (
         (order.status === "CHARGING" || order.status === "STOPPING") &&
         !repo.listSessions().some(
@@ -514,8 +590,11 @@ export function mountCommercialRoutes(
     for (const refund of refunds.values()) {
       if (refund.status !== "PENDING") continue;
       setTimeout(() => {
-        refund.status = "SUCCESS";
-        refund.completedAt = new Date().toISOString();
+        const trackedRefund = refunds.get(refund.outRefundNo);
+        if (trackedRefund) {
+          trackedRefund.status = "SUCCESS";
+          trackedRefund.completedAt = new Date().toISOString();
+        }
         const order = orders.get(refund.outTradeNo);
         if (order) order.status = "COMPLETED";
       }, 1200);
@@ -523,6 +602,19 @@ export function mountCommercialRoutes(
   }
 
   restoreActiveSessions();
+
+  gateway.setAccessSecretResolver((orgId, cpId) => {
+    const prov = store.provisionedChargers.find(
+      (item) => item.organizationId === orgId && item.chargePointId === cpId
+    );
+    return prov?.accessSecret;
+  });
+  gateway.onDisconnect((orgId) => {
+    void rebalanceSiteLoad(orgId);
+  });
+  localAuthResolver?.setSafetyBufferResolver(
+    (orgId) => getOrgConfigReadOnly(orgId).rules.safetyBufferFen
+  );
 
   function getAuthSession(c: Context): AuthSession | null {
     return authSessions.getFromCookie(c.req.header("cookie"));
@@ -533,6 +625,10 @@ export function mountCommercialRoutes(
       return session.orgId;
     }
     return requestedOrgId || "default-org";
+  }
+
+  function getOrgConfigReadOnly(orgId: string): PersistedCommercialConfig {
+    return store.byOrg.get(orgId) ?? createDefaultOrgConfig(orgId);
   }
 
   function getOrgConfig(orgId: string): PersistedCommercialConfig {
@@ -610,7 +706,7 @@ export function mountCommercialRoutes(
         nextBalance = Math.max(0, prevBalance - debitFen);
         if (debitFen > 0) {
           repo.appendRfidLedger({
-            id: `ldg-${Date.now()}-${transactionId}`,
+            id: `ldg-${randomUUID()}`,
             organizationId: tracker.organizationId,
             tagId: tag.tagId,
             type: "CONSUME",
@@ -627,7 +723,7 @@ export function mountCommercialRoutes(
       repo.upsertIdTag({
         ...tag,
         balanceFen: nextBalance,
-        activeTxId: null,
+        activeTxId: tag.activeTxId === transactionId ? null : tag.activeTxId ?? null,
       });
     }
 
@@ -706,13 +802,14 @@ export function mountCommercialRoutes(
     const outRefundNo = `RF_${order.outTradeNo}`;
     if (refunds.has(outRefundNo)) return;
 
-    order.status = "REFUNDING";
-    order.refundFen = refundFen;
+    const trackedOrder = orders.get(order.outTradeNo) ?? order;
+    trackedOrder.status = "REFUNDING";
+    trackedOrder.refundFen = refundFen;
 
     const record: RefundRecordState = {
       outRefundNo,
-      outTradeNo: order.outTradeNo,
-      organizationId: order.organizationId,
+      outTradeNo: trackedOrder.outTradeNo,
+      organizationId: trackedOrder.organizationId,
       refundFen,
       reason,
       status: "PENDING",
@@ -721,9 +818,13 @@ export function mountCommercialRoutes(
     refunds.set(outRefundNo, record);
 
     setTimeout(() => {
-      record.status = "SUCCESS";
-      record.completedAt = new Date().toISOString();
-      order.status = "COMPLETED";
+      const trackedRefund = refunds.get(outRefundNo);
+      if (trackedRefund) {
+        trackedRefund.status = "SUCCESS";
+        trackedRefund.completedAt = new Date().toISOString();
+      }
+      const currentOrder = orders.get(trackedOrder.outTradeNo);
+      if (currentOrder) currentOrder.status = "COMPLETED";
     }, 1200);
   }
 
@@ -790,7 +891,8 @@ export function mountCommercialRoutes(
           transactionId,
         })
         .catch(() => undefined);
-      persistBillingSession(transactionId);
+      accumulators.delete(transactionId);
+      repo.deletePersistentData?.("billing_sessions", String(transactionId));
       return;
     }
 
@@ -843,7 +945,9 @@ export function mountCommercialRoutes(
           })
           .catch((err) => {
             console.error(`[PayBridge] Auto-stop failed for ${order.outTradeNo}:`, err);
-            order.status = "STALE_SESSION";
+            if (order.status === "STOPPING") {
+              order.status = "STALE_SESSION";
+            }
           });
       }
     } else if (cardTracker) {
@@ -876,18 +980,21 @@ export function mountCommercialRoutes(
     void rebalanceSiteLoad(evt.organizationId);
 
     const frozen = frozenSessions.get(transactionId);
-    if (frozen) {
-      const session = repo.getSessionByTransactionId(transactionId);
-      if (session) {
-        session.meterStopWh = frozen.meterStopWh;
-        session.stoppedAt = frozen.stoppedAt;
-        session.stopReason = frozen.stopReason;
-        session.stopReasonLabel = stopReasonLabel(frozen.stopReason);
-        repo.upsertSession(session);
+    const existingSession = repo.getSessionByTransactionId(transactionId);
+    if (frozen || existingSession?.stopReason === "FORCE_CLOSED_BY_OPS") {
+      if (existingSession && frozen) {
+        existingSession.meterStopWh = frozen.meterStopWh;
+        existingSession.stoppedAt = frozen.stoppedAt;
+        existingSession.stopReason = frozen.stopReason;
+        existingSession.stopReasonLabel = stopReasonLabel(frozen.stopReason);
+        if (frozen.estimatedCost !== undefined) {
+          existingSession.estimatedCost = frozen.estimatedCost;
+        }
+        repo.upsertSession(existingSession);
       }
       const cardTracker = cardSessions.get(transactionId);
       const finalFen = cardTracker?.lastActualFen ?? 0;
-      settlePrepaidCardSession(transactionId, finalFen, frozen.stopReason);
+      settlePrepaidCardSession(transactionId, finalFen, frozen?.stopReason ?? "FORCE_CLOSED_BY_OPS");
       accumulators.delete(transactionId);
       repo.deletePersistentData?.("billing_sessions", String(transactionId));
       return;
@@ -970,8 +1077,10 @@ export function mountCommercialRoutes(
 
   app.post("/api/ops/auth/login", async (c) => {
     const body = (await c.req.json()) as { username?: string; password?: string };
+    const username = (body.username ?? "").trim();
+    const password = body.password ?? "";
     const account = getAllAccounts().find(
-      (a) => a.username === (body.username ?? "").trim() && a.password === body.password
+      (a) => a.username === username && verifyPassword(password, a.password)
     );
     if (!account) {
       return c.json({ ok: false, error: "账号或密码错误，请重新输入" }, 401);
@@ -983,7 +1092,7 @@ export function mountCommercialRoutes(
       role: account.role,
       orgId: account.orgId,
     });
-    c.header("Set-Cookie", `${SESSION_COOKIE_NAME}=${encodeURIComponent(session.token)}; Path=/; HttpOnly; SameSite=Lax`);
+    c.header("Set-Cookie", formatCookie(c, SESSION_COOKIE_NAME, session.token, 86_400));
     return c.json({
       ok: true,
       user: {
@@ -1024,7 +1133,7 @@ export function mountCommercialRoutes(
   app.post("/api/ops/auth/logout", (c) => {
     const token = getCookieValue(c.req.header("cookie"), SESSION_COOKIE_NAME);
     authSessions.delete(token);
-    c.header("Set-Cookie", `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax`);
+    c.header("Set-Cookie", formatCookie(c, SESSION_COOKIE_NAME, "", 0));
     return c.json({ ok: true });
   });
 
@@ -1077,7 +1186,7 @@ export function mountCommercialRoutes(
 
     store.customAccounts.push({
       username: adminUsername,
-      password: adminPassword,
+      password: hashPassword(adminPassword),
       displayName: `${name} · 甲方管理员`,
       role: "tenant_admin",
       orgId,
@@ -1145,6 +1254,9 @@ export function mountCommercialRoutes(
   app.post("/api/ops/chargers/delete", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可移除设备登记" }, 403);
+    }
 
     const body = (await c.req.json()) as { orgId?: string; chargePointId?: string };
     const orgId = resolveAuthorizedOrgId(session, body.orgId);
@@ -1177,6 +1289,9 @@ export function mountCommercialRoutes(
       active?: boolean;
     };
     const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "请选择具体场站后再操作 RFID 卡片" }, 400);
+    }
     const variants = generateRfidVariants(body.rawTag);
     const billingMode: CardBillingMode = body.billingMode === "prepaid" ? "prepaid" : "postpaid";
     const initFen =
@@ -1197,7 +1312,7 @@ export function mountCommercialRoutes(
 
     if (!existing && initFen > 0) {
       repo.appendRfidLedger({
-        id: `ldg-${Date.now()}-init`,
+        id: `ldg-${randomUUID()}`,
         organizationId: orgId,
         tagId: saved.tagId,
         type: "TOPUP",
@@ -1223,6 +1338,9 @@ export function mountCommercialRoutes(
       remark?: string;
     };
     const orgId = resolveAuthorizedOrgId(auth, body.organizationId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "请选择具体场站后再执行充值或调账" }, 400);
+    }
     const tagId = (body.tagId ?? "").trim().toUpperCase();
     const tag = repo.getIdTag(orgId, tagId);
     if (!tag) {
@@ -1241,6 +1359,12 @@ export function mountCommercialRoutes(
     if (deltaFen < 0 && !remark) {
       return c.json({ ok: false, error: "扣款调账必须填写原因备注" }, 400);
     }
+    if (deltaFen < 0 && tag.activeTxId !== null && tag.activeTxId !== undefined) {
+      return c.json(
+        { ok: false, error: "该卡片当前正在充电中，请先结束充电后再进行扣款调账" },
+        409
+      );
+    }
 
     const prevBalance = Math.round(Number(tag.balanceFen ?? 0));
     const nextBalance = prevBalance + deltaFen;
@@ -1255,7 +1379,7 @@ export function mountCommercialRoutes(
     });
 
     const ledgerEntry = repo.appendRfidLedger({
-      id: `ldg-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+      id: `ldg-${randomUUID()}`,
       organizationId: orgId,
       tagId: updated.tagId,
       type: deltaFen > 0 ? "TOPUP" : "ADJUSTMENT",
@@ -1293,22 +1417,48 @@ export function mountCommercialRoutes(
     const orgId = c.req.query("orgId") ?? "default-org";
     const cpId = c.req.query("cpId") ?? "";
     const orderNo = c.req.query("orderNo");
+    const driverToken =
+      c.req.query("driverToken")?.trim() ??
+      getCookieValue(c.req.header("cookie"), DRIVER_COOKIE_NAME);
+    const opsSession = getAuthSession(c);
+    const opsCanViewOrg =
+      opsSession?.role === "super_admin" ||
+      (opsSession?.role === "tenant_admin" && opsSession.orgId === orgId);
 
     const charger = repo.getCharger(orgId, cpId);
-    const cfg = getOrgConfig(orgId);
+    const cfg = getOrgConfigReadOnly(orgId);
     const nowSlot = getSlotIndex(new Date(), cfg.tariff.timezoneOffsetMinutes);
     const currentSlot = cfg.tariff.slots[nowSlot];
 
-    let activeOrder: PaymentOrderState | undefined;
-    if (orderNo) {
-      activeOrder = orders.get(orderNo);
-    } else {
-      const list = Array.from(orders.values()).reverse();
-      activeOrder = list.find(
+    const chargerActiveOrders = Array.from(orders.values())
+      .reverse()
+      .filter(
         (o) =>
           o.organizationId === orgId &&
           o.chargePointId === cpId &&
-          (o.status === "STARTING" || o.status === "CHARGING" || o.status === "STOPPING" || o.status === "REFUNDING")
+          (o.status === "STARTING" ||
+            o.status === "CHARGING" ||
+            o.status === "STOPPING" ||
+            o.status === "REFUNDING")
+      );
+    const hasActiveSession = repo
+      .listSessions(orgId)
+      .some((s) => s.chargePointId === cpId && !s.stoppedAt);
+
+    let activeOrder: PaymentOrderState | undefined;
+    if (orderNo) {
+      const candidate = orders.get(orderNo);
+      if (
+        candidate &&
+        candidate.organizationId === orgId &&
+        candidate.chargePointId === cpId &&
+        (opsCanViewOrg || safeTokenEqual(driverToken, candidate.driverToken))
+      ) {
+        activeOrder = candidate;
+      }
+    } else if (driverToken) {
+      activeOrder = chargerActiveOrders.find((o) =>
+        safeTokenEqual(driverToken, o.driverToken)
       );
     }
 
@@ -1316,10 +1466,11 @@ export function mountCommercialRoutes(
       orgId,
       siteName: getSiteName(orgId),
       charger,
+      busy: chargerActiveOrders.length > 0 || hasActiveSession,
       currentSlot,
       tariffVersion: cfg.tariff.version,
       safetyBufferFen: cfg.rules.safetyBufferFen,
-      activeOrder: activeOrder ?? null,
+      activeOrder: activeOrder ? sanitizePublicOrder(activeOrder) : null,
     });
   });
 
@@ -1335,6 +1486,9 @@ export function mountCommercialRoutes(
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const orgId = resolveAuthorizedOrgId(session, c.req.query("orgId"));
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "请选择具体场站后再保存电价策略" }, 400);
+    }
     const currentCfg = getOrgConfig(orgId);
     const body = (await c.req.json()) as {
       name?: string;
@@ -1575,6 +1729,26 @@ export function mountCommercialRoutes(
       const response = await gateway.sendCommand(orgId, chargePointId, "RemoteStopTransaction", {
         transactionId: activeSession.transactionId,
       });
+      if (response?.status !== "Accepted") {
+        const currentSession = repo.getSessionByTransactionId(activeSession.transactionId);
+        if (currentSession && !currentSession.stoppedAt) {
+          currentSession.stopReason = previousStopReason;
+          currentSession.stopReasonLabel = previousStopReasonLabel;
+          repo.upsertSession(currentSession);
+        }
+        if (activeOrder && activeOrder.stopReason === "FORCE_CLOSED_BY_OPS") {
+          activeOrder.stopReason = previousOrderStopReason;
+          activeOrder.stopReasonLabel = previousOrderStopReasonLabel;
+        }
+        return c.json(
+          {
+            ok: false,
+            error: `RemoteStopTransaction rejected: ${String(response?.status ?? "Unknown")}`,
+            response,
+          },
+          409
+        );
+      }
       return c.json({ ok: true, response, transactionId: activeSession.transactionId });
     } catch (error) {
       const currentSession = repo.getSessionByTransactionId(activeSession.transactionId);
@@ -1619,23 +1793,35 @@ export function mountCommercialRoutes(
 
         let rfidTotalWh = 0;
         let scanTotalWh = 0;
+        const now = new Date();
+        const offsetMs = siteCfg.tariff.timezoneOffsetMinutes * 60_000;
+        const localDate = new Date(now.getTime() + offsetMs);
+        const monthStart =
+          Date.UTC(localDate.getUTCFullYear(), localDate.getUTCMonth(), 1) - offsetMs;
+        let monthlyTotalWh = 0;
         for (const s of siteSessions) {
           const wh = Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh);
           if (s.triggerSource === "rfid") rfidTotalWh += wh;
           else scanTotalWh += wh;
+          const startedAt = Date.parse(s.startedAt);
+          if (startedAt >= monthStart && startedAt <= now.getTime()) {
+            monthlyTotalWh += wh;
+          }
         }
 
+        const settledStatuses = new Set<OrderStatus>(["COMPLETED", "REFUNDING", "REFUND_FAILED", "SETTLING"]);
         const siteOrders = Array.from(orders.values()).filter(
-          (order) => order.organizationId === org.id
+          (order) => order.organizationId === org.id && settledStatuses.has(order.status)
         );
         let b2cElecFen = 0;
         let b2cSvcFen = 0;
         let b2cActualFen = 0;
         let b2cRefundFen = 0;
         for (const order of siteOrders) {
+          const collectedFen = Math.max(0, order.prepaidFen - order.refundFen);
           b2cElecFen += order.elecFeeFen;
           b2cSvcFen += order.svcFeeFen;
-          b2cActualFen += order.actualFen;
+          b2cActualFen += collectedFen;
           b2cRefundFen += order.refundFen;
         }
 
@@ -1645,7 +1831,7 @@ export function mountCommercialRoutes(
         const dsunitNetFen = netSvcAfterWxFen - hostShareFen;
         const b2bSettlement = calculateMonthlySiteSettlement({
           chargerCount: Math.max(1, managedChargerCount),
-          totalEnergyWh: rfidTotalWh + scanTotalWh,
+          totalEnergyWh: monthlyTotalWh,
           minFeePerChargerFen: siteCfg.rules.minFeePerChargerFen,
           unitRateLi: siteCfg.rules.b2bUnitRateLi,
         });
@@ -1799,17 +1985,36 @@ export function mountCommercialRoutes(
       })
       .sort((a, b) => b.totalWh - a.totalWh);
 
-    const orgOrders = Array.from(orders.values()).filter((o) => o.organizationId === orgId);
+    const settledOrderStatuses = new Set<OrderStatus>(["COMPLETED", "REFUNDING", "REFUND_FAILED", "SETTLING"]);
+    const orgOrders = Array.from(orders.values()).filter(
+      (o) => o.organizationId === orgId && settledOrderStatuses.has(o.status)
+    );
     let b2cElecFen = 0;
     let b2cSvcFen = 0;
     let b2cActualFen = 0;
     let b2cRefundFen = 0;
     for (const o of orgOrders) {
+      const collectedFen = Math.max(0, o.prepaidFen - o.refundFen);
       b2cElecFen += o.elecFeeFen;
       b2cSvcFen += o.svcFeeFen;
-      b2cActualFen += o.actualFen;
+      b2cActualFen += collectedFen;
       b2cRefundFen += o.refundFen;
     }
+
+    const reportNow = new Date();
+    const reportOffsetMs = cfg.tariff.timezoneOffsetMinutes * 60_000;
+    const reportLocalDate = new Date(reportNow.getTime() + reportOffsetMs);
+    const reportMonthStart =
+      Date.UTC(reportLocalDate.getUTCFullYear(), reportLocalDate.getUTCMonth(), 1) - reportOffsetMs;
+    const monthlySessionsWh = sessions
+      .filter((s) => {
+        const startedAt = Date.parse(s.startedAt);
+        return startedAt >= reportMonthStart && startedAt <= reportNow.getTime();
+      })
+      .reduce(
+        (sum, s) => sum + Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh),
+        0
+      );
 
     const wxFeeFen = Math.round((b2cActualFen * cfg.rules.wxFeeRateBp) / 10000);
     const netSvcAfterWxFen = Math.max(0, b2cSvcFen - wxFeeFen);
@@ -1818,7 +2023,7 @@ export function mountCommercialRoutes(
 
     const b2bSettlement = calculateMonthlySiteSettlement({
       chargerCount: Math.max(1, chargerCountParam),
-      totalEnergyWh: rfidTotalWh + scanTotalWh + Math.round(simulatedExtraKwh * 1000),
+      totalEnergyWh: monthlySessionsWh + Math.round(simulatedExtraKwh * 1000),
       minFeePerChargerFen: cfg.rules.minFeePerChargerFen,
       unitRateLi: cfg.rules.b2bUnitRateLi,
     });
@@ -2112,9 +2317,14 @@ export function mountCommercialRoutes(
     const faultedChargerCount = mergedChargers.filter((charger) =>
       Object.values(charger.connectors).some((connector) => connector.status === "Faulted")
     ).length;
+    const monthSessionsWh = monthSessions.reduce(
+      (sum, session) =>
+        sum + Math.max(0, (session.meterStopWh ?? session.lastMeterWh) - session.meterStartWh),
+      0
+    );
     const settlement = calculateMonthlySiteSettlement({
       chargerCount: Math.max(1, chargerCountParam),
-      totalEnergyWh: totalRecordedWh + Math.round(simulatedExtraKwh * 1000),
+      totalEnergyWh: monthSessionsWh + Math.round(simulatedExtraKwh * 1000),
       minFeePerChargerFen: cfg.rules.minFeePerChargerFen,
       unitRateLi: cfg.rules.b2bUnitRateLi,
     });
@@ -2128,11 +2338,12 @@ export function mountCommercialRoutes(
     const orgRefunds = Array.from(refunds.values())
       .filter((r) => isAllSites || r.organizationId === orgId)
       .reverse();
-    const todayRevenueFen = orgOrders.reduce((sum, order) => {
-      const recognizedAt = Date.parse(order.stoppedAt ?? order.createdAt);
-      return recognizedAt >= businessDayStart && recognizedAt <= now.getTime()
-        ? sum + order.actualFen
-        : sum;
+    const todayRevenueFen = todaySessions.reduce((sum, session) => {
+      const order = ordersByTransaction.get(session.transactionId);
+      const sessionRevenueFen = order
+        ? Math.max(0, order.prepaidFen - order.refundFen)
+        : Math.round((session.estimatedCost ?? 0) * 100);
+      return sum + Math.max(0, sessionRevenueFen);
     }, 0);
 
     const visibleOrgs =
@@ -2206,18 +2417,47 @@ export function mountCommercialRoutes(
     const session = getAuthSession(c);
     const organizationId = session
       ? resolveAuthorizedOrgId(session, body.organizationId)
-      : body.organizationId ?? "default-org";
-    const connectorId = body.connectorId ?? 1;
-    const prepaidFen = Math.round((body.prepaidYuan || 50) * 100);
-    const outTradeNo = `DS${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`;
-    const orgCfg = getOrgConfig(organizationId);
+      : (body.organizationId ?? "default-org").trim();
+    const chargePointId = (body.chargePointId ?? "").trim();
+    const connectorId = Math.max(1, Number(body.connectorId ?? 1) || 1);
+    const prepaidYuan = Number(body.prepaidYuan);
+    if (!organizationId || organizationId === "all" || !chargePointId) {
+      return c.json({ ok: false, error: "organizationId and chargePointId are required" }, 400);
+    }
+    if (!Number.isFinite(prepaidYuan) || prepaidYuan <= 0 || prepaidYuan > 500) {
+      return c.json({ ok: false, error: "预付金额必须在 0.01 ~ 500 元之间" }, 400);
+    }
 
-    const order: PaymentOrderState = {
+    const charger = repo.getCharger(organizationId, chargePointId);
+    if (!charger || !charger.online) {
+      return c.json({ ok: false, error: "充电桩当前离线，暂不可启动" }, 409);
+    }
+    const busySession = repo
+      .listSessions(organizationId)
+      .some((s) => s.chargePointId === chargePointId && s.connectorId === connectorId && !s.stoppedAt);
+    const busyOrder = Array.from(orders.values()).some(
+      (o) =>
+        o.organizationId === organizationId &&
+        o.chargePointId === chargePointId &&
+        o.connectorId === connectorId &&
+        (o.status === "STARTING" || o.status === "CHARGING" || o.status === "STOPPING")
+    );
+    if (busySession || busyOrder) {
+      return c.json({ ok: false, error: "该充电枪口当前占用中，请勿重复启动" }, 409);
+    }
+
+    const prepaidFen = Math.round(prepaidYuan * 100);
+    const outTradeNo = `DS${Date.now().toString().slice(-8)}${randomBytes(3).toString("hex").toUpperCase()}`;
+    const driverToken = randomBytes(24).toString("hex");
+    const orgCfg = getOrgConfigReadOnly(organizationId);
+
+    const rawOrder: PaymentOrderState = {
       outTradeNo,
       organizationId,
-      chargePointId: body.chargePointId,
+      chargePointId,
       connectorId,
       openid: `wx_mock_${randomUUID().slice(0, 8)}`,
+      driverToken,
       status: "PAID",
       prepaidFen,
       elecFeeFen: 0,
@@ -2229,30 +2469,46 @@ export function mountCommercialRoutes(
       tariffSnapshot: structuredClone(orgCfg.tariff),
       createdAt: new Date().toISOString(),
     };
-    orders.set(outTradeNo, order);
+    orders.set(outTradeNo, rawOrder);
+    const order = orders.get(outTradeNo)!;
+    c.header("Set-Cookie", formatCookie(c, DRIVER_COOKIE_NAME, driverToken, 86_400));
 
     try {
       order.status = "STARTING";
 
       const timer = setTimeout(() => {
-        if (order.status === "STARTING") {
-          order.status = "START_FAILED";
-          order.stopReason = "START_TIMEOUT_45S";
-          triggerRefund(order, order.prepaidFen, "START_FAILED");
+        const currentOrder = orders.get(outTradeNo);
+        if (currentOrder && currentOrder.status === "STARTING") {
+          currentOrder.status = "START_FAILED";
+          currentOrder.stopReason = "START_TIMEOUT_45S";
+          triggerRefund(currentOrder, currentOrder.prepaidFen, "START_FAILED");
         }
       }, 45_000);
       startTimers.set(outTradeNo, timer);
 
-      await gateway.remoteStart({
+      const remoteRes = await gateway.remoteStart({
         organizationId,
-        chargePointId: body.chargePointId,
+        chargePointId,
         connectorId,
         idTag: `WX_${outTradeNo.slice(-6)}`,
         triggerSource: "payment_kiosk",
         externalRefId: outTradeNo,
       });
 
-      return c.json({ ok: true, order });
+      if (remoteRes?.status !== "Accepted") {
+        const existingTimer = startTimers.get(outTradeNo);
+        if (existingTimer) clearTimeout(existingTimer);
+        startTimers.delete(outTradeNo);
+        order.status = "START_FAILED";
+        order.stopReason = `REMOTE_START_${String(remoteRes?.status ?? "REJECTED").toUpperCase()}`;
+        triggerRefund(order, order.prepaidFen, "START_FAILED");
+        return c.json(
+          { ok: false, error: order.stopReason, order: sanitizePublicOrder(order), driverToken },
+          400
+        );
+      }
+
+      return c.json({ ok: true, order: sanitizePublicOrder(order), driverToken });
     } catch (err) {
       const timer = startTimers.get(outTradeNo);
       if (timer) clearTimeout(timer);
@@ -2260,30 +2516,75 @@ export function mountCommercialRoutes(
       order.status = "START_FAILED";
       order.stopReason = err instanceof Error ? err.message : "Start failed";
       triggerRefund(order, order.prepaidFen, "START_FAILED");
-      return c.json({ ok: false, error: order.stopReason, order }, 400);
+      return c.json(
+        { ok: false, error: order.stopReason, order: sanitizePublicOrder(order), driverToken },
+        400
+      );
     }
   });
 
   app.post("/api/ops/pay/stop", async (c) => {
-    const body = (await c.req.json()) as { outTradeNo: string };
-    const order = orders.get(body.outTradeNo);
+    const body = (await c.req.json()) as { outTradeNo?: string; driverToken?: string };
+    const outTradeNo = (body.outTradeNo ?? "").trim();
+    const order = outTradeNo ? orders.get(outTradeNo) : undefined;
     if (!order || !order.ocppTransactionId) {
       return c.json({ ok: false, error: "Order not active" }, 404);
     }
+
+    const opsSession = getAuthSession(c);
+    const opsAuthorized =
+      opsSession?.role === "super_admin" ||
+      (opsSession?.role === "tenant_admin" && opsSession.orgId === order.organizationId);
+    const providedDriverToken =
+      body.driverToken?.trim() ?? getCookieValue(c.req.header("cookie"), DRIVER_COOKIE_NAME);
+    const driverAuthorized = safeTokenEqual(providedDriverToken, order.driverToken);
+
+    if (!opsAuthorized && !driverAuthorized) {
+      return c.json({ ok: false, error: "Forbidden: invalid order ownership token" }, 403);
+    }
+
+    if (order.status !== "CHARGING") {
+      return c.json(
+        { ok: false, error: `Order cannot be stopped in status ${order.status}`, order: sanitizePublicOrder(order) },
+        409
+      );
+    }
+
     order.status = "STOPPING";
     order.stopReason = "USER_MANUAL_STOP";
     order.stopReasonLabel = stopReasonLabel(order.stopReason);
     armStopTimeout(order);
 
-    await gateway
-      .sendCommand(order.organizationId, order.chargePointId, "RemoteStopTransaction", {
-        transactionId: order.ocppTransactionId,
-      })
-      .catch((err) => {
-        console.warn(`[PayBridge] RemoteStop failed for ${order.outTradeNo}:`, err);
+    try {
+      const res = await gateway.sendCommand(
+        order.organizationId,
+        order.chargePointId,
+        "RemoteStopTransaction",
+        {
+          transactionId: order.ocppTransactionId,
+        }
+      );
+      if (res?.status !== "Accepted" && order.status === "STOPPING") {
+        const stTimer = stopTimers.get(order.outTradeNo);
+        if (stTimer) {
+          clearTimeout(stTimer);
+          stopTimers.delete(order.outTradeNo);
+        }
+        order.status = "CHARGING";
+        order.stopReason = undefined;
+        order.stopReasonLabel = undefined;
+        return c.json(
+          { ok: false, error: `RemoteStop rejected: ${String(res?.status ?? "Unknown")}`, order: sanitizePublicOrder(order) },
+          409
+        );
+      }
+    } catch (err) {
+      console.warn(`[PayBridge] RemoteStop failed for ${order.outTradeNo}:`, err);
+      if (order.status === "STOPPING") {
         order.status = "STALE_SESSION";
-      });
-    return c.json({ ok: true, order });
+      }
+    }
+    return c.json({ ok: true, order: sanitizePublicOrder(order) });
   });
 
   app.post("/api/ops/pay/force-close", async (c) => {
@@ -2301,30 +2602,35 @@ export function mountCommercialRoutes(
       if (mappedNo) order = orders.get(mappedNo);
     }
 
+    const sessionRecord = txId !== undefined ? repo.getSessionByTransactionId(txId) : undefined;
+    const cardTrackerForAuth = txId !== undefined ? cardSessions.get(txId) : undefined;
+    const targetOrgId =
+      sessionRecord?.organizationId ?? order?.organizationId ?? cardTrackerForAuth?.organizationId;
+    if (auth.role === "tenant_admin" && (!auth.orgId || (targetOrgId && targetOrgId !== auth.orgId))) {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+
     let affectedOrgId: string | undefined;
 
     if (txId !== undefined) {
-      const session = repo.getSessionByTransactionId(txId);
-      if (session && !session.stoppedAt) {
-        if (auth.role === "tenant_admin" && auth.orgId && session.organizationId !== auth.orgId) {
-          return c.json({ ok: false, error: "Forbidden" }, 403);
-        }
-        affectedOrgId = session.organizationId;
+      if (sessionRecord && !sessionRecord.stoppedAt) {
+        affectedOrgId = sessionRecord.organizationId;
         const snapshot: FrozenSessionSnapshot = {
-          meterStopWh: session.lastMeterWh,
+          meterStopWh: sessionRecord.lastMeterWh,
           stoppedAt: nowIso,
           stopReason: "FORCE_CLOSED_BY_OPS",
+          estimatedCost: sessionRecord.estimatedCost,
         };
         frozenSessions.set(txId, snapshot);
 
-        session.meterStopWh = snapshot.meterStopWh;
-        session.stoppedAt = snapshot.stoppedAt;
-        session.stopReason = snapshot.stopReason;
-        session.stopReasonLabel = stopReasonLabel(snapshot.stopReason);
-        repo.upsertSession(session);
+        sessionRecord.meterStopWh = snapshot.meterStopWh;
+        sessionRecord.stoppedAt = snapshot.stoppedAt;
+        sessionRecord.stopReason = snapshot.stopReason;
+        sessionRecord.stopReasonLabel = stopReasonLabel(snapshot.stopReason);
+        repo.upsertSession(sessionRecord);
 
         void gateway
-          .sendCommand(session.organizationId, session.chargePointId, "RemoteStopTransaction", {
+          .sendCommand(sessionRecord.organizationId, sessionRecord.chargePointId, "RemoteStopTransaction", {
             transactionId: txId,
           })
           .catch(() => undefined);
@@ -2332,12 +2638,11 @@ export function mountCommercialRoutes(
       const cardTracker = cardSessions.get(txId);
       settlePrepaidCardSession(txId, cardTracker?.lastActualFen ?? 0, "FORCE_CLOSED_BY_OPS");
       accumulators.delete(txId);
+      repo.deletePersistentData?.("billing_sessions", String(txId));
     }
 
-    if (order && order.status !== "COMPLETED" && order.status !== "REFUNDING") {
-      if (auth.role === "tenant_admin" && auth.orgId && order.organizationId !== auth.orgId) {
-        return c.json({ ok: false, error: "Forbidden" }, 403);
-      }
+    const closeableStatuses = new Set<OrderStatus>(["STARTING", "CHARGING", "STOPPING", "STALE_SESSION", "SETTLING"]);
+    if (order && closeableStatuses.has(order.status)) {
       affectedOrgId = affectedOrgId ?? order.organizationId;
       const stTimer = stopTimers.get(order.outTradeNo);
       if (stTimer) {
@@ -2363,6 +2668,6 @@ export function mountCommercialRoutes(
       void rebalanceSiteLoad(affectedOrgId);
     }
 
-    return c.json({ ok: true, order, transactionId: txId });
+    return c.json({ ok: true, order: order ? sanitizePublicOrder(order) : undefined, transactionId: txId });
   });
 }

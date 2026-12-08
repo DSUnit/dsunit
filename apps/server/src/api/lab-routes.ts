@@ -65,6 +65,7 @@ export function mountLabRoutes(
     const now = new Date().toISOString();
     const session: LabSessionRecord = {
       id: randomUUID(),
+      ownerUsername: vendorAccount.username,
       chargePointId: `LAB-${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`,
       vendor,
       model,
@@ -89,6 +90,9 @@ export function mountLabRoutes(
     if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
+    if (session.ownerUsername && session.ownerUsername !== vendorAccount.username) {
+      return context.json({ ok: false, error: "Forbidden" }, 403);
+    }
     return context.json(session);
   });
 
@@ -97,6 +101,9 @@ export function mountLabRoutes(
     if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
+    if (session.ownerUsername && session.ownerUsername !== vendorAccount.username) {
+      return context.json({ ok: false, error: "Forbidden" }, 403);
+    }
     if (session.status !== "ACTIVE") {
       return context.json({ ok: false, error: "Lab session is no longer active" }, 409);
     }
@@ -141,6 +148,9 @@ export function mountLabRoutes(
     if (vendorAccount instanceof Response) return vendorAccount;
     const session = await repo.getSession(context.req.param("id"));
     if (!session) return context.json({ ok: false, error: "Lab session not found" }, 404);
+    if (session.ownerUsername && session.ownerUsername !== vendorAccount.username) {
+      return context.json({ ok: false, error: "Forbidden" }, 403);
+    }
     if (session.status !== "ACTIVE") {
       return context.json({ ok: false, error: "Lab session has already been submitted" }, 409);
     }

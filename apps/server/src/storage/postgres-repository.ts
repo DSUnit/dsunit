@@ -179,14 +179,31 @@ export class PostgresRepository implements StorageRepository {
     };
   }
 
+  private lastWriteError: Error | null = null;
+
   private enqueueWrite(query: string, values: unknown[] = []): void {
     this.writeQueue = this.writeQueue
       .then(async () => {
         await this.pool.query(query, values);
       })
       .catch((error: unknown) => {
-        console.error("[PostgresRepository] Failed to persist repository change:", error);
+        const err = error instanceof Error ? error : new Error(String(error));
+        this.lastWriteError = err;
+        console.error("[PostgresRepository] Failed to persist repository change:", err);
       });
+  }
+
+  getLastWriteError(): Error | null {
+    return this.lastWriteError;
+  }
+
+  async flushWrites(): Promise<void> {
+    await this.writeQueue;
+    if (this.lastWriteError) {
+      const err = this.lastWriteError;
+      this.lastWriteError = null;
+      throw err;
+    }
   }
 
   async init(): Promise<void> {

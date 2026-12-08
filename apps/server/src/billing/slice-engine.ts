@@ -52,6 +52,8 @@ export interface BillingSliceAccumulator {
   totalEnergyWh: number;
   elecCostLi: number;
   svcCostLi: number;
+  elecCostWhLi?: number;
+  svcCostWhLi?: number;
   chargingDurationSec: number;
   idleDurationSec: number;
   lastMeterWh: number;
@@ -73,6 +75,8 @@ export function createAccumulator(meterStartWh: number, startedAt: Date): Billin
     totalEnergyWh: 0,
     elecCostLi: 0,
     svcCostLi: 0,
+    elecCostWhLi: 0,
+    svcCostWhLi: 0,
     chargingDurationSec: 0,
     idleDurationSec: 0,
     lastMeterWh: meterStartWh,
@@ -98,13 +102,17 @@ export function applyMeterSample(
   const slotIdx = getSlotIndex(sampledAt, snapshot.timezoneOffsetMinutes);
   const rule = snapshot.slots[slotIdx] ?? snapshot.slots[0]!;
 
-  // 电量费用（厘）= deltaWh * priceLi / 1000
-  const sliceElecLi = Math.round((deltaWh * rule.elecPriceLi) / 1000);
-  const sliceSvcLi = Math.round((deltaWh * rule.svcPriceLi) / 1000);
+  // 内部按精确 wh * priceLi 累计，避免每次采样四舍五入产生累计误差
+  const sliceElecWhLi = deltaWh * rule.elecPriceLi;
+  const sliceSvcWhLi = deltaWh * rule.svcPriceLi;
+  const prevElecWhLi = acc.elecCostWhLi ?? acc.elecCostLi * 1000;
+  const prevSvcWhLi = acc.svcCostWhLi ?? acc.svcCostLi * 1000;
 
   acc.totalEnergyWh += deltaWh;
-  acc.elecCostLi += sliceElecLi;
-  acc.svcCostLi += sliceSvcLi;
+  acc.elecCostWhLi = prevElecWhLi + sliceElecWhLi;
+  acc.svcCostWhLi = prevSvcWhLi + sliceSvcWhLi;
+  acc.elecCostLi = Math.round(acc.elecCostWhLi / 1000);
+  acc.svcCostLi = Math.round(acc.svcCostWhLi / 1000);
 
   if (isIdle) {
     acc.idleDurationSec += deltaSec;
@@ -113,10 +121,11 @@ export function applyMeterSample(
   }
 
   const prev = acc.slicesBySlot[slotIdx] ?? { deltaWh: 0, elecLi: 0, svcLi: 0 };
+  const slotDeltaWh = prev.deltaWh + deltaWh;
   acc.slicesBySlot[slotIdx] = {
-    deltaWh: prev.deltaWh + deltaWh,
-    elecLi: prev.elecLi + sliceElecLi,
-    svcLi: prev.svcLi + sliceSvcLi,
+    deltaWh: slotDeltaWh,
+    elecLi: Math.round((slotDeltaWh * rule.elecPriceLi) / 1000),
+    svcLi: Math.round((slotDeltaWh * rule.svcPriceLi) / 1000),
   };
 
   acc.lastMeterWh = Math.max(acc.lastMeterWh, currentMeterWh);
@@ -130,8 +139,14 @@ export function summarizeCostFen(
   acc: BillingSliceAccumulator,
   snapshot: TariffSnapshot
 ): CostBreakdownFen {
-  const elecFeeFen = Math.round(acc.elecCostLi / 10);
-  const svcFeeFen = Math.round(acc.svcCostLi / 10);
+  const elecFeeFen =
+    acc.elecCostWhLi !== undefined
+      ? Math.round(acc.elecCostWhLi / 10_000)
+      : Math.round(acc.elecCostLi / 10);
+  const svcFeeFen =
+    acc.svcCostWhLi !== undefined
+      ? Math.round(acc.svcCostWhLi / 10_000)
+      : Math.round(acc.svcCostLi / 10);
 
   let timeFeeFen = 0;
   if (snapshot.timeStepSec > 0 && snapshot.timeStepPriceLi > 0 && acc.chargingDurationSec > 0) {

@@ -20,7 +20,14 @@ export class LocalAuthResolver implements AuthResolver {
   public readonly id = "local-auth-resolver";
   public readonly priority = 100;
 
-  constructor(private readonly repo: StorageRepository) {}
+  constructor(
+    private readonly repo: StorageRepository,
+    private getSafetyBufferFen: (orgId: string) => number = () => 300
+  ) {}
+
+  setSafetyBufferResolver(resolver: (orgId: string) => number): void {
+    this.getSafetyBufferFen = resolver;
+  }
 
   async resolve(request: AuthRequest): Promise<AuthResult | null> {
     const charger = this.repo.getCharger(request.organizationId, request.chargePointId);
@@ -69,7 +76,8 @@ export class LocalAuthResolver implements AuthResolver {
         return { status: "ConcurrentTx", resolvedBy: `${this.id}:prepaid_concurrent` };
       }
       const balanceFen = existing.balanceFen ?? 0;
-      if (balanceFen <= 300) {
+      const safetyBufferFen = Math.max(0, this.getSafetyBufferFen(request.organizationId));
+      if (balanceFen <= safetyBufferFen) {
         return { status: "Blocked", resolvedBy: `${this.id}:prepaid_insufficient_balance` };
       }
     }

@@ -61,7 +61,9 @@ export function mountWorkOrderRoutes(
   function getOpsSession(context: Context): AuthSession | Response {
     const session = getSession(context);
     if (!session) return jsonError(context, "Unauthorized", 401);
-    if (session.role === "partner") return jsonError(context, "Forbidden", 403);
+    if (session.role !== "super_admin" && session.role !== "tenant_admin") {
+      return jsonError(context, "Forbidden", 403);
+    }
     return session;
   }
 

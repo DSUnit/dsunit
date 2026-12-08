@@ -45,7 +45,8 @@ async function main() {
   const labGateway = new LabOcppGateway(labRepo);
 
   // Wire default authorization resolver & community vendor quirks
-  gateway.registerAuthResolver(new LocalAuthResolver(repo));
+  const localAuthResolver = new LocalAuthResolver(repo);
+  gateway.registerAuthResolver(localAuthResolver);
   for (const quirk of builtinVendorQuirks) {
     gateway.registerVendorQuirk(quirk);
   }
@@ -68,7 +69,7 @@ async function main() {
   const authSessions = new AuthSessionStore();
   const app = createApiApp(repo, gateway, inspector, authSessions);
   mountLabRoutes(app, labRepo, labGateway, authSessions);
-  mountCommercialRoutes(app, repo, gateway, eventBus, authSessions);
+  mountCommercialRoutes(app, repo, gateway, eventBus, authSessions, localAuthResolver);
   mountWebFrontend(app);
 
   const server = serve({
@@ -76,21 +77,21 @@ async function main() {
     port,
   });
 
-  if (repo instanceof PostgresRepository || labRepo instanceof PostgresLabRepository) {
-    const close = () => {
-      server.close(() => {
-        void Promise.all([
-          repo instanceof PostgresRepository ? repo.close() : Promise.resolve(),
-          labRepo.close?.() ?? Promise.resolve(),
-        ]).catch((error: unknown) => {
-          console.error("Failed to close PostgreSQL connection pools:", error);
-          process.exitCode = 1;
-        });
+  const close = () => {
+    server.close(() => {
+      void Promise.all([
+        repo.flushNow ? repo.flushNow() : Promise.resolve(),
+        repo.flushWrites ? repo.flushWrites() : Promise.resolve(),
+        repo instanceof PostgresRepository ? repo.close() : Promise.resolve(),
+        labRepo.close?.() ?? Promise.resolve(),
+      ]).catch((error: unknown) => {
+        console.error("Failed to flush/close storage on shutdown:", error);
+        process.exitCode = 1;
       });
-    };
-    process.once("SIGINT", close);
-    process.once("SIGTERM", close);
-  }
+    });
+  };
+  process.once("SIGINT", close);
+  process.once("SIGTERM", close);
 
   (server as HttpServer).on("upgrade", (request, socket, head) => {
     if (request.url?.startsWith("/ocpp-lab/1.6/")) {

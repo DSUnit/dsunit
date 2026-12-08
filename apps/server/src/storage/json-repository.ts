@@ -4,6 +4,8 @@ import type {
   ChargerRecord,
   IdTagRecord,
   OcppTraceEntry,
+  PersistentDataRecord,
+  PersistentDataTable,
   RfidLedgerEntry,
   SessionRecord,
   StorageRepository,
@@ -18,6 +20,7 @@ interface PersistedState {
   sessions: SessionRecord[];
   workOrders?: WorkOrderRecord[];
   traces: OcppTraceEntry[];
+  persistentData?: Partial<Record<PersistentDataTable, Record<string, unknown>>>;
 }
 
 const MAX_TRACES_PER_CHARGER = 1000;
@@ -31,6 +34,7 @@ export class JsonFileRepository implements StorageRepository {
   private sessions = new Map<number, SessionRecord>();
   private workOrders = new Map<string, WorkOrderRecord>();
   private traces: OcppTraceEntry[] = [];
+  private persistentData = new Map<PersistentDataTable, Map<string, unknown>>();
   private txCounter = 1000;
   private flushTimer: NodeJS.Timeout | undefined;
 
@@ -80,6 +84,16 @@ export class JsonFileRepository implements StorageRepository {
         this.workOrders.set(workOrder.id, workOrder);
       }
       this.traces = Array.isArray(parsed.traces) ? parsed.traces : [];
+      if (parsed.persistentData && typeof parsed.persistentData === "object") {
+        for (const [table, entries] of Object.entries(parsed.persistentData)) {
+          if (!entries || typeof entries !== "object") continue;
+          const tableMap = new Map<string, unknown>();
+          for (const [key, value] of Object.entries(entries)) {
+            tableMap.set(key, value);
+          }
+          this.persistentData.set(table as PersistentDataTable, tableMap);
+        }
+      }
     } catch {
       this.upsertIdTag({
         id: "seed-tag-1",
@@ -105,6 +119,18 @@ export class JsonFileRepository implements StorageRepository {
   }
 
   async flushNow(): Promise<void> {
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = undefined;
+    }
+    const serializedPersistentData: Partial<Record<PersistentDataTable, Record<string, unknown>>> = {};
+    for (const [table, tableMap] of this.persistentData.entries()) {
+      const obj: Record<string, unknown> = {};
+      for (const [key, value] of tableMap.entries()) {
+        obj[key] = value;
+      }
+      serializedPersistentData[table] = obj;
+    }
     const state: PersistedState = {
       nextTransactionId: this.txCounter,
       chargers: Array.from(this.chargers.values()),
@@ -113,9 +139,37 @@ export class JsonFileRepository implements StorageRepository {
       sessions: Array.from(this.sessions.values()),
       workOrders: Array.from(this.workOrders.values()),
       traces: this.traces.slice(-2000),
+      persistentData: serializedPersistentData,
     };
     await mkdir(dirname(this.filePath), { recursive: true });
     await writeFile(this.filePath, JSON.stringify(state, null, 2), "utf-8");
+  }
+
+  loadPersistentData(table: PersistentDataTable): PersistentDataRecord[] {
+    const tableMap = this.persistentData.get(table);
+    if (!tableMap) return [];
+    return Array.from(tableMap.entries()).map(([key, value]) => ({
+      key,
+      value: JSON.parse(JSON.stringify(value)) as unknown,
+    }));
+  }
+
+  upsertPersistentData(table: PersistentDataTable, key: string, value: unknown): void {
+    let tableMap = this.persistentData.get(table);
+    if (!tableMap) {
+      tableMap = new Map<string, unknown>();
+      this.persistentData.set(table, tableMap);
+    }
+    tableMap.set(key, JSON.parse(JSON.stringify(value)) as unknown);
+    this.scheduleFlush();
+  }
+
+  deletePersistentData(table: PersistentDataTable, key: string): void {
+    const tableMap = this.persistentData.get(table);
+    if (!tableMap) return;
+    if (tableMap.delete(key)) {
+      this.scheduleFlush();
+    }
   }
 
   listChargers(organizationId?: string): ChargerRecord[] {

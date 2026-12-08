@@ -4,9 +4,20 @@ export interface MobilePayPageParams {
   cpId: string;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export function renderMobilePayHtml(params: MobilePayPageParams): string {
   const safeOrgId = encodeURIComponent(params.orgId);
   const safeCpId = encodeURIComponent(params.cpId);
+  const htmlCpId = escapeHtml(params.cpId);
+  const htmlSiteName = escapeHtml(params.siteName);
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -69,8 +80,8 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
       <div class="brand-name">⚡ 东山优能 · 扫码充电</div>
       <div id="statusPill" class="status-pill">连接中...</div>
     </div>
-    <div id="cpTitle" class="cp-title">${params.cpId}</div>
-    <div id="cpSub" class="cp-sub">${params.siteName} · 7kW 交流慢充 · 1号枪</div>
+    <div id="cpTitle" class="cp-title">${htmlCpId}</div>
+    <div id="cpSub" class="cp-sub">${htmlSiteName} · 7kW 交流慢充 · 1号枪</div>
   </div>
 
   <div class="content">
@@ -189,6 +200,7 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
 
   let selectedAmt = 10;
   let trackedOrderNo = null;
+  let trackedDriverToken = null;
   let dismissedOrderNo = null;
   let chargerOnline = false;
 
@@ -232,6 +244,7 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
       const data = await res.json();
       if (data.order) {
         trackedOrderNo = data.order.outTradeNo;
+        if (data.driverToken) trackedDriverToken = data.driverToken;
         dismissedOrderNo = null;
       }
       if (!data.ok) {
@@ -248,17 +261,33 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
     const btn = document.getElementById("btnStop");
     btn.disabled = true;
     btn.textContent = "正在通知充电桩停机并核算退款...";
-    await fetch("/api/ops/pay/stop", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ outTradeNo: trackedOrderNo })
-    });
+    try {
+      const res = await fetch("/api/ops/pay/stop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outTradeNo: trackedOrderNo,
+          driverToken: trackedDriverToken
+        })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: "响应异常" }));
+      if (!res.ok || !data.ok) {
+        alert("停止充电请求失败：" + (data.error || res.status));
+        btn.disabled = false;
+        btn.textContent = "结束充电并原路退差";
+      }
+    } catch (e) {
+      alert("网络请求失败，请稍后重试");
+      btn.disabled = false;
+      btn.textContent = "结束充电并原路退差";
+    }
     pollState();
   }
 
   function resetToIdle() {
     dismissedOrderNo = trackedOrderNo;
     trackedOrderNo = null;
+    trackedDriverToken = null;
     showView("idle");
     updatePayButton();
   }
@@ -267,7 +296,8 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
     try {
       const url = "/api/mobile/charger-state?orgId=" + encodeURIComponent(ORG_ID) +
         "&cpId=" + encodeURIComponent(CP_ID) +
-        (trackedOrderNo ? "&orderNo=" + encodeURIComponent(trackedOrderNo) : "");
+        (trackedOrderNo ? "&orderNo=" + encodeURIComponent(trackedOrderNo) : "") +
+        (trackedDriverToken ? "&driverToken=" + encodeURIComponent(trackedDriverToken) : "");
       const res = await fetch(url);
       const data = await res.json();
 
