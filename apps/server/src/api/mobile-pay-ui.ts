@@ -203,6 +203,7 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
   let trackedDriverToken = null;
   let dismissedOrderNo = null;
   let chargerOnline = false;
+  let chargerBlockedReason = "";
 
   const fen = (v) => "¥" + (Number(v || 0) / 100).toFixed(2);
 
@@ -219,6 +220,9 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
     if (!chargerOnline) {
       btn.disabled = true;
       btn.textContent = "充电桩当前离线，暂不可启动";
+    } else if (chargerBlockedReason) {
+      btn.disabled = true;
+      btn.textContent = chargerBlockedReason;
     } else {
       btn.disabled = false;
       btn.textContent = "微信支付 ¥" + selectedAmt.toFixed(2) + " 并启动充电";
@@ -302,14 +306,26 @@ export function renderMobilePayHtml(params: MobilePayPageParams): string {
       const data = await res.json();
 
       chargerOnline = Boolean(data.charger && data.charger.online);
-      const connStatus = data.charger && data.charger.connectors && data.charger.connectors[1]
-        ? data.charger.connectors[1].status : "Unknown";
+      const connectors = (data.charger && data.charger.connectors) || {};
+      const conn0Status = connectors[0] ? connectors[0].status : undefined;
+      const conn1Status = connectors[1] ? connectors[1].status : "Unknown";
+      const isFaulted = conn0Status === "Faulted" || conn1Status === "Faulted";
+      const isUnavailable = conn0Status === "Unavailable" || conn1Status === "Unavailable";
 
       const pill = document.getElementById("statusPill");
+      chargerBlockedReason = "";
       if (!chargerOnline) {
         pill.textContent = "设备离线";
         pill.className = "status-pill status-off";
-      } else if (connStatus === "Charging") {
+      } else if (isFaulted) {
+        pill.textContent = "设备故障";
+        pill.className = "status-pill status-off";
+        chargerBlockedReason = "设备故障暂不可用";
+      } else if (isUnavailable) {
+        pill.textContent = "维护中";
+        pill.className = "status-pill status-busy";
+        chargerBlockedReason = "设备维护中暂不可用";
+      } else if (conn1Status === "Charging") {
         pill.textContent = "充电中";
         pill.className = "status-pill status-busy";
       } else {

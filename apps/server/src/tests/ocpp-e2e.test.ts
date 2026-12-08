@@ -30,6 +30,8 @@ class VirtualCharger {
   readonly ready: Promise<void>;
   rejectRemoteStart = false;
   autoStartOnRemoteStart = false;
+  private unavailable = false;
+  private pendingInoperative = false;
 
   constructor(
     baseUrl: string,
@@ -148,6 +150,16 @@ class VirtualCharger {
       timestamp: new Date().toISOString(),
       reason,
     });
+    if (this.pendingInoperative) {
+      this.pendingInoperative = false;
+      this.unavailable = true;
+      await this.call("StatusNotification", {
+        connectorId: 1,
+        errorCode: "NoError",
+        status: "Unavailable",
+        timestamp: new Date().toISOString(),
+      });
+    }
   }
 
   async close(): Promise<void> {
@@ -201,11 +213,40 @@ class VirtualCharger {
     const payload = (frame[3] ?? {}) as JsonRecord;
     this.serverCalls.push({ action, payload });
 
-    const response: JsonRecord =
-      action === "RemoteStartTransaction" && this.rejectRemoteStart
-        ? { status: "Rejected" }
-        : { status: "Accepted" };
+    let response: JsonRecord = { status: "Accepted" };
+    if (action === "RemoteStartTransaction" && (this.rejectRemoteStart || this.unavailable)) {
+      response = { status: "Rejected" };
+    } else if (action === "ChangeAvailability") {
+      const reqType = String(payload.type ?? "");
+      if (reqType === "Inoperative") {
+        if (this.nextTransactionId !== undefined) {
+          this.pendingInoperative = true;
+          response = { status: "Scheduled" };
+        } else {
+          this.unavailable = true;
+          this.pendingInoperative = false;
+          response = { status: "Accepted" };
+        }
+      } else if (reqType === "Operative") {
+        this.unavailable = false;
+        this.pendingInoperative = false;
+        response = { status: "Accepted" };
+      } else {
+        response = { status: "Rejected" };
+      }
+    }
     this.ws.send(JSON.stringify([3, messageId, response]));
+
+    if (action === "ChangeAvailability" && response.status === "Accepted") {
+      void this.call("StatusNotification", {
+        connectorId: 1,
+        errorCode: "NoError",
+        status: this.unavailable ? "Unavailable" : "Available",
+        timestamp: new Date().toISOString(),
+      }).catch((error: unknown) => {
+        this.backgroundError = error instanceof Error ? error : new Error(String(error));
+      });
+    }
 
     if (
       action === "RemoteStartTransaction" &&
@@ -1572,6 +1613,209 @@ describe("OCPP 1.6J end-to-end flows", () => {
     } finally {
       await charger1.close();
       await charger2.close();
+    }
+  });
+
+  it("allows super_admin to create/toggle partner and vendor accounts, blocks tenant_admin, and dispatches to new partner", async () => {
+    const tenantLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "pilot_mz", password: "123456" }),
+    });
+    const tenantCookie = tenantLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    // tenant_admin gets 403 on account management APIs
+    const tenantList = await fetch(`${baseUrl}/api/ops/accounts`, {
+      headers: { cookie: tenantCookie },
+    });
+    expect(tenantList.status).toBe(403);
+    const tenantCreate = await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: tenantCookie },
+      body: JSON.stringify({
+        username: "unauth_partner",
+        displayName: "Unauthorized",
+        role: "partner",
+        password: "password123",
+      }),
+    });
+    expect(tenantCreate.status).toBe(403);
+
+    const newPartnerUser = `partner_${randomUUID().slice(0, 6)}`;
+    const newVendorUser = `vendor_${randomUUID().slice(0, 6)}`;
+
+    // super_admin creates partner & vendor accounts
+    const createdPartner = await requestJson("/api/ops/accounts", {
+      username: newPartnerUser,
+      displayName: "梅州兴宁维保队",
+      role: "partner",
+      password: "partner-pass-2026",
+    });
+    expect(createdPartner.account).toMatchObject({
+      username: newPartnerUser,
+      displayName: "梅州兴宁维保队",
+      role: "partner",
+      active: true,
+    });
+
+    const createdVendor = await requestJson("/api/ops/accounts", {
+      username: newVendorUser,
+      displayName: "新星桩企测试部",
+      role: "vendor",
+      password: "vendor-pass-2026",
+    });
+    expect(createdVendor.account).toMatchObject({
+      username: newVendorUser,
+      role: "vendor",
+      active: true,
+    });
+
+    // New partner appears in assignable partner list
+    const partnersList = await requestJson("/api/ops/accounts?role=partner");
+    const partnerAccounts = partnersList.accounts as Array<JsonRecord>;
+    expect(partnerAccounts.some((a) => a.username === newPartnerUser && a.active === true)).toBe(true);
+
+    // New vendor can log in and create a lab session
+    const vendorLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: newVendorUser, password: "vendor-pass-2026" }),
+    });
+    expect(vendorLogin.ok).toBe(true);
+    const vendorCookie = vendorLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const vendorLabRes = await fetch(`${baseUrl}/api/lab/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: vendorCookie },
+      body: JSON.stringify({ vendor: "NewStar", model: "NS-7K", firmwareVersion: "2.0" }),
+    });
+    expect(vendorLabRes.status).toBe(201);
+
+    // Create work order and dispatch to new partner, then verify partner sees it on /api/partner/work-orders
+    const wo = await requestJson("/api/ops/work-orders", {
+      organizationId,
+      generalFault: true,
+      type: "repair",
+      title: "动态派单测试工单",
+      description: "测试新建维护商接单流程",
+    });
+    const assigned = await requestJson(`/api/ops/work-orders/${String(wo.id)}/assign`, {
+      assigneePartner: newPartnerUser,
+    });
+    expect(assigned).toMatchObject({
+      status: "ASSIGNED",
+      assigneePartner: newPartnerUser,
+      partnerName: "梅州兴宁维保队",
+    });
+
+    const partnerLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: newPartnerUser, password: "partner-pass-2026" }),
+    });
+    expect(partnerLogin.ok).toBe(true);
+    const partnerCookie = partnerLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const partnerOrdersRes = await fetch(`${baseUrl}/api/partner/work-orders`, {
+      headers: { cookie: partnerCookie },
+    });
+    expect(partnerOrdersRes.ok).toBe(true);
+    const partnerOrders = (await partnerOrdersRes.json()) as Array<JsonRecord>;
+    expect(partnerOrders.some((item) => item.id === wo.id)).toBe(true);
+
+    // Disabling vendor account blocks subsequent login with 403
+    const disableRes = await fetch(`${baseUrl}/api/ops/accounts/${newVendorUser}/status`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie: authCookie },
+      body: JSON.stringify({ active: false }),
+    });
+    expect(disableRes.status).toBe(200);
+    const blockedLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: newVendorUser, password: "vendor-pass-2026" }),
+    });
+    expect(blockedLogin.status).toBe(403);
+  });
+
+  it("supports OCPP ChangeAvailability (Accepted/Operative/Scheduled) and blocks H5 prepay when Unavailable", async () => {
+    const cpIdle = "CP-AVAIL-IDLE";
+    const idleCharger = new VirtualCharger(baseUrl, cpIdle);
+    try {
+      await idleCharger.connect();
+      // Idle -> Inoperative => Accepted + StatusNotification: Unavailable
+      const pauseRes = await requestJson("/api/ops/charger/availability", {
+        orgId: organizationId,
+        chargePointId: cpIdle,
+        type: "Inoperative",
+      });
+      expect(pauseRes).toMatchObject({ ok: true, status: "Accepted", type: "Inoperative" });
+
+      await waitUntil(async () => {
+        const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+        const chargers = overview.chargers as Array<JsonRecord>;
+        const target = chargers.find((c) => c.chargePointId === cpIdle);
+        const conn1 = (target?.connectors as Record<string, JsonRecord> | undefined)?.["1"];
+        return conn1?.status === "Unavailable";
+      }, "idle charger becomes Unavailable");
+
+      // H5 prepay blocked with 409 while Unavailable
+      const h5Blocked = await fetch(`${baseUrl}/api/ops/pay/prepay`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ organizationId, chargePointId: cpIdle, prepaidYuan: 20 }),
+      });
+      expect(h5Blocked.status).toBe(409);
+
+      // Operative => Accepted + StatusNotification: Available
+      const resumeRes = await requestJson("/api/ops/charger/availability", {
+        orgId: organizationId,
+        chargePointId: cpIdle,
+        type: "Operative",
+      });
+      expect(resumeRes).toMatchObject({ ok: true, status: "Accepted", type: "Operative" });
+
+      await waitUntil(async () => {
+        const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+        const chargers = overview.chargers as Array<JsonRecord>;
+        const target = chargers.find((c) => c.chargePointId === cpIdle);
+        const conn1 = (target?.connectors as Record<string, JsonRecord> | undefined)?.["1"];
+        return conn1?.status === "Available";
+      }, "idle charger becomes Available");
+    } finally {
+      await idleCharger.close();
+    }
+
+    // Charging -> Inoperative => Scheduled, then transitions to Unavailable after StopTransaction
+    const cpBusy = "CP-AVAIL-BUSY";
+    const busyTag = "AVAIL-BUSY-TAG";
+    await requestJson("/api/ops/rfid/add", {
+      organizationId,
+      rawTag: busyTag,
+      label: "Availability Busy Card",
+      billingMode: "postpaid",
+    });
+    const busyCharger = new VirtualCharger(baseUrl, cpBusy);
+    try {
+      await busyCharger.connect();
+      await busyCharger.startCharging(busyTag);
+
+      const scheduledRes = await requestJson("/api/ops/charger/availability", {
+        orgId: organizationId,
+        chargePointId: cpBusy,
+        type: "Inoperative",
+      });
+      expect(scheduledRes).toMatchObject({ ok: true, status: "Scheduled", type: "Inoperative" });
+
+      await busyCharger.stopCharging("Local");
+
+      await waitUntil(async () => {
+        const overview = await requestJson(`/api/ops/overview?orgId=${organizationId}`);
+        const chargers = overview.chargers as Array<JsonRecord>;
+        const target = chargers.find((c) => c.chargePointId === cpBusy);
+        const conn1 = (target?.connectors as Record<string, JsonRecord> | undefined)?.["1"];
+        return conn1?.status === "Unavailable";
+      }, "charging charger becomes Unavailable after StopTransaction");
+    } finally {
+      await busyCharger.close();
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "../api/client";
 import { Button, Card, StatusBadge, Toast } from "../components/ui";
 
@@ -105,16 +105,19 @@ export function LabWorkspace() {
   const [submitting, setSubmitting] = useState(false);
   const [report, setReport] = useState<LabReport | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const pollSeqRef = useRef(0);
 
   useEffect(() => {
     if (!session?.id) return;
     let active = true;
+    const sessionId = session.id;
     const refresh = async () => {
+      const seq = ++pollSeqRef.current;
       try {
         const current = await apiClient<LabSession>(
-          `/api/lab/sessions/${encodeURIComponent(session.id)}`
+          `/api/lab/sessions/${encodeURIComponent(sessionId)}`
         );
-        if (active) {
+        if (active && seq === pollSeqRef.current) {
           setSession((previous) => ({
             ...current,
             websocketUrl: current.websocketUrl ?? previous?.websocketUrl,
@@ -122,7 +125,7 @@ export function LabWorkspace() {
           setSessionError("");
         }
       } catch (cause) {
-        if (active) {
+        if (active && seq === pollSeqRef.current) {
           setSessionError(cause instanceof Error ? cause.message : "测试会话状态读取失败");
         }
       }
@@ -131,6 +134,7 @@ export function LabWorkspace() {
     const timer = window.setInterval(() => void refresh(), 2_500);
     return () => {
       active = false;
+      pollSeqRef.current += 1;
       window.clearInterval(timer);
     };
   }, [session?.id]);

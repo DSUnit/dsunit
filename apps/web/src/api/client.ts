@@ -33,15 +33,22 @@ export async function apiClient<T>(
     headers,
     credentials: "include",
   });
-  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
     const message =
       typeof body === "object" && body !== null && "error" in body
         ? (body as ApiErrorBody).error
         : undefined;
     throw new ApiError(message || `请求失败 (${response.status})`, response.status);
   }
-  return body as T;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiError("响应格式异常，请稍后重试", response.status);
+  }
 }
 
 export function getCurrentUser(): Promise<{ user: User | null }> {

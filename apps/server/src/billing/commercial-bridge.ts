@@ -134,6 +134,7 @@ interface OpsUserAccount {
   displayName: string;
   role: UserRole;
   orgId?: string;
+  active?: boolean;
 }
 
 interface PersistedStoreData {
@@ -141,6 +142,7 @@ interface PersistedStoreData {
   customOrgs: Array<{ id: string; name: string }>;
   customAccounts: OpsUserAccount[];
   provisionedChargers: ProvisionedCharger[];
+  disabledUsernames: string[];
 }
 
 const PRESET_ORGS: Array<{ id: string; name: string }> = [
@@ -275,6 +277,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
   const customOrgs: Array<{ id: string; name: string }> = [];
   const customAccounts: OpsUserAccount[] = [];
   const provisionedChargers: ProvisionedCharger[] = [];
+  const disabledUsernames: string[] = [];
 
   try {
     const raw = readFileSync(CONFIG_FILE, "utf-8");
@@ -316,6 +319,11 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
         if (cp?.organizationId && cp?.chargePointId) provisionedChargers.push(cp);
       }
     }
+    if (Array.isArray(parsed.disabledUsernames)) {
+      for (const u of parsed.disabledUsernames as unknown[]) {
+        if (typeof u === "string" && u.trim()) disabledUsernames.push(u.trim());
+      }
+    }
   } catch {
     // fallback to defaults
   }
@@ -327,6 +335,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     customOrgs.length = 0;
     customAccounts.length = 0;
     provisionedChargers.length = 0;
+    disabledUsernames.length = 0;
     for (const { key, value } of persistedConfigs) {
       if (key.startsWith("org:")) {
         const config = value as PersistedCommercialConfig;
@@ -337,6 +346,9 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
       } else if (key === "provisioned-chargers") {
         const items = (value as { items?: ProvisionedCharger[] }).items;
         if (Array.isArray(items)) provisionedChargers.push(...items);
+      } else if (key === "disabled-accounts") {
+        const items = (value as { items?: string[] }).items;
+        if (Array.isArray(items)) disabledUsernames.push(...items);
       }
     }
     for (const { value } of persistedAccounts) {
@@ -345,12 +357,12 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     }
   } else if (repo.upsertPersistentData) {
     savePersistedStore(
-      { byOrg, customOrgs, customAccounts, provisionedChargers },
+      { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames },
       repo
     );
   }
 
-  return { byOrg, customOrgs, customAccounts, provisionedChargers };
+  return { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames };
 }
 
 function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository): void {
@@ -366,6 +378,9 @@ function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository)
     });
     repo.upsertPersistentData("commercial_configs", "provisioned-chargers", {
       items: store.provisionedChargers,
+    });
+    repo.upsertPersistentData("commercial_configs", "disabled-accounts", {
+      items: store.disabledUsernames,
     });
     for (const account of store.customAccounts) {
       repo.upsertPersistentData("ops_accounts", account.username, account);
@@ -665,13 +680,21 @@ export function mountCommercialRoutes(
     return [...DEMO_ACCOUNTS, ...store.customAccounts];
   }
 
+  function isAccountActive(account: OpsUserAccount): boolean {
+    if (account.active === false) return false;
+    return !store.disabledUsernames.includes(account.username);
+  }
+
   mountWorkOrderRoutes(
     app,
     repo,
     getAuthSession,
     (username) =>
       getAllAccounts().some(
-        (account) => account.username === username && account.role === "partner"
+        (account) =>
+          account.username === username &&
+          account.role === "partner" &&
+          isAccountActive(account)
       ),
     (organizationId, chargePointId) =>
       store.provisionedChargers.some(
@@ -1085,6 +1108,9 @@ export function mountCommercialRoutes(
     if (!account) {
       return c.json({ ok: false, error: "账号或密码错误，请重新输入" }, 401);
     }
+    if (!isAccountActive(account)) {
+      return c.json({ ok: false, error: "该账号已被停用，请联系平台管理员" }, 403);
+    }
 
     const session = authSessions.create({
       username: account.username,
@@ -1199,6 +1225,125 @@ export function mountCommercialRoutes(
       ok: true,
       org: { id: orgId, name },
       createdAccount: { username: adminUsername, password: adminPassword },
+    });
+  });
+
+  // ==================== 维护商与桩企账号管理 API（仅平台总控） ====================
+  app.get("/api/ops/accounts", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可管理服务商与桩企账号" }, 403);
+    }
+    const roleFilter = c.req.query("role")?.trim();
+    const builtinSet = new Set(DEMO_ACCOUNTS.map((a) => a.username));
+    const accounts = getAllAccounts()
+      .filter((a) => a.role === "partner" || a.role === "vendor")
+      .filter((a) => !roleFilter || a.role === roleFilter)
+      .map((a) => ({
+        username: a.username,
+        displayName: a.displayName,
+        role: a.role,
+        active: isAccountActive(a),
+        builtin: builtinSet.has(a.username),
+      }));
+    return c.json({ ok: true, accounts });
+  });
+
+  app.post("/api/ops/accounts", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可新建服务商与桩企账号" }, 403);
+    }
+    const body = (await c.req.json()) as {
+      username?: string;
+      displayName?: string;
+      role?: string;
+      password?: string;
+    };
+    const username = (body.username ?? "").trim();
+    const displayName = (body.displayName ?? "").trim();
+    const role = body.role === "partner" || body.role === "vendor" ? body.role : undefined;
+    const password = body.password ?? "";
+
+    if (!/^[a-zA-Z0-9_-]{3,40}$/.test(username)) {
+      return c.json({ ok: false, error: "用户名仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
+    }
+    if (!displayName) {
+      return c.json({ ok: false, error: "请填写显示名称或机构名称" }, 400);
+    }
+    if (!role) {
+      return c.json({ ok: false, error: "角色仅支持 partner（维护商）或 vendor（桩企测试方）" }, 400);
+    }
+    if (password.length < 6) {
+      return c.json({ ok: false, error: "初始密码至少需要 6 位" }, 400);
+    }
+    if (getAllAccounts().some((a) => a.username === username)) {
+      return c.json({ ok: false, error: `账号 ${username} 已存在` }, 409);
+    }
+
+    const created: OpsUserAccount = {
+      username,
+      password: hashPassword(password),
+      displayName,
+      role,
+      active: true,
+    };
+    store.customAccounts.push(created);
+    savePersistedStore(store, repo);
+    return c.json(
+      {
+        ok: true,
+        account: {
+          username: created.username,
+          displayName: created.displayName,
+          role: created.role,
+          active: true,
+          builtin: false,
+        },
+      },
+      201
+    );
+  });
+
+  app.patch("/api/ops/accounts/:username/status", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可启停账号" }, 403);
+    }
+    const targetUsername = c.req.param("username").trim();
+    const body = (await c.req.json()) as { active?: boolean };
+    if (typeof body.active !== "boolean") {
+      return c.json({ ok: false, error: "active 必须为布尔值" }, 400);
+    }
+    const account = getAllAccounts().find(
+      (a) => a.username === targetUsername && (a.role === "partner" || a.role === "vendor")
+    );
+    if (!account) {
+      return c.json({ ok: false, error: "未找到该维护商或桩企账号" }, 404);
+    }
+
+    const custom = store.customAccounts.find((a) => a.username === targetUsername);
+    if (custom) {
+      custom.active = body.active;
+    }
+    const idx = store.disabledUsernames.indexOf(targetUsername);
+    if (body.active && idx >= 0) {
+      store.disabledUsernames.splice(idx, 1);
+    } else if (!body.active && idx < 0) {
+      store.disabledUsernames.push(targetUsername);
+    }
+    savePersistedStore(store, repo);
+    return c.json({
+      ok: true,
+      account: {
+        username: account.username,
+        displayName: account.displayName,
+        role: account.role,
+        active: isAccountActive(account),
+      },
     });
   });
 
@@ -1599,6 +1744,44 @@ export function mountCommercialRoutes(
       return c.json({ ok: true, response });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : "Reset failed" }, 400);
+    }
+  });
+
+  app.post("/api/ops/charger/availability", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin" && session.role !== "tenant_admin") {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
+    const body = (await c.req.json()) as {
+      orgId?: string;
+      chargePointId?: string;
+      type?: string;
+    };
+    const orgId = resolveAuthorizedOrgId(session, body.orgId);
+    if (orgId === "all") {
+      return c.json({ ok: false, error: "必须指定具体场站 ID（orgId）" }, 400);
+    }
+    const chargePointId = (body.chargePointId ?? "").trim();
+    if (!chargePointId) {
+      return c.json({ ok: false, error: "chargePointId is required" }, 400);
+    }
+    const type = body.type === "Inoperative" || body.type === "Operative" ? body.type : undefined;
+    if (!type) {
+      return c.json({ ok: false, error: "type 必须为 Inoperative 或 Operative" }, 400);
+    }
+    try {
+      const response = await gateway.sendCommand(orgId, chargePointId, "ChangeAvailability", {
+        connectorId: 0,
+        type,
+      });
+      const status = String(response?.status ?? "Unknown");
+      return c.json({ ok: true, status, type, response });
+    } catch (err) {
+      return c.json(
+        { ok: false, error: err instanceof Error ? err.message : "ChangeAvailability failed" },
+        400
+      );
     }
   });
 
@@ -2431,6 +2614,14 @@ export function mountCommercialRoutes(
     const charger = repo.getCharger(organizationId, chargePointId);
     if (!charger || !charger.online) {
       return c.json({ ok: false, error: "充电桩当前离线，暂不可启动" }, 409);
+    }
+    const conn0Status = charger.connectors?.[0]?.status;
+    const conn1Status = charger.connectors?.[connectorId]?.status ?? charger.connectors?.[1]?.status;
+    if (conn0Status === "Unavailable" || conn1Status === "Unavailable") {
+      return c.json({ ok: false, error: "充电桩当前维护中（不可用），暂不可启动" }, 409);
+    }
+    if (conn0Status === "Faulted" || conn1Status === "Faulted") {
+      return c.json({ ok: false, error: "充电桩当前存在故障，暂不可启动" }, 409);
     }
     const busySession = repo
       .listSessions(organizationId)

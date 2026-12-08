@@ -1,5 +1,5 @@
 {
-  "nextTransactionId": 1045,
+  "nextTransactionId": 1046,
   "chargers": [
     {
       "id": "eb42986f-15d7-47e9-8186-a3d2c59a05d1",
@@ -7,7 +7,7 @@
       "chargePointId": "MEIZHOU-AC-01",
       "name": "MEIZHOU-AC-01",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.702Z",
       "connectors": {
         "1": {
@@ -33,7 +33,7 @@
       "chargePointId": "MEIZHOU-AC-02",
       "name": "MEIZHOU-AC-02",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.708Z",
       "connectors": {
         "1": {
@@ -59,7 +59,7 @@
       "chargePointId": "MEIZHOU-AC-03",
       "name": "MEIZHOU-AC-03",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.711Z",
       "connectors": {
         "1": {
@@ -85,7 +85,7 @@
       "chargePointId": "MEIZHOU-AC-04",
       "name": "MEIZHOU-AC-04",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.713Z",
       "connectors": {
         "1": {
@@ -111,7 +111,7 @@
       "chargePointId": "MEIZHOU-AC-05",
       "name": "MEIZHOU-AC-05",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.718Z",
       "connectors": {
         "1": {
@@ -137,7 +137,7 @@
       "chargePointId": "MEIZHOU-AC-06",
       "name": "MEIZHOU-AC-06",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.719Z",
       "connectors": {
         "1": {
@@ -163,7 +163,7 @@
       "chargePointId": "MEIZHOU-AC-07",
       "name": "MEIZHOU-AC-07",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.720Z",
       "connectors": {
         "1": {
@@ -189,7 +189,7 @@
       "chargePointId": "MEIZHOU-AC-08",
       "name": "MEIZHOU-AC-08",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.721Z",
       "connectors": {
         "1": {
@@ -215,7 +215,7 @@
       "chargePointId": "MEIZHOU-AC-09",
       "name": "MEIZHOU-AC-09",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.722Z",
       "connectors": {
         "1": {
@@ -241,7 +241,7 @@
       "chargePointId": "MEIZHOU-AC-10",
       "name": "MEIZHOU-AC-10",
       "authMode": "whitelist",
-      "online": true,
+      "online": false,
       "connectedAt": "2026-12-06T01:02:01.701Z",
       "connectors": {
         "1": {
@@ -286,6 +286,58 @@
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-SIM",
       "lastHeartbeatAt": "2026-12-06T00:16:34.145Z"
+    },
+    {
+      "id": "a2739f8b-dace-4b28-babf-cccf699d4b32",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "name": "CP-TEST-01",
+      "authMode": "whitelist",
+      "online": true,
+      "connectedAt": "2026-12-08T20:28:26.042Z",
+      "connectors": {
+        "1": {
+          "connectorId": 1,
+          "status": "Available",
+          "errorCode": "NoError",
+          "updatedAt": "2026-12-08T20:29:59.696Z"
+        }
+      },
+      "chaosConfig": {
+        "delayMs": 0,
+        "forceReject": false,
+        "dropNextMessage": false
+      },
+      "vendor": "DongshanYouneng",
+      "model": "DS-AC7K-3C",
+      "firmwareVersion": "1.6J-MZ-FLEET",
+      "lastHeartbeatAt": "2026-12-08T20:28:26.054Z"
+    },
+    {
+      "id": "42624d1b-feef-4d44-94a1-e7bb276fc45b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "name": "CP-TEST-02",
+      "authMode": "whitelist",
+      "online": true,
+      "connectedAt": "2026-12-08T20:28:26.169Z",
+      "connectors": {
+        "1": {
+          "connectorId": 1,
+          "status": "Available",
+          "errorCode": "NoError",
+          "updatedAt": "2026-12-08T20:28:26.173Z"
+        }
+      },
+      "chaosConfig": {
+        "delayMs": 0,
+        "forceReject": false,
+        "dropNextMessage": false
+      },
+      "vendor": "DongshanYouneng",
+      "model": "DS-AC7K-3C",
+      "firmwareVersion": "1.6J-MZ-FLEET",
+      "lastHeartbeatAt": "2026-12-08T20:28:26.171Z"
     }
   ],
   "idTags": [
@@ -1089,1505 +1141,29 @@
       "stoppedAt": "2026-12-06T00:18:04.592Z",
       "stopReason": "FORCE_CLOSED_BY_OPS",
       "estimatedCost": 17.0094
+    },
+    {
+      "id": "bd7464ff-6a7e-434b-b90e-448c7c70a1ad",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "transactionId": 1046,
+      "connectorId": 1,
+      "idTag": "DSUNIT-ADMIN-TEST",
+      "triggerSource": "cpo_ui",
+      "externalRefId": "admin-test-1796761748908",
+      "meterStartWh": 10710,
+      "lastMeterWh": 39210,
+      "startedAt": "2026-12-08T20:29:08.919Z",
+      "currentPowerW": 0,
+      "estimatedCost": 14.73,
+      "stopReason": "Remote",
+      "stopReasonLabel": "远程主动停止",
+      "meterStopWh": 39210,
+      "stoppedAt": "2026-12-08T20:29:48.149Z"
     }
   ],
+  "workOrders": [],
   "traces": [
-    {
-      "id": "de049d1f-32e8-4fb1-8ece-15a49419c278",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "66c68b55-2acd-4f5c-9c20-e9bd483d7eeb",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:31:58.968Z",
-            "sampledValue": [
-              {
-                "value": "88990",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.969Z"
-    },
-    {
-      "id": "e1df59f4-92c7-4b37-b679-1021bbab74a0",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "66c68b55-2acd-4f5c-9c20-e9bd483d7eeb",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.969Z"
-    },
-    {
-      "id": "c050644c-9f46-4ecb-938b-d1d5713ebdaf",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "df7e8731-f9a6-42d5-b41d-d3b95f562b5b",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:31:58.969Z",
-            "sampledValue": [
-              {
-                "value": "86561",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.969Z"
-    },
-    {
-      "id": "9d913c73-0ee3-4b9f-89f8-8fa2bea65b61",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "df7e8731-f9a6-42d5-b41d-d3b95f562b5b",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.970Z"
-    },
-    {
-      "id": "e0c9b3b0-1f6c-4518-a180-c34d4c244b0b",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "47592471-f427-45cd-9882-035fa2c6a495",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:31:58.969Z",
-            "sampledValue": [
-              {
-                "value": "86741",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.970Z"
-    },
-    {
-      "id": "3a57bcd1-4de4-43dd-ab6c-3872b6545ca7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "47592471-f427-45cd-9882-035fa2c6a495",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.971Z"
-    },
-    {
-      "id": "3bddf553-160d-428f-8343-a35353d86f5d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "6b60c592-5d40-4add-9863-89841c8b4435",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:31:58.969Z",
-            "sampledValue": [
-              {
-                "value": "103778",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.971Z"
-    },
-    {
-      "id": "b1407df5-9602-4a55-8e7a-c19c11e1a29e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "6b60c592-5d40-4add-9863-89841c8b4435",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:31:58.971Z"
-    },
-    {
-      "id": "369863ac-563f-4598-acb6-8257cb5f2871",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "38693b34-5a16-4d1f-b81e-c833c4a3567c",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:00.970Z",
-            "sampledValue": [
-              {
-                "value": "90490",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.970Z"
-    },
-    {
-      "id": "41d7b455-6679-4250-b871-1f16fb910d18",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "38693b34-5a16-4d1f-b81e-c833c4a3567c",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.970Z"
-    },
-    {
-      "id": "af33fbcd-1fe3-4660-bf4e-c5941591474b",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "81ecf503-b5ee-4d02-94b1-757edbe26e33",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:00.970Z",
-            "sampledValue": [
-              {
-                "value": "88061",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.970Z"
-    },
-    {
-      "id": "fc9f162d-59d8-44ce-894d-b7e1571133c9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "81ecf503-b5ee-4d02-94b1-757edbe26e33",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.971Z"
-    },
-    {
-      "id": "2b3fdbc9-c9a3-4cc8-9064-c2b7735d772d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "8f4307cd-7b29-4042-8794-ea0c189c001c",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:00.970Z",
-            "sampledValue": [
-              {
-                "value": "88241",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.971Z"
-    },
-    {
-      "id": "acf92258-68b5-45e2-a00f-abcd0e134f74",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "8f4307cd-7b29-4042-8794-ea0c189c001c",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.971Z"
-    },
-    {
-      "id": "55ad80a8-c2a9-4e22-9b62-f61be6a8069c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "6654e834-de70-4f48-8690-fb0a7d39175c",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:00.970Z",
-            "sampledValue": [
-              {
-                "value": "105278",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.971Z"
-    },
-    {
-      "id": "ffa3d0ab-8dd8-4d0f-8b2f-a2e0eece9b13",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "6654e834-de70-4f48-8690-fb0a7d39175c",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:00.972Z"
-    },
-    {
-      "id": "82433a13-43f4-481c-8420-ab801e2623f9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "bd15d560-e070-45b7-bceb-517da78b5935",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:02.971Z",
-            "sampledValue": [
-              {
-                "value": "91990",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.972Z"
-    },
-    {
-      "id": "29f185ab-76da-4c48-9cac-5a4a79db1972",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "bd15d560-e070-45b7-bceb-517da78b5935",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.972Z"
-    },
-    {
-      "id": "92df364c-36b8-460e-82a8-ce27cdb75266",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "a5dd2dfa-6c2e-4038-8a4a-c52405953569",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:02.971Z",
-            "sampledValue": [
-              {
-                "value": "89561",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.972Z"
-    },
-    {
-      "id": "88a25abd-a5e4-46d6-9d24-5795ff2e0b87",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "a5dd2dfa-6c2e-4038-8a4a-c52405953569",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.973Z"
-    },
-    {
-      "id": "34581254-59fc-4006-b044-0188d4d507c5",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "d26bfafa-7b8a-447b-a653-a80cd052a5cf",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:02.972Z",
-            "sampledValue": [
-              {
-                "value": "89741",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.973Z"
-    },
-    {
-      "id": "b0f4b3f4-512c-42fb-8b6b-d28dce73da64",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "d26bfafa-7b8a-447b-a653-a80cd052a5cf",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.974Z"
-    },
-    {
-      "id": "589ad5f4-b5b8-45a8-9fc2-8854aef8ded9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "3e274e00-739f-466d-a038-79e633b84c13",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:02.972Z",
-            "sampledValue": [
-              {
-                "value": "106778",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.974Z"
-    },
-    {
-      "id": "36fdfaf8-2bee-4f89-909b-e4999cf92436",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "3e274e00-739f-466d-a038-79e633b84c13",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:02.974Z"
-    },
-    {
-      "id": "eb768fec-432f-4b9d-b851-65aac00cfc34",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "7165f111-e386-447a-8ea7-fefd286c660b",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:04.973Z",
-            "sampledValue": [
-              {
-                "value": "93490",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.974Z"
-    },
-    {
-      "id": "bb439808-2c5e-43e4-9bcd-28cc065aaa9e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "7165f111-e386-447a-8ea7-fefd286c660b",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.974Z"
-    },
-    {
-      "id": "002aae4a-b121-44bf-b41b-2fb4381df099",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "00025112-0e7b-48ca-a83a-f228e660ba00",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:04.974Z",
-            "sampledValue": [
-              {
-                "value": "91061",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.974Z"
-    },
-    {
-      "id": "618b7c01-58c9-418e-a66a-637494ad57d9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "00025112-0e7b-48ca-a83a-f228e660ba00",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.974Z"
-    },
-    {
-      "id": "390e1d84-3f40-4041-a8eb-9d57115d2b89",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "d9fb804e-25ad-4184-a18f-bcabed7c0d80",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:04.974Z",
-            "sampledValue": [
-              {
-                "value": "91241",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.975Z"
-    },
-    {
-      "id": "5b3b2c6f-67dc-4fb9-b00f-bb6bae12b269",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "d9fb804e-25ad-4184-a18f-bcabed7c0d80",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.975Z"
-    },
-    {
-      "id": "800534c8-3d57-4a2d-b36a-915482388fb7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "9933f4ff-774b-4ced-811d-600db214b0eb",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:04.974Z",
-            "sampledValue": [
-              {
-                "value": "108278",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.975Z"
-    },
-    {
-      "id": "8538052e-ed80-492d-a3cd-fbe3b19b3cb6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "9933f4ff-774b-4ced-811d-600db214b0eb",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:04.975Z"
-    },
-    {
-      "id": "d53f0c37-6371-4333-bb32-ec2beffa04f8",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "3f8ba99b-f3be-4a07-829e-bac88f4dcb0f",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:06.973Z",
-            "sampledValue": [
-              {
-                "value": "94990",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.974Z"
-    },
-    {
-      "id": "15779a0f-10be-4be2-b6d3-7342749efe94",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "3f8ba99b-f3be-4a07-829e-bac88f4dcb0f",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.974Z"
-    },
-    {
-      "id": "8beab5c0-6d02-4abb-8a70-f7c6ad917ef5",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "fec82c34-3a3f-426e-a024-3c130ad7b31d",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:06.974Z",
-            "sampledValue": [
-              {
-                "value": "92561",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.974Z"
-    },
-    {
-      "id": "bed7a919-e5ef-4b98-a7b1-b7488927eb2e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "fec82c34-3a3f-426e-a024-3c130ad7b31d",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.975Z"
-    },
-    {
-      "id": "e5b8a0b3-c89f-4a75-8435-e44f2414695c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "54ea5f16-c6b4-40c2-8f2b-1665d550b674",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:06.974Z",
-            "sampledValue": [
-              {
-                "value": "92741",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.975Z"
-    },
-    {
-      "id": "87483545-6b76-4501-879b-63783af506c3",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "54ea5f16-c6b4-40c2-8f2b-1665d550b674",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.975Z"
-    },
-    {
-      "id": "b232865a-aabb-4cc6-ac7b-c3ab8984bfa5",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "a402545f-760b-4707-982f-25bf452da9dd",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:06.974Z",
-            "sampledValue": [
-              {
-                "value": "109778",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.975Z"
-    },
-    {
-      "id": "afda69a4-6037-4579-bc21-40ac8179e672",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "a402545f-760b-4707-982f-25bf452da9dd",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:06.975Z"
-    },
-    {
-      "id": "f6d65a47-1370-4b84-850d-402ff21df2c3",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "63f25ce6-2129-4cf0-8dc9-e50bce804aaf",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:08.974Z",
-            "sampledValue": [
-              {
-                "value": "96490",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.975Z"
-    },
-    {
-      "id": "343080ad-8102-4b82-8030-6c5a0b137bcd",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "63f25ce6-2129-4cf0-8dc9-e50bce804aaf",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.975Z"
-    },
-    {
-      "id": "0c8d420a-8d2f-4290-8359-72d227dce1b3",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "77c16b5e-1687-4990-be3e-f52d03acc471",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:08.974Z",
-            "sampledValue": [
-              {
-                "value": "94061",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.975Z"
-    },
-    {
-      "id": "0e112562-405b-4bc1-8a31-819a58b016b9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "77c16b5e-1687-4990-be3e-f52d03acc471",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.975Z"
-    },
-    {
-      "id": "b7a2e24f-67ba-40dc-bd31-7d2c7cb869f1",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "fb36227e-e4d5-4b80-8458-79d4ed081b3f",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:08.974Z",
-            "sampledValue": [
-              {
-                "value": "94241",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.975Z"
-    },
-    {
-      "id": "678ea778-4596-488a-919b-fa2362589be1",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "fb36227e-e4d5-4b80-8458-79d4ed081b3f",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.976Z"
-    },
-    {
-      "id": "68548138-d37d-439a-ad75-d6e8a6357ef5",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "5ca2f695-7f4e-4e8b-9139-597158c148db",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:08.974Z",
-            "sampledValue": [
-              {
-                "value": "111278",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.976Z"
-    },
-    {
-      "id": "c57595ac-0b8d-424c-9f0b-e0e9a88ba457",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "5ca2f695-7f4e-4e8b-9139-597158c148db",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:08.976Z"
-    },
-    {
-      "id": "2a9cf8e8-cf3a-455c-9686-fe50149b7d6d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "3a8810d1-5dc9-429b-a322-8c406307a6bf",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:10.976Z",
-            "sampledValue": [
-              {
-                "value": "97990",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.977Z"
-    },
-    {
-      "id": "b87b303e-451c-48b7-9b34-312a1e3247f8",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "3a8810d1-5dc9-429b-a322-8c406307a6bf",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.977Z"
-    },
-    {
-      "id": "75e68830-d8c8-423e-b54f-d76a49162c04",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "418411fe-517b-4bb0-888a-05439e5f0d29",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:10.976Z",
-            "sampledValue": [
-              {
-                "value": "95561",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.977Z"
-    },
-    {
-      "id": "24d4ce60-f5dd-4992-bfd1-9d462616347b",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "418411fe-517b-4bb0-888a-05439e5f0d29",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.977Z"
-    },
-    {
-      "id": "a1090e55-2ed4-4033-8f32-e7d45ea32b35",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "142eaa5e-d415-4f44-821e-890be5064390",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:10.976Z",
-            "sampledValue": [
-              {
-                "value": "95741",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.978Z"
-    },
-    {
-      "id": "33b05e1b-69e0-4fb4-ac93-0dd260f602f6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "142eaa5e-d415-4f44-821e-890be5064390",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.978Z"
-    },
-    {
-      "id": "ff365da6-3d3b-4c0a-968a-bb34d8ff14c2",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "0513161f-aa11-4c52-950c-38adcda4f9b9",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:10.977Z",
-            "sampledValue": [
-              {
-                "value": "112778",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.978Z"
-    },
-    {
-      "id": "84caddb4-b10f-4a0e-89c3-0a92a485f159",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "0513161f-aa11-4c52-950c-38adcda4f9b9",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:10.978Z"
-    },
-    {
-      "id": "0725dd5a-f5f0-43ce-954b-9e7ac6cea646",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "bda8f3db-b5b6-4c72-bcec-b6691c73c881",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:12.978Z",
-            "sampledValue": [
-              {
-                "value": "99490",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.978Z"
-    },
-    {
-      "id": "95e862a3-50c9-4d08-95bd-8e7e2cb16f7e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "bda8f3db-b5b6-4c72-bcec-b6691c73c881",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.979Z"
-    },
-    {
-      "id": "36d05151-bd99-459a-ae7d-8b839b64626a",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "fd4f5909-626a-46d7-aaf8-6900b8c19816",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:12.978Z",
-            "sampledValue": [
-              {
-                "value": "97061",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.979Z"
-    },
-    {
-      "id": "e86fe797-f3f9-467a-8b1c-cf8e5e05937c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "fd4f5909-626a-46d7-aaf8-6900b8c19816",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.980Z"
-    },
-    {
-      "id": "1cfafa04-f3c6-48ea-9198-fbee20d8bcb7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "4fe41798-a95f-428d-9a3c-6257cab030ad",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1010,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:12.979Z",
-            "sampledValue": [
-              {
-                "value": "97241",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.980Z"
-    },
-    {
-      "id": "01423296-f8c6-4911-b408-3686916f5914",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "4fe41798-a95f-428d-9a3c-6257cab030ad",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.980Z"
-    },
-    {
-      "id": "e8949e69-776c-4e4c-8c36-47eb8fb495ea",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "f5e09865-9a26-48ba-9f04-6336ea519177",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1011,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:12.979Z",
-            "sampledValue": [
-              {
-                "value": "114278",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.980Z"
-    },
-    {
-      "id": "9300729d-ca28-4d52-9772-c44d5c91c3e5",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "f5e09865-9a26-48ba-9f04-6336ea519177",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:12.980Z"
-    },
-    {
-      "id": "7e7fd8f9-0ce1-4b18-924e-cc2ecb6db5bd",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "f094474f-894f-4e25-abed-e643359e08bb",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1008,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:14.978Z",
-            "sampledValue": [
-              {
-                "value": "100990",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:14.978Z"
-    },
-    {
-      "id": "f35ec20d-e28a-4192-b834-bdf479f89489",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-06",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "f094474f-894f-4e25-abed-e643359e08bb",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:14.979Z"
-    },
-    {
-      "id": "308410f6-1d4d-400d-bb93-0e3f992bd8cf",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "03641408-2120-48c6-b956-56413d171bd2",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1009,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:32:14.978Z",
-            "sampledValue": [
-              {
-                "value": "98561",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:14.979Z"
-    },
-    {
-      "id": "6a7f2f2a-a231-47b6-99a2-074d8f6c756e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "03641408-2120-48c6-b956-56413d171bd2",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:32:14.979Z"
-    },
     {
       "id": "fae7cb7a-23e4-4a82-a0f5-4a7dde6025c6",
       "organizationId": "default-org",
@@ -40678,6 +39254,2937 @@
       "payload": {},
       "validationIssues": [],
       "timestamp": "2026-12-06T01:02:01.726Z"
+    },
+    {
+      "id": "3c07978a-a4af-45d9-b1fe-e0aaf407c583",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "6188f074-0bc9-4f2d-8ee5-71d94f63ee9a",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.052Z"
+    },
+    {
+      "id": "895ead36-6145-4bab-84b1-2fa9c7085d2b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "6188f074-0bc9-4f2d-8ee5-71d94f63ee9a",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-08T20:28:26.054Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.056Z"
+    },
+    {
+      "id": "3019276c-7520-44e8-8696-49e9ff5b3f06",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "c60fd334-249f-4950-a332-d0f663a9e59a",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-08T20:28:26.066Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.060Z"
+    },
+    {
+      "id": "04e2ab47-f304-4cf2-a018-b68eb89481ad",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "c60fd334-249f-4950-a332-d0f663a9e59a",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.061Z"
+    },
+    {
+      "id": "029a9ed3-ac4c-456c-a706-99deba3a9973",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "1ca70674-6221-448e-80d8-89acb149045a",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.171Z"
+    },
+    {
+      "id": "39c4de5d-c321-423a-8f50-caeb694cfe15",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "1ca70674-6221-448e-80d8-89acb149045a",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-08T20:28:26.171Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.172Z"
+    },
+    {
+      "id": "291569a0-9a6f-4082-8ffb-f3fc253a3fb9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "8ac714e1-6e73-46a6-9231-df80851f50f3",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-08T20:28:26.180Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.172Z"
+    },
+    {
+      "id": "98ea0456-32ff-4bdc-a9e1-60cde356f242",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "8ac714e1-6e73-46a6-9231-df80851f50f3",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:28:26.173Z"
+    },
+    {
+      "id": "5bbdcdf9-7df4-4e59-b614-75c4ddd12ae0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "d7d45057-a7b0-48ea-b9a9-442fa7a34928",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.909Z"
+    },
+    {
+      "id": "3d185816-a8e7-4c5b-8ab1-3166995d67ee",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d7d45057-a7b0-48ea-b9a9-442fa7a34928",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.910Z"
+    },
+    {
+      "id": "247eb78b-be3f-482a-97e4-3e8b8616d0e9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e93275b8-b04f-4df8-b64b-e9eef58cd1ce",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-08T20:29:08.919Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.913Z"
+    },
+    {
+      "id": "1b33cc0a-0835-4e83-bdb2-aa5ce01e3ec9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "be677c36-9a83-4600-bcc6-a4f6cc841610",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST",
+        "meterStart": 10710,
+        "timestamp": "2026-12-08T20:29:08.919Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.915Z"
+    },
+    {
+      "id": "770c60da-e51b-4ff3-a144-b241860d58ed",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "bb9c43e6-f440-4c81-aa8c-ae1bb738ab85",
+      "action": "SetChargingProfile",
+      "payload": {
+        "connectorId": 1,
+        "csChargingProfiles": {
+          "chargingProfileId": 1,
+          "stackLevel": 1,
+          "chargingProfilePurpose": "TxDefaultProfile",
+          "chargingProfileKind": "Absolute",
+          "chargingSchedule": {
+            "chargingRateUnit": "A",
+            "chargingSchedulePeriod": [
+              {
+                "startPeriod": 0,
+                "limit": 32
+              }
+            ]
+          }
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.919Z"
+    },
+    {
+      "id": "f587176b-cb2e-4b2e-adc5-5100e98b49d0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e93275b8-b04f-4df8-b64b-e9eef58cd1ce",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.920Z"
+    },
+    {
+      "id": "6ec19f5e-f289-4805-933c-c3b818fa2bcf",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "be677c36-9a83-4600-bcc6-a4f6cc841610",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1046,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.920Z"
+    },
+    {
+      "id": "fba668b8-70a7-4677-8965-eecc78dae275",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "bb9c43e6-f440-4c81-aa8c-ae1bb738ab85",
+      "action": "SetChargingProfile",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:08.921Z"
+    },
+    {
+      "id": "8d054b5b-b73a-4b9f-9a62-84ffb6fa79b5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "75eaef1c-39b6-4a3e-ab3c-95d45662975e",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:10.930Z",
+            "sampledValue": [
+              {
+                "value": "12210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:10.923Z"
+    },
+    {
+      "id": "e6df680f-5530-444e-8c1d-29f6e5781197",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "75eaef1c-39b6-4a3e-ab3c-95d45662975e",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:10.925Z"
+    },
+    {
+      "id": "999be680-e24f-41f4-9f36-12dba7348310",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "926b8167-8e0c-483c-b406-abd191c9fc6b",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:12.931Z",
+            "sampledValue": [
+              {
+                "value": "13710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:12.932Z"
+    },
+    {
+      "id": "5ad1338d-4295-4990-9e40-ec6cafab3c02",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "926b8167-8e0c-483c-b406-abd191c9fc6b",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:12.933Z"
+    },
+    {
+      "id": "89de9ee5-ad3a-4190-aab5-d31f02b20742",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b1d095d2-bebb-4c46-9f8f-2863e8f5b4e9",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:14.945Z",
+            "sampledValue": [
+              {
+                "value": "15210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:14.945Z"
+    },
+    {
+      "id": "0f7814b8-e988-44a5-94d8-c3e702a49103",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b1d095d2-bebb-4c46-9f8f-2863e8f5b4e9",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:14.947Z"
+    },
+    {
+      "id": "c2146239-83d6-401b-8787-bf0a59881bc9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "9a8e779e-99bd-4e67-8f18-9f08e860f804",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:16.945Z",
+            "sampledValue": [
+              {
+                "value": "16710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:16.946Z"
+    },
+    {
+      "id": "3bb9a025-f880-40a1-be37-bb941c4caa82",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "9a8e779e-99bd-4e67-8f18-9f08e860f804",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:16.947Z"
+    },
+    {
+      "id": "c428a892-23ea-4956-a012-6ef97140a475",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "1359459f-95e2-4c9b-b9dc-3d32f1f00b2d",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:18.947Z",
+            "sampledValue": [
+              {
+                "value": "18210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:18.947Z"
+    },
+    {
+      "id": "d0b0d9f3-b52c-4461-94f2-3bf55fc40d86",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "1359459f-95e2-4c9b-b9dc-3d32f1f00b2d",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:18.948Z"
+    },
+    {
+      "id": "de3f04cd-6e88-44b0-9625-3d2dac0128fc",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ce75dafb-06e8-4905-8fa2-c19345c623ff",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:20.960Z",
+            "sampledValue": [
+              {
+                "value": "19710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:20.960Z"
+    },
+    {
+      "id": "00197884-0815-4612-b96e-75b5113f33be",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ce75dafb-06e8-4905-8fa2-c19345c623ff",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:20.961Z"
+    },
+    {
+      "id": "25328884-b742-4b9e-a793-1c54e1bbb83c",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "7eacaca5-79e7-43f4-a875-0c95714e6a43",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:22.975Z",
+            "sampledValue": [
+              {
+                "value": "21210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:22.975Z"
+    },
+    {
+      "id": "95cc2ded-dac6-462d-aafc-045b5e7cc03a",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "7eacaca5-79e7-43f4-a875-0c95714e6a43",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:22.976Z"
+    },
+    {
+      "id": "07c5eedf-12e5-47b7-a200-fb2239272a84",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "3f9ac55a-3a40-444a-98d0-64dbd6dd4317",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:24.976Z",
+            "sampledValue": [
+              {
+                "value": "22710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:24.977Z"
+    },
+    {
+      "id": "2c5c3504-43ac-413e-a59e-9ebbfdd4f8d5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "3f9ac55a-3a40-444a-98d0-64dbd6dd4317",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:24.977Z"
+    },
+    {
+      "id": "e0ca20b3-2d8c-45cb-aac4-d98b7ca4e2e5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "4d5c35a9-7e33-4e66-9ab3-3596bed3720c",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:26.977Z",
+            "sampledValue": [
+              {
+                "value": "24210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:26.977Z"
+    },
+    {
+      "id": "b5442f6d-3b80-4cb5-8699-42e9666cd43b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "4d5c35a9-7e33-4e66-9ab3-3596bed3720c",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:26.978Z"
+    },
+    {
+      "id": "b82f24c1-7b7f-4718-996d-168669bc3a0d",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "4177857f-5606-4c4e-b056-23f2e32d6bc9",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:28.990Z",
+            "sampledValue": [
+              {
+                "value": "25710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:28.989Z"
+    },
+    {
+      "id": "d8831bc9-95b6-4a87-a11e-8061635e9ffb",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "4177857f-5606-4c4e-b056-23f2e32d6bc9",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:28.990Z"
+    },
+    {
+      "id": "7f266cba-d0a0-4e11-b5de-7be1e38f47d8",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "4ec155db-9cdc-45ff-9920-956df6ae268f",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:30.990Z",
+            "sampledValue": [
+              {
+                "value": "27210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:30.990Z"
+    },
+    {
+      "id": "6fcacdbf-ac23-424f-a8d6-4f895271eb73",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "4ec155db-9cdc-45ff-9920-956df6ae268f",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:30.990Z"
+    },
+    {
+      "id": "2310d188-4239-4f31-9d4d-5e4fde5ca62a",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ab59ac9f-d9d1-4f13-92ee-4210bdab97e9",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:33.004Z",
+            "sampledValue": [
+              {
+                "value": "28710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:33.004Z"
+    },
+    {
+      "id": "8120c350-02a9-4811-b84e-96fc3c4bffb3",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ab59ac9f-d9d1-4f13-92ee-4210bdab97e9",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:33.005Z"
+    },
+    {
+      "id": "7ac9cab9-8ce8-4379-822a-d0606d1082c7",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "6e67d95f-1ac7-49a1-a4a5-564722870c29",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:35.019Z",
+            "sampledValue": [
+              {
+                "value": "30210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:35.019Z"
+    },
+    {
+      "id": "32562abc-9f7b-464d-b4a1-3130bf2337a5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "6e67d95f-1ac7-49a1-a4a5-564722870c29",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:35.020Z"
+    },
+    {
+      "id": "c917b2a8-4eb2-4bf3-8343-5de515480356",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d1f11c12-3073-4e82-9d78-5ea1c73c6f30",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:37.034Z",
+            "sampledValue": [
+              {
+                "value": "31710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:37.033Z"
+    },
+    {
+      "id": "968100c9-37a1-4391-be9a-2eb6a05bfde8",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d1f11c12-3073-4e82-9d78-5ea1c73c6f30",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:37.034Z"
+    },
+    {
+      "id": "e1aa99b5-5896-4119-bfec-cdfc2fa34559",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d6baee4c-53f9-40cd-8587-fe9062601e59",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:39.034Z",
+            "sampledValue": [
+              {
+                "value": "33210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:39.033Z"
+    },
+    {
+      "id": "6de0766e-cc3e-4b8d-87a2-e32d66bd7445",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d6baee4c-53f9-40cd-8587-fe9062601e59",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:39.034Z"
+    },
+    {
+      "id": "5a1f87ac-1199-4390-97d9-6a81342cae23",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b577e60e-16e1-4735-acbf-e719192eaae1",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:41.048Z",
+            "sampledValue": [
+              {
+                "value": "34710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:41.047Z"
+    },
+    {
+      "id": "9c090916-e614-4732-abed-d53d7ed6c9c2",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b577e60e-16e1-4735-acbf-e719192eaae1",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:41.048Z"
+    },
+    {
+      "id": "12c233f6-9ec3-49ff-bd10-538be588e9c0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "56593e74-73f1-4038-b261-54d4a0aee0a4",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:43.063Z",
+            "sampledValue": [
+              {
+                "value": "36210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:43.063Z"
+    },
+    {
+      "id": "853ba1ff-5994-4c03-aa0a-26eb632e8c3b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "56593e74-73f1-4038-b261-54d4a0aee0a4",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:43.063Z"
+    },
+    {
+      "id": "53faca80-3a1d-4494-8cc1-c73d6a27390b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "dc95374d-e209-41e1-a552-fc95ffc6cb87",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:45.069Z",
+            "sampledValue": [
+              {
+                "value": "37710",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:45.069Z"
+    },
+    {
+      "id": "9745ad3f-4fc2-48bd-bd4d-08cffb5f9002",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "dc95374d-e209-41e1-a552-fc95ffc6cb87",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:45.071Z"
+    },
+    {
+      "id": "8e7fa1a5-8188-4446-a3bc-7979feab0586",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "47f709ec-9648-452d-b1f7-0a3c2043a96d",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1046,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-08T20:29:47.083Z",
+            "sampledValue": [
+              {
+                "value": "39210",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:47.083Z"
+    },
+    {
+      "id": "230aab83-caa8-4dab-89ef-cbfe7c66b05f",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "47f709ec-9648-452d-b1f7-0a3c2043a96d",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:47.083Z"
+    },
+    {
+      "id": "e4db1fe0-9513-4874-a208-9a854c2016af",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "ee0ac731-b005-49ff-822a-65e2ae7aef48",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "transactionId": 1046
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.148Z"
+    },
+    {
+      "id": "3ac60281-c43f-4731-bac6-cb975eec05dd",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ee0ac731-b005-49ff-822a-65e2ae7aef48",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.155Z"
+    },
+    {
+      "id": "86b414c3-4fd9-459b-9bac-0624b3a005f6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "c93d1f73-d975-404f-a258-8e6d4bbd2f8e",
+      "action": "StopTransaction",
+      "payload": {
+        "transactionId": 1046,
+        "meterStop": 39210,
+        "timestamp": "2026-12-08T20:29:48.149Z",
+        "reason": "Remote"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.155Z"
+    },
+    {
+      "id": "3e374f02-ec5c-4ddf-9d7c-f858a71719c6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b583d96d-aa03-4f93-a864-579b3c23b94f",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-08T20:29:48.150Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.158Z"
+    },
+    {
+      "id": "abbaf03e-1b18-4771-a60d-ffdac90959b1",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b583d96d-aa03-4f93-a864-579b3c23b94f",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.159Z"
+    },
+    {
+      "id": "b95d0ec6-0cb3-4e6f-92bb-cd332e95635f",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "c93d1f73-d975-404f-a258-8e6d4bbd2f8e",
+      "action": "StopTransaction",
+      "payload": {
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:48.159Z"
+    },
+    {
+      "id": "3d076a07-7272-4714-86bb-2d19866b564b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "ee29214c-36a5-44e0-89fa-ec63a6513814",
+      "action": "ChangeAvailability",
+      "payload": {
+        "connectorId": 0,
+        "type": "Inoperative"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:57.354Z"
+    },
+    {
+      "id": "5cf27ebb-1c96-4b0a-97b5-fa168ea0bba6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ee29214c-36a5-44e0-89fa-ec63a6513814",
+      "action": "ChangeAvailability",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:57.357Z"
+    },
+    {
+      "id": "11937174-2f1f-4ae6-b4bf-e37b3bf859b7",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "5ad8a1f8-cee2-4544-9ff9-3ebc9cdd2cb6",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Unavailable",
+        "timestamp": "2026-12-08T20:29:57.357Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:57.358Z"
+    },
+    {
+      "id": "8742d6f1-f72b-4d24-a435-61ad87f227a6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "5ad8a1f8-cee2-4544-9ff9-3ebc9cdd2cb6",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:57.360Z"
+    },
+    {
+      "id": "66a612a2-ac06-4896-8f2a-6a4acf4416f7",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "b32a9b68-b01c-42b0-a46f-efef70073c02",
+      "action": "ChangeAvailability",
+      "payload": {
+        "connectorId": 0,
+        "type": "Operative"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:59.692Z"
+    },
+    {
+      "id": "d4bbb280-32dc-45dd-8ba6-0a44f2485714",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b32a9b68-b01c-42b0-a46f-efef70073c02",
+      "action": "ChangeAvailability",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:59.695Z"
+    },
+    {
+      "id": "d9420675-ae19-4352-9ded-9ddbb26bb915",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "58dbeb23-6760-4b49-8644-ae4e3dfabf78",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-08T20:29:59.695Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:59.696Z"
+    },
+    {
+      "id": "a09cb4c2-d6fb-43ea-bc25-a0975f4b03ff",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "58dbeb23-6760-4b49-8644-ae4e3dfabf78",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-08T20:29:59.696Z"
     }
-  ]
+  ],
+  "persistentData": {
+    "commercial_configs": {
+      "org:default-org": {
+        "tariff": {
+          "tariffId": "tariff-meizhou-default",
+          "version": 1,
+          "name": "梅州工商业48时段(B2C标准)",
+          "timezoneOffsetMinutes": 480,
+          "slots": [
+            {
+              "slot": 0,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 1,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 2,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 3,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 4,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 5,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 6,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 7,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 8,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 9,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 10,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 11,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 12,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 13,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 14,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 15,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 16,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 17,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 18,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 19,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 20,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 21,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 22,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 23,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 24,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 25,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 26,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 27,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 28,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 29,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 30,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 31,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 32,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 33,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 34,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 35,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 36,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 37,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 38,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 39,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 40,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 41,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 42,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 43,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 44,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 45,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 46,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 47,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            }
+          ],
+          "timeStepSec": 0,
+          "timeStepPriceLi": 0,
+          "idleGraceSec": 1800,
+          "idlePricePerMinLi": 0,
+          "idleCapFen": 2000,
+          "idleFreeStartHour": 22,
+          "idleFreeEndHour": 8,
+          "flatFeeFen": 0
+        },
+        "rules": {
+          "safetyBufferFen": 300,
+          "minFeePerChargerFen": 5000,
+          "b2bUnitRateLi": 150,
+          "siteMaxPowerKw": 21,
+          "loadBalanceEnabled": true,
+          "wxFeeRateBp": 60,
+          "hostSharePct": 30
+        },
+        "updatedAt": "2026-12-05T23:50:06.982Z",
+        "organizationId": "default-org"
+      },
+      "org:meizhou-g": {
+        "tariff": {
+          "tariffId": "tariff-meizhou-default",
+          "version": 1,
+          "name": "梅州单位内部48时段(B2B托管)",
+          "timezoneOffsetMinutes": 480,
+          "slots": [
+            {
+              "slot": 0,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 1,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 2,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 3,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 4,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 5,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 6,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 7,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 8,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 9,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 10,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 11,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 12,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 13,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 14,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 15,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 16,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 17,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 18,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 19,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 20,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 21,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 22,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 23,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 24,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 25,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 26,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 27,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 28,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 29,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 30,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 31,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 32,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 33,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 34,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 35,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 36,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 37,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 38,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 39,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 40,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 41,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 42,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 43,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 44,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 45,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 46,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 47,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            }
+          ],
+          "timeStepSec": 0,
+          "timeStepPriceLi": 0,
+          "idleGraceSec": 1800,
+          "idlePricePerMinLi": 0,
+          "idleCapFen": 2000,
+          "idleFreeStartHour": 22,
+          "idleFreeEndHour": 8,
+          "flatFeeFen": 0
+        },
+        "rules": {
+          "safetyBufferFen": 300,
+          "minFeePerChargerFen": 5000,
+          "b2bUnitRateLi": 150,
+          "siteMaxPowerKw": 8,
+          "loadBalanceEnabled": true,
+          "wxFeeRateBp": 60,
+          "hostSharePct": 30
+        },
+        "updatedAt": "2026-12-06T00:16:58.372Z",
+        "organizationId": "meizhou-g"
+      },
+      "custom-orgs": {
+        "items": [
+          {
+            "id": "meizhou-g",
+            "name": "梅州经开区工"
+          }
+        ]
+      },
+      "provisioned-chargers": {
+        "items": [
+          {
+            "organizationId": "meizhou-g",
+            "chargePointId": "MZ-PARK-001",
+            "spotLabel": "B1层 08号车位",
+            "model": "DS-AC7K-3C",
+            "ratedKw": 7,
+            "accessSecret": "ds_4ce6488f9807",
+            "createdAt": "2026-12-06T00:04:37.483Z"
+          }
+        ]
+      },
+      "disabled-accounts": {
+        "items": [
+          "abc"
+        ]
+      },
+      "org:meizhou-gov-01": {
+        "tariff": {
+          "tariffId": "tariff-meizhou-default",
+          "version": 1,
+          "name": "梅州单位内部48时段(B2B托管)",
+          "timezoneOffsetMinutes": 480,
+          "slots": [
+            {
+              "slot": 0,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 1,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 2,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 3,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 4,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 5,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 6,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 7,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 8,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 9,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 10,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 11,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 12,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 13,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 14,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 15,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 16,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 17,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 18,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 19,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 20,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 21,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 22,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 23,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 24,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 25,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 26,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 27,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 28,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 29,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 30,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 31,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 32,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 33,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 34,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 35,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 36,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 37,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 38,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 39,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 40,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 41,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 42,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 43,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 44,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 45,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 46,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            },
+            {
+              "slot": 47,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 150
+            }
+          ],
+          "timeStepSec": 0,
+          "timeStepPriceLi": 0,
+          "idleGraceSec": 1800,
+          "idlePricePerMinLi": 0,
+          "idleCapFen": 2000,
+          "idleFreeStartHour": 22,
+          "idleFreeEndHour": 8,
+          "flatFeeFen": 0
+        },
+        "rules": {
+          "safetyBufferFen": 300,
+          "minFeePerChargerFen": 5000,
+          "b2bUnitRateLi": 150,
+          "siteMaxPowerKw": 35,
+          "loadBalanceEnabled": true,
+          "wxFeeRateBp": 60,
+          "hostSharePct": 30
+        },
+        "updatedAt": "2026-12-08T20:29:04.261Z",
+        "organizationId": "meizhou-gov-01"
+      },
+      "org:meizhou-hotel-01": {
+        "tariff": {
+          "tariffId": "tariff-meizhou-default",
+          "version": 1,
+          "name": "梅州工商业48时段(B2C标准)",
+          "timezoneOffsetMinutes": 480,
+          "slots": [
+            {
+              "slot": 0,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 1,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 2,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 3,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 4,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 5,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 6,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 7,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 8,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 9,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 10,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 11,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 12,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 13,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 14,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 15,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 16,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 17,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 18,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 19,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 20,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 21,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 22,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 23,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 24,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 25,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 26,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 27,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 28,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 29,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 30,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 31,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 32,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 33,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 34,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 35,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 36,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 37,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 38,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 39,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 40,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 41,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 42,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 43,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 44,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 45,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 46,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 47,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            }
+          ],
+          "timeStepSec": 0,
+          "timeStepPriceLi": 0,
+          "idleGraceSec": 1800,
+          "idlePricePerMinLi": 0,
+          "idleCapFen": 2000,
+          "idleFreeStartHour": 22,
+          "idleFreeEndHour": 8,
+          "flatFeeFen": 0
+        },
+        "rules": {
+          "safetyBufferFen": 300,
+          "minFeePerChargerFen": 5000,
+          "b2bUnitRateLi": 150,
+          "siteMaxPowerKw": 35,
+          "loadBalanceEnabled": true,
+          "wxFeeRateBp": 60,
+          "hostSharePct": 30
+        },
+        "updatedAt": "2026-12-08T20:29:04.261Z",
+        "organizationId": "meizhou-hotel-01"
+      },
+      "org:123": {
+        "tariff": {
+          "tariffId": "tariff-meizhou-default",
+          "version": 1,
+          "name": "梅州工商业48时段(B2C标准)",
+          "timezoneOffsetMinutes": 480,
+          "slots": [
+            {
+              "slot": 0,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 1,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 2,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 3,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 4,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 5,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 6,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 7,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 8,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 9,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 10,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 11,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 12,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 13,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 14,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 15,
+              "period": "valley",
+              "elecPriceLi": 317,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 16,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 17,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 18,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 19,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 20,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 21,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 22,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 23,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 24,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 25,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 26,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 27,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 28,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 29,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 30,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 31,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 32,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 33,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 34,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 35,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 36,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 37,
+              "period": "peak",
+              "elecPriceLi": 1088,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 38,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 39,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 40,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 41,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 42,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 43,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 44,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 45,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 46,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            },
+            {
+              "slot": 47,
+              "period": "flat",
+              "elecPriceLi": 679,
+              "svcPriceLi": 200
+            }
+          ],
+          "timeStepSec": 0,
+          "timeStepPriceLi": 0,
+          "idleGraceSec": 1800,
+          "idlePricePerMinLi": 0,
+          "idleCapFen": 2000,
+          "idleFreeStartHour": 22,
+          "idleFreeEndHour": 8,
+          "flatFeeFen": 0
+        },
+        "rules": {
+          "safetyBufferFen": 300,
+          "minFeePerChargerFen": 5000,
+          "b2bUnitRateLi": 150,
+          "siteMaxPowerKw": 35,
+          "loadBalanceEnabled": true,
+          "wxFeeRateBp": 60,
+          "hostSharePct": 30
+        },
+        "updatedAt": "2026-12-08T20:29:04.261Z",
+        "organizationId": "123"
+      }
+    },
+    "ops_accounts": {
+      "test1": {
+        "username": "test1",
+        "password": "123456",
+        "displayName": "梅州经开区工 · 甲方管理员",
+        "role": "tenant_admin",
+        "orgId": "meizhou-g"
+      },
+      "abc": {
+        "username": "abc",
+        "password": "scrypt:23ec0b65d1a2c6a0506e8e1855defc94:4383ee5735e155ba7179e65c76aa61c8fe8db1fc8ae334bd5354894bb99ce27f",
+        "displayName": "测试安装队",
+        "role": "partner",
+        "active": false
+      }
+    },
+    "billing_sessions": {}
+  }
 }

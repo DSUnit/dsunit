@@ -295,32 +295,16 @@ describe("work-order lifecycle and partner access", () => {
     expect(Date.parse(String((adminDispatch.body as WorkOrderRecord).dispatchedAt))).not.toBeNaN();
   });
 
-  it("creates a repair ticket from a faulted charger and blocks other orgs for tenants", async () => {
-    repo.upsertCharger({
-      id: "CP-FAULTED",
-      organizationId: "default-org",
-      chargePointId: "CP-FAULTED",
-      name: "Faulted charger",
-      authMode: "whitelist",
-      online: false,
-      connectors: {
-        1: {
-          connectorId: 1,
-          status: "Faulted",
-          errorCode: "OtherError",
-          updatedAt: new Date().toISOString(),
-        },
+  it("removes deprecated from-fault endpoint and blocks other orgs for tenants", async () => {
+    const removedEndpoint = await app.request("/api/ops/work-orders/from-fault", {
+      method: "POST",
+      headers: {
+        cookie: `dsunit_sid=${admin.token}`,
+        "content-type": "application/json",
       },
-      chaosConfig: { delayMs: 0, forceReject: false, dropNextMessage: false },
+      body: JSON.stringify({ organizationId: "default-org", chargePointId: "CP-FAULTED" }),
     });
-    const faultTicket = await request(
-      "/api/ops/work-orders/from-fault",
-      admin,
-      "POST",
-      { organizationId: "default-org", chargePointId: "CP-FAULTED" }
-    );
-    expect(faultTicket.response.status).toBe(201);
-    expect(faultTicket.body).toMatchObject({ type: "repair", status: "PENDING" });
+    expect(removedEndpoint.status).toBe(404);
 
     const forbiddenCreate = await request("/api/ops/work-orders", tenant, "POST", {
       organizationId: "another-org",

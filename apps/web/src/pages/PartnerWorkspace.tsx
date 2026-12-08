@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "../api/client";
 import { apiClient } from "../api/client";
 import { Button, Card, StatusBadge, Toast } from "../components/ui";
@@ -72,22 +72,30 @@ export function PartnerWorkspace({ user }: { user: User }) {
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
+  const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++requestIdRef.current;
     setError("");
     try {
-      setOrders(await apiClient<WorkOrder[]>("/api/partner/work-orders"));
+      const next = await apiClient<WorkOrder[]>("/api/partner/work-orders");
+      if (seq === requestIdRef.current) setOrders(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "工单加载失败");
+      if (seq === requestIdRef.current) {
+        setError(cause instanceof Error ? cause.message : "工单加载失败");
+      }
     } finally {
-      setLoading(false);
+      if (seq === requestIdRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), 10_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      requestIdRef.current += 1;
+    };
   }, [refresh]);
 
   const groupedOrders = useMemo(() => {

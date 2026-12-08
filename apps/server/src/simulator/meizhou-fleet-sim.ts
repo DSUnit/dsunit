@@ -16,6 +16,8 @@ class VirtualCharger {
   private meterWh = 10000 + Math.floor(Math.random() * 5000);
   private currentLimitA = 32;
   private faulted = false;
+  private unavailable = false;
+  private pendingInoperative = false;
   private meterTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private destroyed = false;
@@ -86,7 +88,14 @@ class VirtualCharger {
   }
 
   public swipeRfidAndCharge(idTag = "DEADBEEF01"): void {
-    if (this.ws?.readyState !== WebSocket.OPEN || this.activeTxId !== null || this.faulted) return;
+    if (
+      this.ws?.readyState !== WebSocket.OPEN ||
+      this.activeTxId !== null ||
+      this.faulted ||
+      this.unavailable
+    ) {
+      return;
+    }
     const msgId = this.sendCall("Authorize", { idTag });
     if (msgId) this.pendingAuth.set(msgId, { idTag, autoStart: true });
   }
@@ -130,10 +139,14 @@ class VirtualCharger {
       });
     }
     if (this.ws?.readyState === WebSocket.OPEN && !this.faulted) {
+      if (this.pendingInoperative) {
+        this.pendingInoperative = false;
+        this.unavailable = true;
+      }
       this.sendCall("StatusNotification", {
         connectorId: 1,
         errorCode: "NoError",
-        status: "Available",
+        status: this.unavailable ? "Unavailable" : "Available",
         timestamp: new Date().toISOString(),
       });
     }
@@ -223,7 +236,7 @@ class VirtualCharger {
         this.sendCall("StatusNotification", {
           connectorId: 1,
           errorCode: "NoError",
-          status: this.faulted ? "Faulted" : "Available",
+          status: this.faulted ? "Faulted" : this.unavailable ? "Unavailable" : "Available",
           timestamp: new Date().toISOString(),
         });
       }
@@ -233,11 +246,46 @@ class VirtualCharger {
       const payload = (frame[3] ?? {}) as Record<string, unknown>;
 
       if (action === "RemoteStartTransaction") {
-        if (this.faulted) {
+        if (this.faulted || this.unavailable) {
           this.sendResult(msgId, { status: "Rejected" });
         } else {
           this.sendResult(msgId, { status: "Accepted" });
           this.startCharging(String(payload.idTag ?? "WX_GUEST"));
+        }
+      } else if (action === "ChangeAvailability") {
+        const reqType = String(payload.type ?? "");
+        if (reqType === "Inoperative") {
+          if (this.activeTxId !== null) {
+            this.pendingInoperative = true;
+            console.info(`[${this.cpId}] ⏸️ 充电中收到暂停服务指令 -> Scheduled`);
+            this.sendResult(msgId, { status: "Scheduled" });
+          } else {
+            this.unavailable = true;
+            this.pendingInoperative = false;
+            console.info(`[${this.cpId}] ⏸️ 收到暂停服务指令 -> Accepted (Unavailable)`);
+            this.sendResult(msgId, { status: "Accepted" });
+            this.sendCall("StatusNotification", {
+              connectorId: 1,
+              errorCode: "NoError",
+              status: "Unavailable",
+              timestamp: new Date().toISOString(),
+            });
+          }
+        } else if (reqType === "Operative") {
+          this.unavailable = false;
+          this.pendingInoperative = false;
+          console.info(`[${this.cpId}] ▶️ 收到恢复可用指令 -> Accepted (Available)`);
+          this.sendResult(msgId, { status: "Accepted" });
+          if (this.activeTxId === null && !this.faulted) {
+            this.sendCall("StatusNotification", {
+              connectorId: 1,
+              errorCode: "NoError",
+              status: "Available",
+              timestamp: new Date().toISOString(),
+            });
+          }
+        } else {
+          this.sendResult(msgId, { status: "Rejected" });
         }
       } else if (action === "RemoteStopTransaction") {
         this.sendResult(msgId, { status: "Accepted" });

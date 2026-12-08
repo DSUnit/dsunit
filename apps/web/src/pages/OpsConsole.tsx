@@ -293,6 +293,13 @@ function chargerFaulted(charger: Charger): boolean {
   return Object.values(charger.connectors).some((connector) => connector.status === "Faulted");
 }
 
+function chargerUnavailable(charger: Charger): boolean {
+  return (
+    charger.connectors["0"]?.status === "Unavailable" ||
+    charger.connectors["1"]?.status === "Unavailable"
+  );
+}
+
 function chargerStatus(charger: Charger, active: boolean): { label: string; tone: string } {
   if (chargerFaulted(charger)) return { label: "故障", tone: "error" };
   if (active) return { label: "充电中", tone: "online" };
@@ -301,6 +308,7 @@ function chargerStatus(charger: Charger, active: boolean): { label: string; tone
       ? { label: "待入网", tone: "pending" }
       : { label: "离线", tone: "offline" };
   }
+  if (chargerUnavailable(charger)) return { label: "维护中 / 不可用", tone: "warning" };
   return { label: "在线", tone: "online" };
 }
 
@@ -326,7 +334,10 @@ function stableJson(value: unknown): string {
     .join(",")}}`;
 }
 
-async function verifyLabReport(report: LabReport): Promise<boolean> {
+async function verifyLabReport(report: LabReport): Promise<"valid" | "invalid" | "unavailable"> {
+  if (!globalThis.crypto?.subtle) {
+    return "unavailable";
+  }
   const snapshot = {
     id: report.id,
     sessionId: report.sessionId,
@@ -341,14 +352,14 @@ async function verifyLabReport(report: LabReport): Promise<boolean> {
     cases: report.cases,
     messages: report.messages,
   };
-  const digest = await crypto.subtle.digest(
+  const digest = await globalThis.crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(stableJson(snapshot))
   );
   const actualHash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0")
   ).join("");
-  return actualHash === report.integrityHash;
+  return actualHash === report.integrityHash ? "valid" : "invalid";
 }
 
 export function OpsConsole({ user }: { user: User }) {
@@ -611,6 +622,7 @@ function OverviewModule({
   );
   const [connectionParams, setConnectionParams] = useState<ChargerConnectionParams | null>(null);
   const [remoteStartingKey, setRemoteStartingKey] = useState("");
+  const [availabilityKey, setAvailabilityKey] = useState("");
   const [loadingParamsKey, setLoadingParamsKey] = useState("");
   const [chargePointId, setChargePointId] = useState("");
   const [spotLabel, setSpotLabel] = useState("");
@@ -667,19 +679,52 @@ function OverviewModule({
     );
   }
 
-  async function unlockCharger(targetOrgId: string, chargerId: string) {
-    const key = `unlock:${targetOrgId}:${chargerId}`;
-    await runMutation(
-      key,
-      () => apiClient("/api/ops/charger/unlock", {
-        method: "POST",
-        body: JSON.stringify({
-          orgId: targetOrgId,
-          chargePointId: chargerId,
-        }),
-      }),
-      `已向 ${chargerId} 下发解锁指令`
-    );
+  async function toggleAvailability(
+    targetOrgId: string,
+    chargerId: string,
+    type: "Inoperative" | "Operative"
+  ) {
+    if (
+      type === "Inoperative" &&
+      !window.confirm(`确认暂停 ${chargerId} 服务？（若当前在充，本次充电结束后将自动进入不可用状态）`)
+    ) {
+      return;
+    }
+    const key = `${targetOrgId}:${chargerId}`;
+    setAvailabilityKey(key);
+    try {
+      const result = await apiClient<{ ok: boolean; status: string; type: string }>(
+        "/api/ops/charger/availability",
+        {
+          method: "POST",
+          body: JSON.stringify({ orgId: targetOrgId, chargePointId: chargerId, type }),
+        }
+      );
+      if (result.status === "Scheduled") {
+        onNotice({
+          message: "已预约停用，本次充电结束后自动进入不可用状态",
+          tone: "success",
+        });
+      } else if (result.status === "Accepted") {
+        onNotice({
+          message: type === "Inoperative" ? `已暂停 ${chargerId} 服务` : `已恢复 ${chargerId} 可用`,
+          tone: "success",
+        });
+      } else {
+        onNotice({
+          message: `${chargerId} 变更可用性返回状态：${result.status}`,
+          tone: "error",
+        });
+      }
+    } catch (error) {
+      onNotice({
+        message: error instanceof Error ? error.message : "设备启停操作失败",
+        tone: "error",
+      });
+    } finally {
+      setAvailabilityKey("");
+      await onRefresh();
+    }
   }
 
   async function remoteStopCharger(targetOrgId: string, chargerId: string) {
@@ -895,6 +940,10 @@ function OverviewModule({
             </form>
           )}
         </Card>
+      )}
+
+      {user.role === "super_admin" && (
+        <ServiceAccountsCard onNotice={onNotice} />
       )}
 
       {/* 分层 Bento KPI 看板：上 3（设备实时态势）下 2（经营与电量复合看板） */}
@@ -1150,16 +1199,17 @@ function OverviewModule({
                   const charging =
                     active ||
                     Object.values(charger.connectors).some((connector) => connector.status === "Charging");
+                  const unavailable = chargerUnavailable(charger);
                   const chargerSiteName =
                     charger.siteName ??
                     overview.organizations.find((item) => item.id === charger.organizationId)?.name ??
                     charger.organizationId;
                   const remoteStartDisabled =
-                    !charger.online || charging || remoteStartingKey === chargerKey;
+                    !charger.online || unavailable || remoteStartingKey === chargerKey;
                   const remoteStartHint = !charger.online
                     ? "充电桩离线，无法执行测试远程启动"
-                    : charging
-                      ? "充电桩正在充电中，无法重复启动"
+                    : unavailable
+                      ? "充电桩维护中（不可用），无法执行测试远程启动"
                       : "向该充电桩下发平台测试 RemoteStartTransaction";
                   return (
                     <tr key={chargerKey}>
@@ -1175,7 +1225,7 @@ function OverviewModule({
                         <div className="mt-0.5 text-xs text-slate-500">{charger.spotLabel}</div>
                       </td>
                       <td className="px-4 py-3 text-slate-600">{charger.model} · {charger.ratedKw} kW</td>
-                      <td className="px-4 py-3"><StatusBadge status={status.tone}>{status.label}</StatusBadge></td>
+                      <td className="px-4 py-3 whitespace-nowrap"><StatusBadge status={status.tone}>{status.label}</StatusBadge></td>
                       <td className="px-4 py-3 text-right tabular-nums">{charger.livePowerKw.toFixed(1)}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{charger.allocatedAmps}</td>
                       <td className="px-4 py-3 text-xs text-slate-600">
@@ -1190,58 +1240,68 @@ function OverviewModule({
                           </span>
                         ))}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          {user.role === "super_admin" && (
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
+                          {charging ? (
+                            <Button
+                              className="shrink-0 whitespace-nowrap border-[#C83737] bg-[#C83737] px-2 py-1 text-xs text-white hover:bg-[#A62828]"
+                              disabled={busyKey === `remote-stop:${charger.organizationId}:${charger.chargePointId}`}
+                              onClick={() => void remoteStopCharger(charger.organizationId, charger.chargePointId)}
+                            >
+                              {busyKey === `remote-stop:${charger.organizationId}:${charger.chargePointId}` ? "强停中…" : "强停"}
+                            </Button>
+                          ) : user.role === "super_admin" ? (
                             <Button
                               variant="secondary"
-                              className="border-[#163A70]/30 bg-[#F2F6FC] px-2.5 py-1.5 text-xs text-[#163A70] hover:bg-[#E4EEF9]"
+                              className="shrink-0 whitespace-nowrap border-[#163A70]/30 bg-[#F2F6FC] px-2 py-1 text-xs text-[#163A70] hover:bg-[#E4EEF9]"
                               disabled={remoteStartDisabled}
                               title={remoteStartHint}
                               onClick={() => void remoteStartCharger(charger.organizationId, charger.chargePointId)}
                             >
                               {remoteStartingKey === chargerKey ? "下发中…" : "测试远程启动"}
                             </Button>
+                          ) : null}
+                          {unavailable ? (
+                            <Button
+                              variant="secondary"
+                              className="shrink-0 whitespace-nowrap border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-800 hover:bg-amber-100"
+                              disabled={!charger.online || availabilityKey === chargerKey}
+                              onClick={() => void toggleAvailability(charger.organizationId, charger.chargePointId, "Operative")}
+                            >
+                              {availabilityKey === chargerKey ? "恢复中…" : "恢复可用"}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="quiet"
+                              className="shrink-0 whitespace-nowrap px-2 py-1 text-xs"
+                              disabled={!charger.online || availabilityKey === chargerKey}
+                              onClick={() => void toggleAvailability(charger.organizationId, charger.chargePointId, "Inoperative")}
+                            >
+                              {availabilityKey === chargerKey ? "下发中…" : "暂停服务"}
+                            </Button>
                           )}
+                          <Button
+                            variant="secondary"
+                            className="shrink-0 whitespace-nowrap px-2 py-1 text-xs"
+                            disabled={busyKey === `reset:${charger.organizationId}:${charger.chargePointId}`}
+                            onClick={() => void resetCharger(charger.organizationId, charger.chargePointId)}
+                          >
+                            远程重启
+                          </Button>
                           {user.role === "super_admin" && (
                             <Button
                               variant="secondary"
-                              className="px-2.5 py-1.5 text-xs"
+                              className="shrink-0 whitespace-nowrap px-2 py-1 text-xs"
                               disabled={loadingParamsKey === chargerKey}
                               onClick={() => void openConnectionParams(charger.organizationId, charger.chargePointId)}
                             >
                               {loadingParamsKey === chargerKey ? "读取中…" : "查看配置 / 桩贴"}
                             </Button>
                           )}
-                          <Button
-                            variant="quiet"
-                            className="px-2.5 py-1.5 text-xs"
-                            disabled={busyKey === `unlock:${charger.organizationId}:${charger.chargePointId}`}
-                            onClick={() => void unlockCharger(charger.organizationId, charger.chargePointId)}
-                          >
-                            远程解锁
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            className="px-2.5 py-1.5 text-xs"
-                            disabled={busyKey === `reset:${charger.organizationId}:${charger.chargePointId}`}
-                            onClick={() => void resetCharger(charger.organizationId, charger.chargePointId)}
-                          >
-                            远程重启
-                          </Button>
-                          {charging && (
-                            <Button
-                              className="px-2.5 py-1.5 text-xs"
-                              disabled={busyKey === `remote-stop:${charger.organizationId}:${charger.chargePointId}`}
-                              onClick={() => void remoteStopCharger(charger.organizationId, charger.chargePointId)}
-                            >
-                              强制停止 / 强结退差
-                            </Button>
-                          )}
-                          {charger.provisionStatus === "PENDING" && (
+                          {user.role === "super_admin" && charger.provisionStatus === "PENDING" && (
                             <Button
                               variant="quiet"
-                              className="px-2.5 py-1.5 text-xs text-red-700"
+                              className="shrink-0 whitespace-nowrap px-2 py-1 text-xs text-red-700"
                               disabled={busyKey === `delete-charger:${charger.organizationId}:${charger.chargePointId}`}
                               onClick={() => {
                                 if (window.confirm(`确认移除待入网设备 ${charger.chargePointId}？`)) {
@@ -1352,6 +1412,216 @@ function OverviewModule({
   );
 }
 
+interface ManagedAccount {
+  username: string;
+  displayName: string;
+  role: "partner" | "vendor";
+  active: boolean;
+  builtin?: boolean;
+}
+
+function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void }) {
+  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [role, setRole] = useState<"partner" | "vendor">("partner");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingUser, setTogglingUser] = useState("");
+  const reqRef = useRef(0);
+
+  const loadAccounts = useCallback(async () => {
+    const seq = ++reqRef.current;
+    setLoading(true);
+    try {
+      const res = await apiClient<{ ok: boolean; accounts: ManagedAccount[] }>("/api/ops/accounts");
+      if (seq === reqRef.current) setAccounts(res.accounts ?? []);
+    } catch (err) {
+      if (seq === reqRef.current) {
+        onNotice({
+          message: err instanceof Error ? err.message : "服务商与桩企账号加载失败",
+          tone: "error",
+        });
+      }
+    } finally {
+      if (seq === reqRef.current) setLoading(false);
+    }
+  }, [onNotice]);
+
+  useEffect(() => {
+    void loadAccounts();
+    return () => {
+      reqRef.current += 1;
+    };
+  }, [loadAccounts]);
+
+  async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiClient("/api/ops/accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          username: username.trim(),
+          displayName: displayName.trim(),
+          role,
+          password,
+        }),
+      });
+      onNotice({
+        message: `${role === "partner" ? "维护商" : "桩企测试"}账号 ${username.trim()} 已创建`,
+        tone: "success",
+      });
+      setUsername("");
+      setDisplayName("");
+      setPassword("");
+      setShowForm(false);
+      await loadAccounts();
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : "创建账号失败",
+        tone: "error",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggle(account: ManagedAccount) {
+    setTogglingUser(account.username);
+    try {
+      await apiClient(`/api/ops/accounts/${encodeURIComponent(account.username)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !account.active }),
+      });
+      onNotice({
+        message: `账号 ${account.username} 已${account.active ? "停用" : "启用"}`,
+        tone: "success",
+      });
+      await loadAccounts();
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : "更新账号状态失败",
+        tone: "error",
+      });
+    } finally {
+      setTogglingUser("");
+    }
+  }
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeading
+        title="维护商与桩企账号管理"
+        detail="新建与启停安装运维服务商（/partner）及桩企协议测试账号（/lab）"
+        action={
+          <Button variant="secondary" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? "收起" : "新建服务商 / 桩企账号"}
+          </Button>
+        }
+      />
+      {showForm && (
+        <form
+          onSubmit={(event) => void handleCreate(event)}
+          className="grid gap-3 border-b border-[#DCE4F0] bg-[#F8FAFD] p-4 sm:grid-cols-2 xl:grid-cols-5"
+        >
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">角色类型</span>
+            <select
+              className="form-input h-10"
+              value={role}
+              onChange={(event) => setRole(event.target.value as "partner" | "vendor")}
+            >
+              <option value="partner">安装与运维服务商（/partner）</option>
+              <option value="vendor">桩企协议测试方（/lab）</option>
+            </select>
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">登录用户名</span>
+            <input
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9_\-]+"
+              className="form-input h-10"
+              placeholder="英文 / 数字 / - / _"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">机构 / 显示名称</span>
+            <input
+              required
+              className="form-input h-10"
+              placeholder="例如：梅州兴宁安装队"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">初始密码</span>
+            <input
+              required
+              minLength={6}
+              type="password"
+              autoComplete="new-password"
+              className="form-input h-10"
+              placeholder="至少 6 位"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+          <div className="flex items-end">
+            <Button className="h-10 w-full whitespace-nowrap" disabled={submitting}>
+              {submitting ? "创建中…" : "确认创建账号"}
+            </Button>
+          </div>
+        </form>
+      )}
+      {loading && accounts.length === 0 ? (
+        <LoadingState label="正在读取账号列表…" />
+      ) : accounts.length === 0 ? (
+        <EmptyState title="暂无维护商或桩企账号" detail="点击右上角按钮可新建 /partner 与 /lab 账号。" />
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {accounts.map((account) => (
+            <div
+              key={account.username}
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
+            >
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-medium text-slate-900">{account.displayName}</span>
+                <span className="font-mono text-xs text-slate-500">{account.username}</span>
+                <span className="rounded-full border border-[#DCE4F0] bg-[#F2F6FC] px-2 py-0.5 text-[11px] font-medium text-[#163A70]">
+                  {account.role === "partner" ? "维护商 (/partner)" : "桩企测试 (/lab)"}
+                </span>
+                <StatusBadge status={account.active ? "success" : "offline"}>
+                  {account.active ? "已启用" : "已停用"}
+                </StatusBadge>
+              </div>
+              <Button
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                disabled={togglingUser === account.username}
+                onClick={() => void handleToggle(account)}
+              >
+                {togglingUser === account.username
+                  ? "处理中…"
+                  : account.active
+                    ? "停用账号"
+                    : "启用账号"}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ChargerConfigStickerModal({
   params,
   onClose,
@@ -1362,10 +1632,19 @@ function ChargerConfigStickerModal({
   onNotice: (notice: Notice) => void;
 }) {
   const [copiedKey, setCopiedKey] = useState("");
+  const copyTimerRef = useRef<number | null>(null);
   const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const ocppUrl = `${wsProto}//${window.location.host}${params.ocppPath}`;
   const payUrl = `${window.location.origin}${params.payPath}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(payUrl)}`;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const items = [
     { key: "orgId", label: "场站租户 ID（orgId）", value: params.organizationId },
@@ -1380,8 +1659,12 @@ function ChargerConfigStickerModal({
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       onNotice({ message: `${label}已复制`, tone: "success" });
-      window.setTimeout(() => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
         setCopiedKey((current) => (current === key ? "" : current));
+        copyTimerRef.current = null;
       }, 2000);
     } catch (error) {
       onNotice({
@@ -2637,7 +2920,10 @@ function RfidModule({
     }
   }
 
+  const ledgerReqRef = useRef(0);
+
   async function showLedger(tagId: string) {
+    const seq = ++ledgerReqRef.current;
     setLedgerTag(tagId);
     setLedger([]);
     setLedgerLoading(true);
@@ -2646,11 +2932,13 @@ function RfidModule({
       const result = await apiClient<{ entries: RfidLedgerEntry[] }>(
         `/api/ops/rfid/ledger?orgId=${encodeURIComponent(orgId)}&tagId=${encodeURIComponent(tagId)}`
       );
-      setLedger(result.entries);
+      if (seq === ledgerReqRef.current) setLedger(result.entries);
     } catch (error) {
-      setLedgerError(error instanceof Error ? error.message : "账本读取失败");
+      if (seq === ledgerReqRef.current) {
+        setLedgerError(error instanceof Error ? error.message : "账本读取失败");
+      }
     } finally {
-      setLedgerLoading(false);
+      if (seq === ledgerReqRef.current) setLedgerLoading(false);
     }
   }
 
@@ -2840,18 +3128,37 @@ function WorkOrdersModule({
   const [expandedId, setExpandedId] = useState("");
   const [partnerByOrder, setPartnerByOrder] = useState<Record<string, string>>({});
   const [reasonByOrder, setReasonByOrder] = useState<Record<string, string>>({});
+  const [partners, setPartners] = useState<ManagedAccount[]>([]);
+  const ordersReqRef = useRef(0);
+
+  useEffect(() => {
+    if (user.role !== "super_admin") return;
+    let active = true;
+    apiClient<{ ok: boolean; accounts: ManagedAccount[] }>("/api/ops/accounts?role=partner")
+      .then((res) => {
+        if (active) setPartners((res.accounts ?? []).filter((account) => account.active));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user.role]);
 
   const loadOrders = useCallback(async () => {
+    const seq = ++ordersReqRef.current;
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams({ organizationId: orgId });
       if (statusFilter) params.set("status", statusFilter);
-      setOrders(await apiClient<WorkOrder[]>(`/api/ops/work-orders?${params}`));
+      const next = await apiClient<WorkOrder[]>(`/api/ops/work-orders?${params}`);
+      if (seq === ordersReqRef.current) setOrders(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "工单列表加载失败");
+      if (seq === ordersReqRef.current) {
+        setError(cause instanceof Error ? cause.message : "工单列表加载失败");
+      }
     } finally {
-      setLoading(false);
+      if (seq === ordersReqRef.current) setLoading(false);
     }
   }, [orgId, statusFilter]);
 
@@ -2887,7 +3194,12 @@ function WorkOrdersModule({
   }
 
   async function assignOrder(order: WorkOrder) {
-    const assigneePartner = partnerByOrder[order.id] || "partner_mz";
+    const defaultPartner = partners[0]?.username ?? "";
+    const assigneePartner = partnerByOrder[order.id] || order.assigneePartner || defaultPartner;
+    if (!assigneePartner) {
+      setError("当前无可用的已启用维护商账号，请先在总览页创建维护商账号。");
+      return;
+    }
     const success = await runMutation(
       `assign:${order.id}`,
       () => apiClient(`/api/ops/work-orders/${encodeURIComponent(order.id)}/assign`, {
@@ -3021,17 +3333,29 @@ function WorkOrdersModule({
 
                   {user.role === "super_admin" && (order.status === "PENDING" || order.status === "ASSIGNED") && (
                     <div className="mt-4 flex flex-wrap items-end gap-2 rounded-md bg-slate-50 p-3">
-                      <label className="w-52 text-xs text-slate-600">
+                      <label className="w-60 text-xs text-slate-600">
                         派单服务商
                         <select
                           className="form-input mt-1"
-                          value={partnerByOrder[order.id] ?? order.assigneePartner ?? "partner_mz"}
+                          value={partnerByOrder[order.id] ?? order.assigneePartner ?? partners[0]?.username ?? ""}
                           onChange={(event) => setPartnerByOrder({ ...partnerByOrder, [order.id]: event.target.value })}
+                          disabled={partners.length === 0}
                         >
-                          <option value="partner_mz">partner_mz</option>
+                          {partners.length === 0 ? (
+                            <option value="">暂无已启用服务商</option>
+                          ) : (
+                            partners.map((partner) => (
+                              <option key={partner.username} value={partner.username}>
+                                {partner.displayName} ({partner.username})
+                              </option>
+                            ))
+                          )}
                         </select>
                       </label>
-                      <Button disabled={busyKey === `assign:${order.id}`} onClick={() => void assignOrder(order)}>
+                      <Button
+                        disabled={busyKey === `assign:${order.id}` || partners.length === 0}
+                        onClick={() => void assignOrder(order)}
+                      >
                         {busyKey === `assign:${order.id}` ? "派单中…" : "派单"}
                       </Button>
                     </div>
@@ -3101,11 +3425,12 @@ function LabReportsModule({
 }) {
   const [reports, setReports] = useState<LabReport[]>([]);
   const [selectedReport, setSelectedReport] = useState<LabReport | null>(null);
-  const [integrity, setIntegrity] = useState<"checking" | "valid" | "invalid">("checking");
+  const [integrity, setIntegrity] = useState<"checking" | "valid" | "invalid" | "unavailable">("checking");
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [comment, setComment] = useState("");
+  const detailReqRef = useRef(0);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -3128,8 +3453,8 @@ function LabReportsModule({
     if (!selectedReport) return;
     setIntegrity("checking");
     verifyLabReport(selectedReport)
-      .then((valid) => {
-        if (active) setIntegrity(valid ? "valid" : "invalid");
+      .then((result) => {
+        if (active) setIntegrity(result);
       })
       .catch(() => {
         if (active) setIntegrity("invalid");
@@ -3140,16 +3465,21 @@ function LabReportsModule({
   }, [selectedReport]);
 
   async function selectReport(reportId: string) {
+    const seq = ++detailReqRef.current;
     setDetailLoading(true);
     setError("");
     try {
       const detail = await apiClient<LabReport>(`/api/ops/lab-reports/${encodeURIComponent(reportId)}`);
-      setSelectedReport(detail);
-      setComment("");
+      if (seq === detailReqRef.current) {
+        setSelectedReport(detail);
+        setComment("");
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "报告详情读取失败");
+      if (seq === detailReqRef.current) {
+        setError(cause instanceof Error ? cause.message : "报告详情读取失败");
+      }
     } finally {
-      setDetailLoading(false);
+      if (seq === detailReqRef.current) setDetailLoading(false);
     }
   }
 
@@ -3230,8 +3560,24 @@ function LabReportsModule({
                 <p className="mt-1 text-sm text-slate-500">固件 {selectedReport.firmwareVersion} · 会话 {selectedReport.sessionId}</p>
                 <p className="mt-1 text-xs tabular-nums text-slate-400">提交于 {time(selectedReport.submittedAt)}</p>
               </div>
-              <StatusBadge status={integrity === "valid" ? "success" : integrity === "invalid" ? "error" : "pending"}>
-                {integrity === "checking" ? "校验中…" : integrity === "valid" ? "完整性校验通过" : "完整性校验失败"}
+              <StatusBadge
+                status={
+                  integrity === "valid"
+                    ? "success"
+                    : integrity === "invalid"
+                      ? "error"
+                      : integrity === "unavailable"
+                        ? "warning"
+                        : "pending"
+                }
+              >
+                {integrity === "checking"
+                  ? "校验中…"
+                  : integrity === "valid"
+                    ? "完整性校验通过"
+                    : integrity === "unavailable"
+                      ? "当前为非 HTTPS 环境，跳过本地哈希校验"
+                      : "完整性校验失败"}
               </StatusBadge>
             </div>
 

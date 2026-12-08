@@ -454,12 +454,6 @@ function LoginPage({
                 </button>
               ))}
             </div>
-            <NavLink
-              to="/lab"
-              className="mt-5 inline-flex text-xs font-medium text-[#163A70] hover:underline lg:hidden"
-            >
-              不需要运营账号？进入桩企测试 →
-            </NavLink>
             </div>
           </Card>
         </div>

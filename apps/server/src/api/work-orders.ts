@@ -214,53 +214,6 @@ export function mountWorkOrderRoutes(
     );
   });
 
-  app.post("/api/ops/work-orders/from-fault", async (context) => {
-    const session = getOpsSession(context);
-    if (session instanceof Response) return session;
-    const body = (await context.req.json()) as {
-      organizationId?: string;
-      chargePointId?: string;
-      title?: string;
-      description?: string;
-    };
-    if (
-      session.role === "tenant_admin" &&
-      body.organizationId &&
-      body.organizationId !== session.orgId
-    ) {
-      return jsonError(context, "Forbidden", 403);
-    }
-    const organizationId =
-      session.role === "tenant_admin" ? session.orgId : body.organizationId;
-    if (!organizationId) {
-      return jsonError(context, "organizationId is required", 400);
-    }
-    if (!body.chargePointId?.trim()) return jsonError(context, "chargePointId is required", 400);
-    const charger = repo.getCharger(organizationId, body.chargePointId.trim());
-    if (!charger) return jsonError(context, "Charger not found", 404);
-    const faulted = Object.values(charger.connectors).some(
-      (connector) => connector.status === "Faulted"
-    );
-    if (!faulted) return jsonError(context, "Charger is not faulted", 409);
-
-    const now = new Date().toISOString();
-    return context.json(
-      repo.upsertWorkOrder({
-        id: randomUUID(),
-        organizationId,
-        chargePointId: charger.chargePointId,
-        type: "repair",
-        status: "PENDING",
-        title: body.title?.trim() || `故障维修：${charger.chargePointId}`,
-        description: body.description?.trim() || "由故障充电桩创建的维修工单",
-        evidencePhotos: [],
-        createdAt: now,
-        updatedAt: now,
-      }),
-      201
-    );
-  });
-
   app.post("/api/ops/work-orders/:id/assign", async (context) => {
     const session = getOpsSession(context);
     if (session instanceof Response) return session;
