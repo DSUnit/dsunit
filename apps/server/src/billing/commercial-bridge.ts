@@ -145,6 +145,7 @@ interface PersistedStoreData {
   customAccounts: OpsUserAccount[];
   provisionedChargers: ProvisionedCharger[];
   disabledUsernames: string[];
+  disabledOrgIds: string[];
 }
 
 const PRESET_ORGS: Array<{ id: string; name: string }> = [
@@ -280,6 +281,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
   const customAccounts: OpsUserAccount[] = [];
   const provisionedChargers: ProvisionedCharger[] = [];
   const disabledUsernames: string[] = [];
+  const disabledOrgIds: string[] = [];
 
   try {
     const raw = readFileSync(CONFIG_FILE, "utf-8");
@@ -326,6 +328,11 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
         if (typeof u === "string" && u.trim()) disabledUsernames.push(u.trim());
       }
     }
+    if (Array.isArray(parsed.disabledOrgIds)) {
+      for (const id of parsed.disabledOrgIds as unknown[]) {
+        if (typeof id === "string" && id.trim()) disabledOrgIds.push(id.trim());
+      }
+    }
   } catch {
     // fallback to defaults
   }
@@ -338,6 +345,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     customAccounts.length = 0;
     provisionedChargers.length = 0;
     disabledUsernames.length = 0;
+    disabledOrgIds.length = 0;
     for (const { key, value } of persistedConfigs) {
       if (key.startsWith("org:")) {
         const config = value as PersistedCommercialConfig;
@@ -351,6 +359,9 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
       } else if (key === "disabled-accounts") {
         const items = (value as { items?: string[] }).items;
         if (Array.isArray(items)) disabledUsernames.push(...items);
+      } else if (key === "disabled-orgs") {
+        const items = (value as { items?: string[] }).items;
+        if (Array.isArray(items)) disabledOrgIds.push(...items);
       }
     }
     for (const { value } of persistedAccounts) {
@@ -359,12 +370,12 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     }
   } else if (repo.upsertPersistentData) {
     savePersistedStore(
-      { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames },
+      { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames, disabledOrgIds },
       repo
     );
   }
 
-  return { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames };
+  return { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames, disabledOrgIds };
 }
 
 function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository): void {
@@ -384,6 +395,9 @@ function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository)
     repo.upsertPersistentData("commercial_configs", "disabled-accounts", {
       items: store.disabledUsernames,
     });
+    repo.upsertPersistentData("commercial_configs", "disabled-orgs", {
+      items: store.disabledOrgIds,
+    });
     for (const account of store.customAccounts) {
       repo.upsertPersistentData("ops_accounts", account.username, account);
     }
@@ -402,6 +416,8 @@ function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository)
           customOrgs: store.customOrgs,
           customAccounts: store.customAccounts,
           provisionedChargers: store.provisionedChargers,
+          disabledUsernames: store.disabledUsernames,
+          disabledOrgIds: store.disabledOrgIds,
         },
         null,
         2
@@ -690,6 +706,19 @@ export function mountCommercialRoutes(
     if (account.active === false) return false;
     return !store.disabledUsernames.includes(account.username);
   }
+
+  function isOrgActive(orgId: string): boolean {
+    return !store.disabledOrgIds.includes(orgId);
+  }
+
+  authSessions.setValidator((session) => {
+    const account = getAllAccounts().find((a) => a.username === session.username);
+    if (!account || !isAccountActive(account)) return false;
+    if (session.role === "tenant_admin" && session.orgId && !isOrgActive(session.orgId)) {
+      return false;
+    }
+    return true;
+  });
 
   mountWorkOrderRoutes(
     app,
@@ -1117,6 +1146,9 @@ export function mountCommercialRoutes(
     if (!isAccountActive(account)) {
       return c.json({ ok: false, error: "该账号已被停用，请联系平台管理员" }, 403);
     }
+    if (account.role === "tenant_admin" && account.orgId && !isOrgActive(account.orgId)) {
+      return c.json({ ok: false, error: "该场站已停用，禁止登录" }, 403);
+    }
 
     const session = authSessions.create({
       username: account.username,
@@ -1176,7 +1208,89 @@ export function mountCommercialRoutes(
     return c.html(renderOpsDashboardHtml(session.role === "super_admin"));
   });
 
-  // ==================== 新建场站与新桩登记 API ====================
+  // ==================== 新建场站与场站启停管理 API ====================
+  app.get("/api/ops/orgs", (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅东山优能总控管理员可查看场站管理列表" }, 403);
+    }
+    const allAccounts = getAllAccounts();
+    const allRepoChargers = repo.listChargers();
+    const orgs = listOrganizations().map((org) => {
+      const active = isOrgActive(org.id);
+      const admins = allAccounts
+        .filter((a) => a.role === "tenant_admin" && a.orgId === org.id)
+        .map((a) => ({
+          username: a.username,
+          displayName: a.displayName,
+          active: isAccountActive(a),
+        }));
+      const cpIds = new Set<string>();
+      for (const p of store.provisionedChargers) {
+        if (p.organizationId === org.id) cpIds.add(p.chargePointId);
+      }
+      for (const cp of allRepoChargers) {
+        if (cp.organizationId === org.id) cpIds.add(cp.chargePointId);
+      }
+      return {
+        id: org.id,
+        name: org.name,
+        active,
+        status: active ? "active" : "disabled",
+        admins,
+        chargerCount: cpIds.size,
+      };
+    });
+    return c.json({ ok: true, orgs });
+  });
+
+  app.patch("/api/ops/orgs/:orgId/status", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅东山优能总控管理员可启停场站" }, 403);
+    }
+    const targetOrgId = c.req.param("orgId").trim();
+    const org = listOrganizations().find((o) => o.id === targetOrgId);
+    if (!org) {
+      return c.json({ ok: false, error: `未找到场站 ${targetOrgId}` }, 404);
+    }
+    const body = (await c.req.json()) as { active?: boolean; status?: string };
+    let nextActive: boolean | undefined;
+    if (typeof body.active === "boolean") {
+      nextActive = body.active;
+    } else if (body.status === "active") {
+      nextActive = true;
+    } else if (body.status === "disabled") {
+      nextActive = false;
+    }
+    if (typeof nextActive !== "boolean") {
+      return c.json({ ok: false, error: "active（布尔值）或 status（active/disabled）必填" }, 400);
+    }
+
+    const idx = store.disabledOrgIds.indexOf(targetOrgId);
+    if (nextActive && idx >= 0) {
+      store.disabledOrgIds.splice(idx, 1);
+    } else if (!nextActive && idx < 0) {
+      store.disabledOrgIds.push(targetOrgId);
+    }
+    savePersistedStore(store, repo);
+    if (!nextActive) {
+      authSessions.revokeByOrgId(targetOrgId, "tenant_admin");
+    }
+
+    return c.json({
+      ok: true,
+      org: {
+        id: org.id,
+        name: org.name,
+        active: nextActive,
+        status: nextActive ? "active" : "disabled",
+      },
+    });
+  });
+
   app.post("/api/ops/orgs", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -1342,6 +1456,9 @@ export function mountCommercialRoutes(
       store.disabledUsernames.push(targetUsername);
     }
     savePersistedStore(store, repo);
+    if (!body.active) {
+      authSessions.revokeByUsername(targetUsername);
+    }
     return c.json({
       ok: true,
       account: {
@@ -2613,8 +2730,8 @@ export function mountCommercialRoutes(
 
     const visibleOrgs =
       session.role === "super_admin"
-        ? allOrganizations
-        : [{ id: orgId, name: getSiteName(orgId) }];
+        ? allOrganizations.map((org) => ({ ...org, active: isOrgActive(org.id) }))
+        : [{ id: orgId, name: getSiteName(orgId), active: isOrgActive(orgId) }];
     const siteMaxPowerKw = isAllSites
       ? allOrganizations.reduce(
           (sum, org) => sum + getOrgConfig(org.id).rules.siteMaxPowerKw,

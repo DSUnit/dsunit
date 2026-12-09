@@ -252,7 +252,15 @@ interface LabReport {
   audits: Array<{ reviewer: string; comment: string; status: string; createdAt: string }>;
 }
 
-type OpsModule = "overview" | "billing" | "rfid" | "work-orders" | "lab-reports";
+type OpsModule =
+  | "overview"
+  | "billing"
+  | "rfid"
+  | "work-orders"
+  | "lab-reports"
+  | "sites"
+  | "partners"
+  | "test-accounts";
 type Notice = { message: string; tone: "success" | "error" };
 
 const modules: Record<OpsModule, { title: string; description: string }> = {
@@ -275,6 +283,18 @@ const modules: Record<OpsModule, { title: string; description: string }> = {
   "lab-reports": {
     title: "桩企测评审核",
     description: "核验桩企 OCPP 测试结果、完整性摘要并记录审核意见。",
+  },
+  sites: {
+    title: "场站管理",
+    description: "新建场站并绑定场站管理员，统一管理全平台场站启停状态与登录权限。",
+  },
+  partners: {
+    title: "安装维护商",
+    description: "新建与启停安装运维服务商（/partner）账号，与工单派单实时联动。",
+  },
+  "test-accounts": {
+    title: "集成测试账号",
+    description: "新建与启停集成测试账号（/lab），用于 OCPP 协议接入测试与报告提报。",
   },
 };
 
@@ -406,11 +426,21 @@ export function OpsConsole({ user }: { user: User }) {
     return section in modules ? section : "overview";
   }, [location.pathname]);
 
+  const isPlatformGlobalModule =
+    activeModule === "lab-reports" ||
+    activeModule === "sites" ||
+    activeModule === "partners" ||
+    activeModule === "test-accounts";
+
   useEffect(() => {
     if (location.pathname === "/ops" || location.pathname === "/ops/") {
       navigate("/ops/overview", { replace: true });
+      return;
     }
-  }, [location.pathname, navigate]);
+    if (user.role !== "super_admin" && isPlatformGlobalModule) {
+      navigate("/ops/overview", { replace: true });
+    }
+  }, [isPlatformGlobalModule, location.pathname, navigate, user.role]);
 
   useEffect(() => {
     if (user.orgId) setOrgId(user.orgId);
@@ -496,7 +526,7 @@ export function OpsConsole({ user }: { user: User }) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {user.role === "super_admin" && overview?.organizations.length ? (
-            activeModule !== "lab-reports" ? (
+            !isPlatformGlobalModule ? (
               <label className="flex items-center gap-2 text-sm text-slate-600">
                   <span className="shrink-0 whitespace-nowrap">当前场站</span>
                   <select
@@ -517,7 +547,7 @@ export function OpsConsole({ user }: { user: User }) {
                   </select>
               </label>
             ) : null
-          ) : activeModule !== "lab-reports" ? (
+          ) : !isPlatformGlobalModule ? (
             <span className="shrink-0 whitespace-nowrap rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-sm text-slate-600">
               场站：{currentOrgName}
             </span>
@@ -545,10 +575,6 @@ export function OpsConsole({ user }: { user: User }) {
           runMutation={runMutation}
           onNotice={setNotice}
           onRefresh={refreshOverview}
-          onOrganizationCreated={(createdOrgId) => {
-            setOverviewLoading(true);
-            setOrgId(createdOrgId);
-          }}
         />
       )}
       {activeModule === "billing" && (
@@ -600,6 +626,36 @@ export function OpsConsole({ user }: { user: User }) {
           </Card>
         )
       )}
+      {activeModule === "sites" && (
+        user.role === "super_admin" ? (
+          <SitesManagementModule
+            onNotice={setNotice}
+            onOrgChanged={refreshOverview}
+          />
+        ) : (
+          <Card className="p-6 text-sm text-slate-600">
+            当前账号无权访问场站管理。
+          </Card>
+        )
+      )}
+      {activeModule === "partners" && (
+        user.role === "super_admin" ? (
+          <ManagedRoleAccountsModule role="partner" onNotice={setNotice} />
+        ) : (
+          <Card className="p-6 text-sm text-slate-600">
+            当前账号无权访问安装维护商管理。
+          </Card>
+        )
+      )}
+      {activeModule === "test-accounts" && (
+        user.role === "super_admin" ? (
+          <ManagedRoleAccountsModule role="vendor" onNotice={setNotice} />
+        ) : (
+          <Card className="p-6 text-sm text-slate-600">
+            当前账号无权访问集成测试账号管理。
+          </Card>
+        )
+      )}
 
       {notice && (
         <Toast
@@ -621,7 +677,6 @@ function OverviewModule({
   runMutation,
   onNotice,
   onRefresh,
-  onOrganizationCreated,
 }: {
   user: User;
   orgId: string;
@@ -636,7 +691,6 @@ function OverviewModule({
   ) => Promise<boolean>;
   onNotice: (notice: Notice) => void;
   onRefresh: () => Promise<void>;
-  onOrganizationCreated: (orgId: string) => void;
 }) {
   const isAllSites = orgId === "all";
   const defaultSingleOrgId = overview?.organizations[0]?.id ?? "default-org";
@@ -654,12 +708,6 @@ function OverviewModule({
   const [spotLabel, setSpotLabel] = useState("");
   const [model, setModel] = useState("DS-AC7K-3C");
   const [ratedKw, setRatedKw] = useState(7);
-  const [showNewOrg, setShowNewOrg] = useState(false);
-  const [newOrgId, setNewOrgId] = useState("");
-  const [newOrgName, setNewOrgName] = useState("");
-  const [newOrgBillingMode, setNewOrgBillingMode] = useState<"b2b" | "b2c">("b2c");
-  const [newOrgUser, setNewOrgUser] = useState("");
-  const [newOrgPassword, setNewOrgPassword] = useState("123456");
 
   useEffect(() => {
     if (!overview) return;
@@ -898,53 +946,6 @@ function OverviewModule({
     }
   }
 
-  async function createOrganization(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    let createdId = "";
-    const success = await runMutation(
-      "create-organization",
-      async () => {
-        const result = await apiClient<{ org: Organization }>("/api/ops/orgs", {
-          method: "POST",
-          body: JSON.stringify({
-            orgId: newOrgId,
-            name: newOrgName,
-            billingMode: newOrgBillingMode,
-            adminUsername: newOrgUser.trim(),
-            adminPassword: newOrgPassword,
-          }),
-        });
-        createdId = result.org.id;
-      },
-      "场站已创建"
-    );
-    if (success) {
-      setShowNewOrg(false);
-      setNewOrgId("");
-      setNewOrgName("");
-      setNewOrgUser("");
-      onOrganizationCreated(createdId);
-    }
-  }
-
-  function toggleNewOrganizationForm() {
-    if (!showNewOrg) {
-      const organizations = overview?.organizations ?? [];
-      const sequenceIds = organizations
-        .map((organization) => /^site-(\d+)$/.exec(organization.id))
-        .flatMap((match) => (match?.[1] ? [Number(match[1])] : []));
-      let sequence = Math.max(organizations.length, ...sequenceIds) + 1;
-      let candidate = `site-${String(sequence).padStart(3, "0")}`;
-      const existingIds = new Set(organizations.map((organization) => organization.id));
-      while (existingIds.has(candidate)) {
-        sequence += 1;
-        candidate = `site-${String(sequence).padStart(3, "0")}`;
-      }
-      setNewOrgId(candidate);
-    }
-    setShowNewOrg((value) => !value);
-  }
-
   return (
     <div className="space-y-5">
       <StationHeroBanner
@@ -954,49 +955,6 @@ function OverviewModule({
         chargingCount={chargingCount}
         faultCount={faultCount}
       />
-      {user.role === "super_admin" && (
-        <Card className="overflow-hidden">
-          <CardHeading
-            title="场站管理"
-            detail="总控可创建场站并选择 B2B / B2C 计费模式"
-            action={<Button variant="secondary" onClick={toggleNewOrganizationForm}>{showNewOrg ? "收起" : "新建场站"}</Button>}
-          />
-          {showNewOrg && (
-            <form onSubmit={(event) => void createOrganization(event)} className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">场站 ID</span>
-                <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_\-]+" className="form-input h-10" placeholder="英文 / 数字 / - / _" value={newOrgId} onChange={(event) => setNewOrgId(event.target.value)} />
-              </label>
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">场站名称</span>
-                <input required className="form-input h-10" placeholder="场站名称" value={newOrgName} onChange={(event) => setNewOrgName(event.target.value)} />
-              </label>
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">计费模式</span>
-                <select className="form-input h-10" value={newOrgBillingMode} onChange={(event) => setNewOrgBillingMode(event.target.value as "b2b" | "b2c")}>
-                  <option value="b2c">B2C 自营</option>
-                  <option value="b2b">B2B 月度托管</option>
-                </select>
-              </label>
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">新建并绑定场站管理员账号（必选）</span>
-                <input required minLength={3} maxLength={40} pattern="[a-zA-Z0-9_\-]+" className="form-input h-10" autoComplete="username" placeholder="英文 / 数字 / - / _" value={newOrgUser} onChange={(event) => setNewOrgUser(event.target.value)} />
-              </label>
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">管理员初始密码</span>
-                <input required minLength={6} className="form-input h-10" type="password" autoComplete="new-password" placeholder="至少 6 位" value={newOrgPassword} onChange={(event) => setNewOrgPassword(event.target.value)} />
-              </label>
-              <div className="flex items-end">
-                <Button className="h-10 w-full whitespace-nowrap" disabled={busyKey === "create-organization"}>{busyKey === "create-organization" ? "创建中…" : "确认创建场站"}</Button>
-              </div>
-            </form>
-          )}
-        </Card>
-      )}
-
-      {user.role === "super_admin" && (
-        <ServiceAccountsCard onNotice={onNotice} />
-      )}
 
       {/* 分层 Bento KPI 看板：上 3（设备实时态势）下 2（经营与电量复合看板） */}
       <div className="space-y-4">
@@ -1491,28 +1449,62 @@ interface ManagedAccount {
   builtin?: boolean;
 }
 
-function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void }) {
-  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
+interface ManagedOrganization {
+  id: string;
+  name: string;
+  active: boolean;
+  status: "active" | "disabled";
+  admins: Array<{ username: string; displayName: string; active: boolean }>;
+  chargerCount: number;
+}
+
+function nextDefaultSiteId(orgs: Array<{ id: string }>): string {
+  const sequenceIds = orgs
+    .map((organization) => /^site-(\d+)$/.exec(organization.id))
+    .flatMap((match) => (match?.[1] ? [Number(match[1])] : []));
+  let sequence = Math.max(orgs.length, ...sequenceIds) + 1;
+  let candidate = `site-${String(sequence).padStart(3, "0")}`;
+  const existingIds = new Set(orgs.map((organization) => organization.id));
+  while (existingIds.has(candidate)) {
+    sequence += 1;
+    candidate = `site-${String(sequence).padStart(3, "0")}`;
+  }
+  return candidate;
+}
+
+function SitesManagementModule({
+  onNotice,
+  onOrgChanged,
+}: {
+  onNotice: (notice: Notice) => void;
+  onOrgChanged: () => Promise<void>;
+}) {
+  const [orgs, setOrgs] = useState<ManagedOrganization[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState<"partner" | "vendor">("partner");
-  const [password, setPassword] = useState("");
+  const [newOrgId, setNewOrgId] = useState("");
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgBillingMode, setNewOrgBillingMode] = useState<"b2b" | "b2c">("b2c");
+  const [newOrgUser, setNewOrgUser] = useState("");
+  const [newOrgPassword, setNewOrgPassword] = useState("123456");
   const [submitting, setSubmitting] = useState(false);
-  const [togglingUser, setTogglingUser] = useState("");
+  const [togglingOrgId, setTogglingOrgId] = useState("");
+  const [pendingDisableOrg, setPendingDisableOrg] = useState<ManagedOrganization | null>(null);
   const reqRef = useRef(0);
 
-  const loadAccounts = useCallback(async () => {
+  const loadOrgs = useCallback(async () => {
     const seq = ++reqRef.current;
     setLoading(true);
     try {
-      const res = await apiClient<{ ok: boolean; accounts: ManagedAccount[] }>("/api/ops/accounts");
-      if (seq === reqRef.current) setAccounts(res.accounts ?? []);
+      const res = await apiClient<{ ok: boolean; orgs: ManagedOrganization[] }>("/api/ops/orgs");
+      if (seq === reqRef.current) {
+        const list = res.orgs ?? [];
+        setOrgs(list);
+        setNewOrgId((current) => current || nextDefaultSiteId(list));
+      }
     } catch (err) {
       if (seq === reqRef.current) {
         onNotice({
-          message: err instanceof Error ? err.message : "服务商与桩企账号加载失败",
+          message: err instanceof Error ? err.message : "场站列表加载失败",
           tone: "error",
         });
       }
@@ -1520,6 +1512,299 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
       if (seq === reqRef.current) setLoading(false);
     }
   }, [onNotice]);
+
+  useEffect(() => {
+    void loadOrgs();
+    return () => {
+      reqRef.current += 1;
+    };
+  }, [loadOrgs]);
+
+  async function handleCreateOrg(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      const result = await apiClient<{ ok: boolean; org: Organization }>("/api/ops/orgs", {
+        method: "POST",
+        body: JSON.stringify({
+          orgId: newOrgId.trim(),
+          name: newOrgName.trim(),
+          billingMode: newOrgBillingMode,
+          adminUsername: newOrgUser.trim(),
+          adminPassword: newOrgPassword,
+        }),
+      });
+      onNotice({
+        message: `场站 ${result.org.name}（${result.org.id}）已创建`,
+        tone: "success",
+      });
+      setNewOrgName("");
+      setNewOrgUser("");
+      setNewOrgPassword("123456");
+      setNewOrgId("");
+      await Promise.all([loadOrgs(), onOrgChanged()]);
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : "创建场站失败",
+        tone: "error",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function executeToggleOrg(org: ManagedOrganization, nextActive: boolean) {
+    setTogglingOrgId(org.id);
+    try {
+      await apiClient(`/api/ops/orgs/${encodeURIComponent(org.id)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: nextActive }),
+      });
+      onNotice({
+        message: nextActive
+          ? `场站 ${org.name} 已恢复运行`
+          : `场站 ${org.name} 已停用，该场站管理员将无法登录`,
+        tone: "success",
+      });
+      await Promise.all([loadOrgs(), onOrgChanged()]);
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : "更新场站状态失败",
+        tone: "error",
+      });
+    } finally {
+      setTogglingOrgId("");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <Card className="overflow-hidden">
+        <CardHeading
+          title="新建场站"
+          detail="自动生成顺序默认场站 ID，并必选绑定场站管理员账号与计费模式"
+        />
+        <form
+          onSubmit={(event) => void handleCreateOrg(event)}
+          className="grid gap-3.5 p-5 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">场站 ID</span>
+            <input
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9_\-]+"
+              className="form-input h-10 font-mono"
+              placeholder="英文 / 数字 / - / _"
+              value={newOrgId}
+              onChange={(event) => setNewOrgId(event.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">场站名称</span>
+            <input
+              required
+              className="form-input h-10"
+              placeholder="例如：梅州高新区充电站"
+              value={newOrgName}
+              onChange={(event) => setNewOrgName(event.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">计费模式</span>
+            <select
+              className="form-input h-10"
+              value={newOrgBillingMode}
+              onChange={(event) => setNewOrgBillingMode(event.target.value as "b2b" | "b2c")}
+            >
+              <option value="b2c">B2C 自营</option>
+              <option value="b2b">B2B 月度托管</option>
+            </select>
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">新建并绑定场站管理员账号（必选）</span>
+            <input
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9_\-]+"
+              className="form-input h-10"
+              autoComplete="username"
+              placeholder="英文 / 数字 / - / _"
+              value={newOrgUser}
+              onChange={(event) => setNewOrgUser(event.target.value)}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">管理员初始密码</span>
+            <input
+              required
+              minLength={6}
+              className="form-input h-10"
+              type="password"
+              autoComplete="new-password"
+              placeholder="至少 6 位"
+              value={newOrgPassword}
+              onChange={(event) => setNewOrgPassword(event.target.value)}
+            />
+          </label>
+          <div className="flex items-end">
+            <Button className="h-10 w-full whitespace-nowrap" disabled={submitting}>
+              {submitting ? "创建中…" : "确认创建场站"}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeading
+          title="现有场站列表"
+          detail="停用场站后，该场站关联管理员将被禁止登录，且已有登录会话立即失效"
+          action={
+            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => void loadOrgs()} disabled={loading}>
+              {loading ? "刷新中…" : "刷新列表"}
+            </Button>
+          }
+        />
+        {loading && orgs.length === 0 ? (
+          <LoadingState label="正在读取场站列表…" />
+        ) : orgs.length === 0 ? (
+          <EmptyState title="暂无场站记录" detail="使用上方表单新建首个场站。" />
+        ) : (
+          <TableContainer>
+            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#DCE4F0] bg-[#F6F8FC] text-xs font-medium text-slate-500">
+                  <th scope="col" className="px-4 py-3">场站 ID</th>
+                  <th scope="col" className="px-4 py-3">场站名称</th>
+                  <th scope="col" className="px-4 py-3">关联管理员</th>
+                  <th scope="col" className="px-4 py-3">设备数</th>
+                  <th scope="col" className="px-4 py-3">当前状态</th>
+                  <th scope="col" className="px-4 py-3 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {orgs.map((org) => (
+                  <tr key={org.id} className="hover:bg-[#F8FAFD]">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-[#163A70]">
+                      {org.id}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {org.name}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600">
+                      {org.admins.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {org.admins.map((admin) => (
+                            <span
+                              key={admin.username}
+                              className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-[#F6F8FC] px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                            >
+                              {admin.username}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">未绑定</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-slate-700">
+                      {org.chargerCount} 台
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge status={org.active ? "online" : "offline"}>
+                        {org.active ? "运行中" : "已停用"}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <Button
+                        variant="secondary"
+                        className={`px-2.5 py-1 text-xs ${org.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
+                        disabled={togglingOrgId === org.id}
+                        onClick={() => {
+                          if (org.active) {
+                            setPendingDisableOrg(org);
+                          } else {
+                            void executeToggleOrg(org, true);
+                          }
+                        }}
+                      >
+                        {togglingOrgId === org.id
+                          ? "处理中…"
+                          : org.active
+                            ? "停用场站"
+                            : "启用场站"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableContainer>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        open={pendingDisableOrg !== null}
+        title={pendingDisableOrg ? `停用场站：${pendingDisableOrg.name}` : ""}
+        description={
+          pendingDisableOrg
+            ? `确认停用场站「${pendingDisableOrg.name}」（${pendingDisableOrg.id}）？停用后该场站管理员将无法登录，且当前已登录会话将立即失效。`
+            : ""
+        }
+        confirmLabel="确认停用"
+        tone="danger"
+        onConfirm={() => {
+          const target = pendingDisableOrg;
+          setPendingDisableOrg(null);
+          if (target) void executeToggleOrg(target, false);
+        }}
+        onCancel={() => setPendingDisableOrg(null)}
+      />
+    </div>
+  );
+}
+
+function ManagedRoleAccountsModule({
+  role,
+  onNotice,
+}: {
+  role: "partner" | "vendor";
+  onNotice: (notice: Notice) => void;
+}) {
+  const isPartner = role === "partner";
+  const label = isPartner ? "安装维护商" : "集成测试账号";
+  const portalPath = isPartner ? "/partner" : "/lab";
+  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingUser, setTogglingUser] = useState("");
+  const [pendingDisableAccount, setPendingDisableAccount] = useState<ManagedAccount | null>(null);
+  const reqRef = useRef(0);
+
+  const loadAccounts = useCallback(async () => {
+    const seq = ++reqRef.current;
+    setLoading(true);
+    try {
+      const res = await apiClient<{ ok: boolean; accounts: ManagedAccount[] }>(
+        `/api/ops/accounts?role=${role}`
+      );
+      if (seq === reqRef.current) setAccounts(res.accounts ?? []);
+    } catch (err) {
+      if (seq === reqRef.current) {
+        onNotice({
+          message: err instanceof Error ? err.message : `${label}列表加载失败`,
+          tone: "error",
+        });
+      }
+    } finally {
+      if (seq === reqRef.current) setLoading(false);
+    }
+  }, [label, onNotice, role]);
 
   useEffect(() => {
     void loadAccounts();
@@ -1542,17 +1827,16 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
         }),
       });
       onNotice({
-        message: `${role === "partner" ? "维护商" : "桩企测试"}账号 ${username.trim()} 已创建`,
+        message: `${label} ${username.trim()} 已创建`,
         tone: "success",
       });
       setUsername("");
       setDisplayName("");
       setPassword("");
-      setShowForm(false);
       await loadAccounts();
     } catch (err) {
       onNotice({
-        message: err instanceof Error ? err.message : "创建账号失败",
+        message: err instanceof Error ? err.message : `创建${label}失败`,
         tone: "error",
       });
     } finally {
@@ -1560,15 +1844,15 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
     }
   }
 
-  async function handleToggle(account: ManagedAccount) {
+  async function executeToggle(account: ManagedAccount, nextActive: boolean) {
     setTogglingUser(account.username);
     try {
       await apiClient(`/api/ops/accounts/${encodeURIComponent(account.username)}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ active: !account.active }),
+        body: JSON.stringify({ active: nextActive }),
       });
       onNotice({
-        message: `账号 ${account.username} 已${account.active ? "停用" : "启用"}`,
+        message: `账号 ${account.username} 已${nextActive ? "启用" : "停用"}`,
         tone: "success",
       });
       await loadAccounts();
@@ -1583,32 +1867,20 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
   }
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeading
-        title="维护商与桩企账号管理"
-        detail="新建与启停安装运维服务商（/partner）及桩企协议测试账号（/lab）"
-        action={
-          <Button variant="secondary" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "收起" : "新建服务商 / 桩企账号"}
-          </Button>
-        }
-      />
-      {showForm && (
+    <div className="space-y-5">
+      <Card className="overflow-hidden">
+        <CardHeading
+          title={`新建${label}`}
+          detail={
+            isPartner
+              ? "新建后可立即在服务工单派单下拉框中选择，登录入口为 /partner"
+              : "新建后可用于登录协议测试工作台（/lab）执行 OCPP 集成测试"
+          }
+        />
         <form
           onSubmit={(event) => void handleCreate(event)}
-          className="grid gap-3 border-b border-[#DCE4F0] bg-[#F8FAFD] p-4 sm:grid-cols-2 xl:grid-cols-5"
+          className="grid gap-3.5 p-5 sm:grid-cols-2 xl:grid-cols-4"
         >
-          <label className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">角色类型</span>
-            <select
-              className="form-input h-10"
-              value={role}
-              onChange={(event) => setRole(event.target.value as "partner" | "vendor")}
-            >
-              <option value="partner">安装与运维服务商（/partner）</option>
-              <option value="vendor">桩企协议测试方（/lab）</option>
-            </select>
-          </label>
           <label className="block min-w-0">
             <span className="mb-1.5 block text-xs font-medium text-slate-600">登录用户名</span>
             <input
@@ -1616,18 +1888,20 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
               minLength={3}
               maxLength={40}
               pattern="[a-zA-Z0-9_\-]+"
-              className="form-input h-10"
+              className="form-input h-10 font-mono"
               placeholder="英文 / 数字 / - / _"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
           </label>
           <label className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">机构 / 显示名称</span>
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              {isPartner ? "机构 / 显示名称" : "厂商 / 显示名称"}
+            </span>
             <input
               required
               className="form-input h-10"
-              placeholder="例如：梅州兴宁安装队"
+              placeholder={isPartner ? "例如：梅州兴宁安装队" : "例如：星辰充电桩集成测试"}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
             />
@@ -1647,49 +1921,109 @@ function ServiceAccountsCard({ onNotice }: { onNotice: (notice: Notice) => void 
           </label>
           <div className="flex items-end">
             <Button className="h-10 w-full whitespace-nowrap" disabled={submitting}>
-              {submitting ? "创建中…" : "确认创建账号"}
+              {submitting ? "创建中…" : `确认创建${label}`}
             </Button>
           </div>
         </form>
-      )}
-      {loading && accounts.length === 0 ? (
-        <LoadingState label="正在读取账号列表…" />
-      ) : accounts.length === 0 ? (
-        <EmptyState title="暂无维护商或桩企账号" detail="点击右上角按钮可新建 /partner 与 /lab 账号。" />
-      ) : (
-        <div className="divide-y divide-slate-100">
-          {accounts.map((account) => (
-            <div
-              key={account.username}
-              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
-            >
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-medium text-slate-900">{account.displayName}</span>
-                <span className="font-mono text-xs text-slate-500">{account.username}</span>
-                <span className="rounded-full border border-[#DCE4F0] bg-[#F2F6FC] px-2 py-0.5 text-[11px] font-medium text-[#163A70]">
-                  {account.role === "partner" ? "维护商 (/partner)" : "桩企测试 (/lab)"}
-                </span>
-                <StatusBadge status={account.active ? "success" : "offline"}>
-                  {account.active ? "已启用" : "已停用"}
-                </StatusBadge>
-              </div>
-              <Button
-                variant="secondary"
-                className="px-2.5 py-1 text-xs"
-                disabled={togglingUser === account.username}
-                onClick={() => void handleToggle(account)}
-              >
-                {togglingUser === account.username
-                  ? "处理中…"
-                  : account.active
-                    ? "停用账号"
-                    : "启用账号"}
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeading
+          title={`现有${label}列表`}
+          detail={
+            isPartner
+              ? "仅「已启用」的安装维护商会出现在服务工单派单列表中；停用后立即失效其 /partner 会话"
+              : "停用集成测试账号后将立即失效其 /lab 会话并禁止再次登录"
+          }
+          action={
+            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => void loadAccounts()} disabled={loading}>
+              {loading ? "刷新中…" : "刷新列表"}
+            </Button>
+          }
+        />
+        {loading && accounts.length === 0 ? (
+          <LoadingState label={`正在读取${label}列表…`} />
+        ) : accounts.length === 0 ? (
+          <EmptyState title={`暂无${label}`} detail={`使用上方表单新建首个${label}。`} />
+        ) : (
+          <TableContainer>
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#DCE4F0] bg-[#F6F8FC] text-xs font-medium text-slate-500">
+                  <th scope="col" className="px-4 py-3">登录用户名</th>
+                  <th scope="col" className="px-4 py-3">{isPartner ? "机构 / 显示名称" : "厂商 / 显示名称"}</th>
+                  <th scope="col" className="px-4 py-3">访问入口</th>
+                  <th scope="col" className="px-4 py-3">当前状态</th>
+                  <th scope="col" className="px-4 py-3 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {accounts.map((account) => (
+                  <tr key={account.username} className="hover:bg-[#F8FAFD]">
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-[#163A70]">
+                      {account.username}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {account.displayName}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full border border-[#DCE4F0] bg-[#F2F6FC] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#163A70]">
+                        {portalPath}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge status={account.active ? "success" : "offline"}>
+                        {account.active ? "已启用" : "已停用"}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <Button
+                        variant="secondary"
+                        className={`px-2.5 py-1 text-xs ${account.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
+                        disabled={togglingUser === account.username}
+                        onClick={() => {
+                          if (account.active) {
+                            setPendingDisableAccount(account);
+                          } else {
+                            void executeToggle(account, true);
+                          }
+                        }}
+                      >
+                        {togglingUser === account.username
+                          ? "处理中…"
+                          : account.active
+                            ? "停用账号"
+                            : "启用账号"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableContainer>
+        )}
+      </Card>
+
+      <ConfirmDialog
+        open={pendingDisableAccount !== null}
+        title={pendingDisableAccount ? `停用${label}：${pendingDisableAccount.username}` : ""}
+        description={
+          pendingDisableAccount
+            ? isPartner
+              ? `确认停用安装维护商「${pendingDisableAccount.displayName}」（${pendingDisableAccount.username}）？停用后将无法继续派单，且其已登录的 /partner 会话将立即失效。`
+              : `确认停用集成测试账号「${pendingDisableAccount.displayName}」（${pendingDisableAccount.username}）？停用后其已登录的 /lab 会话将立即失效且禁止再次登录。`
+            : ""
+        }
+        confirmLabel="确认停用"
+        tone="danger"
+        onConfirm={() => {
+          const target = pendingDisableAccount;
+          setPendingDisableAccount(null);
+          if (target) void executeToggle(target, false);
+        }}
+        onCancel={() => setPendingDisableAccount(null)}
+      />
+    </div>
   );
 }
 

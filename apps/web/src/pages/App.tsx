@@ -12,7 +12,10 @@ import {
   IconBilling,
   IconLabAudit,
   IconOverview,
+  IconPartners,
   IconRfid,
+  IconSites,
+  IconTestAccounts,
   IconWorkOrder,
 } from "../components/BrandAssets";
 import { LoginVisualPanel } from "../components/LoginVisualPanel";
@@ -237,7 +240,12 @@ function Workspace({
           { to: "/ops/rfid", label: "RFID 卡片与账本", icon: <IconRfid /> },
           { to: "/ops/work-orders", label: "服务工单管理", icon: <IconWorkOrder /> },
           ...(user?.role === "super_admin"
-            ? [{ to: "/ops/lab-reports", label: "桩企测评审核", icon: <IconLabAudit /> }]
+            ? [
+                { to: "/ops/lab-reports", label: "桩企测评审核", icon: <IconLabAudit /> },
+                { to: "/ops/sites", label: "场站管理", icon: <IconSites /> },
+                { to: "/ops/partners", label: "安装维护商", icon: <IconPartners /> },
+                { to: "/ops/test-accounts", label: "集成测试账号", icon: <IconTestAccounts /> },
+              ]
             : []),
         ]
       : area === "服务伙伴"
@@ -253,6 +261,9 @@ function Workspace({
     "/ops/rfid": "RFID 卡片与账本",
     "/ops/work-orders": "服务工单管理",
     "/ops/lab-reports": "桩企测评审核",
+    "/ops/sites": "场站管理",
+    "/ops/partners": "安装维护商",
+    "/ops/test-accounts": "集成测试账号",
     "/partner": "我的工单",
     "/lab": "OCPP 设备测试工作台",
   };

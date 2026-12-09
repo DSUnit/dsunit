@@ -1841,6 +1841,197 @@ describe("OCPP 1.6J end-to-end flows", () => {
       await busyCharger.close();
     }
   });
+
+  it("disables/enables organizations with immediate tenant session revocation and revokes active partner/vendor sessions when disabled", async () => {
+    const loginCookie = async (username: string, password: string): Promise<string> => {
+      const res = await fetch(`${baseUrl}/api/ops/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      expect(res.status).toBe(200);
+      return res.headers.get("set-cookie")?.split(";")[0] ?? "";
+    };
+
+    const orgId = "site-toggle-e2e";
+    const tenantUsername = "tenant_toggle_e2e";
+    const tenantPassword = "toggle123456";
+
+    // 1. super_admin creates a dedicated org + tenant_admin
+    const createOrgRes = await fetch(`${baseUrl}/api/ops/orgs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        orgId,
+        name: "启停测试场站",
+        billingMode: "b2c",
+        adminUsername: tenantUsername,
+        adminPassword: tenantPassword,
+      }),
+    });
+    expect(createOrgRes.status).toBe(200);
+
+    // tenant_admin logs in
+    const tenantCookie = await loginCookie(tenantUsername, tenantPassword);
+
+    // tenant_admin cannot list orgs or toggle org status (403)
+    const tenantListOrgs = await fetch(`${baseUrl}/api/ops/orgs`, {
+      headers: { Cookie: tenantCookie },
+    });
+    expect(tenantListOrgs.status).toBe(403);
+
+    const tenantToggleOrg = await fetch(`${baseUrl}/api/ops/orgs/${orgId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: tenantCookie },
+      body: JSON.stringify({ active: false }),
+    });
+    expect(tenantToggleOrg.status).toBe(403);
+
+    // super_admin lists orgs and verifies active=true
+    const adminListOrgs = await fetch(`${baseUrl}/api/ops/orgs`, {
+      headers: { Cookie: authCookie },
+    });
+    expect(adminListOrgs.status).toBe(200);
+    const adminListPayload = (await adminListOrgs.json()) as {
+      ok: boolean;
+      orgs: Array<{ id: string; active: boolean; status: string }>;
+    };
+    expect(adminListPayload.orgs.find((o) => o.id === orgId)).toMatchObject({
+      id: orgId,
+      active: true,
+      status: "active",
+    });
+
+    // super_admin disables org -> existing tenant_admin session immediately invalidated & new login returns 403
+    const disableOrgRes = await fetch(`${baseUrl}/api/ops/orgs/${orgId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({ active: false }),
+    });
+    expect(disableOrgRes.status).toBe(200);
+
+    const revokedOverview = await fetch(`${baseUrl}/api/ops/overview?orgId=${orgId}`, {
+      headers: { Cookie: tenantCookie },
+    });
+    expect(revokedOverview.status).toBe(401);
+
+    const blockedLogin = await fetch(`${baseUrl}/api/ops/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: tenantUsername, password: tenantPassword }),
+    });
+    expect(blockedLogin.status).toBe(403);
+    const blockedPayload = (await blockedLogin.json()) as { error?: string };
+    expect(blockedPayload.error).toContain("已停用");
+
+    // super_admin re-enables org -> tenant_admin can log in and access overview again
+    const enableOrgRes = await fetch(`${baseUrl}/api/ops/orgs/${orgId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({ active: true }),
+    });
+    expect(enableOrgRes.status).toBe(200);
+
+    const restoredTenantCookie = await loginCookie(tenantUsername, tenantPassword);
+    const restoredOverview = await fetch(`${baseUrl}/api/ops/overview?orgId=${orgId}`, {
+      headers: { Cookie: restoredTenantCookie },
+    });
+    expect(restoredOverview.status).toBe(200);
+
+    // 2. Disabling partner & vendor accounts immediately revokes active sessions and blocks re-login
+    const partnerUser = "partner_revoke_e2e";
+    const vendorUser = "vendor_revoke_e2e";
+    await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: partnerUser,
+        displayName: "会话失效测试维护商",
+        role: "partner",
+        password: "secret123",
+      }),
+    });
+    await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: vendorUser,
+        displayName: "会话失效测试集成账号",
+        role: "vendor",
+        password: "secret123",
+      }),
+    });
+
+    const partnerCookie = await loginCookie(partnerUser, "secret123");
+    const vendorCookie = await loginCookie(vendorUser, "secret123");
+
+    expect(
+      (await fetch(`${baseUrl}/api/partner/work-orders`, { headers: { Cookie: partnerCookie } })).status
+    ).toBe(200);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/lab/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: vendorCookie },
+          body: JSON.stringify({ vendor: "RevokeVendor", model: "M1", firmwareVersion: "1.0" }),
+        })
+      ).status
+    ).toBe(201);
+
+    // Disable partner & vendor
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/${partnerUser}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ active: false }),
+        })
+      ).status
+    ).toBe(200);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/${vendorUser}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ active: false }),
+        })
+      ).status
+    ).toBe(200);
+
+    // Active sessions are immediately invalidated (401)
+    expect(
+      (await fetch(`${baseUrl}/api/partner/work-orders`, { headers: { Cookie: partnerCookie } })).status
+    ).toBe(401);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/lab/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: vendorCookie },
+          body: JSON.stringify({ vendor: "RevokeVendor", model: "M2", firmwareVersion: "1.0" }),
+        })
+      ).status
+    ).toBe(401);
+
+    // Subsequent logins are rejected (403)
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: partnerUser, password: "secret123" }),
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: vendorUser, password: "secret123" }),
+        })
+      ).status
+    ).toBe(403);
+  }, 15_000);
 });
 
 function getChargingLimit(payload: JsonRecord): number {

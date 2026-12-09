@@ -34,9 +34,14 @@ export const DEFAULT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 export class AuthSessionStore {
   private readonly sessions = new Map<string, AuthSession>();
   private readonly ttlMs: number;
+  private validator?: (session: AuthSession) => boolean;
 
   constructor(ttlMs = DEFAULT_SESSION_TTL_MS) {
     this.ttlMs = ttlMs;
+  }
+
+  setValidator(validator: (session: AuthSession) => boolean): void {
+    this.validator = validator;
   }
 
   create(session: Omit<AuthSession, "token" | "createdAt">): AuthSession {
@@ -59,6 +64,10 @@ export class AuthSessionStore {
       this.sessions.delete(token);
       return null;
     }
+    if (this.validator && !this.validator(session)) {
+      this.sessions.delete(token);
+      return null;
+    }
     return session;
   }
 
@@ -68,6 +77,28 @@ export class AuthSessionStore {
 
   delete(token: string | undefined): void {
     if (token) this.sessions.delete(token);
+  }
+
+  revokeByUsername(username: string): number {
+    let removed = 0;
+    for (const [token, session] of this.sessions.entries()) {
+      if (session.username === username) {
+        this.sessions.delete(token);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  revokeByOrgId(orgId: string, role?: UserRole): number {
+    let removed = 0;
+    for (const [token, session] of this.sessions.entries()) {
+      if (session.orgId === orgId && (!role || session.role === role)) {
+        this.sessions.delete(token);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   pruneExpired(): void {

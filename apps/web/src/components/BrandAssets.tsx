@@ -136,3 +136,78 @@ export const IconLabAudit: React.FC<IconProps> = ({ className = '', size = 18 })
     <path d="M7.25 10.25L9.15 12.15L13 8.15" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+/** 6. 场站管理：场站建筑轮廓 + 充电泊位 */
+export const IconSites: React.FC<IconProps> = ({ className = '', size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M3.25 16.75H16.75"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+    />
+    <path
+      d="M4.75 16.75V5.25C4.75 4.42 5.42 3.75 6.25 3.75H11.25C12.08 3.75 12.75 4.42 12.75 5.25V16.75"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M12.75 8.5H15C15.69 8.5 16.25 9.06 16.25 9.75V16.75"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M7.5 7.25H10M7.5 10.25H10M8.75 16.75V13.5"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/** 7. 安装维护商：工程扳手 + 运维服务 */
+export const IconPartners: React.FC<IconProps> = ({ className = '', size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M12.95 4.3A3.75 3.75 0 0 0 8.55 9.45L4.3 13.7A1.45 1.45 0 0 0 6.35 15.75L10.6 11.5A3.75 3.75 0 0 0 15.75 7.1L13.6 9.25L10.8 6.45L12.95 4.3Z"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/** 8. 集成测试账号：协议终端 + 测试节点 */
+export const IconTestAccounts: React.FC<IconProps> = ({ className = '', size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <rect
+      x="2.75"
+      y="3.75"
+      width="14.5"
+      height="12.5"
+      rx="2.25"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M6.25 8L8.75 10L6.25 12"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M10.75 12H13.75"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+    />
+  </svg>
+);
