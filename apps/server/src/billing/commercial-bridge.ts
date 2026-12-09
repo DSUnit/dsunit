@@ -72,6 +72,8 @@ export interface PaymentOrderState {
   stoppedAt?: string;
   stopReason?: string;
   stopReasonLabel?: string;
+  startFailed?: boolean;
+  startFailureReason?: string;
 }
 
 export interface RefundRecordState {
@@ -577,7 +579,11 @@ export function mountCommercialRoutes(
 
       if ((order.status === "STARTING" || order.status === "PAID") && !order.ocppTransactionId) {
         order.status = "START_FAILED";
+        order.startFailed = true;
         order.stopReason = "SERVER_RESTARTED_BEFORE_SESSION_START";
+        order.stopReasonLabel = stopReasonLabel(order.stopReason);
+        order.startFailureReason = order.stopReasonLabel ?? order.stopReason;
+        order.stoppedAt = new Date().toISOString();
         triggerRefund(order, order.prepaidFen, "START_FAILED");
       } else if (order.status === "SETTLING") {
         const { refundFen, writeOffFen } = calculateSettlementRefund(order.prepaidFen, order.actualFen);
@@ -2421,26 +2427,84 @@ export function mountCommercialRoutes(
       string,
       { organizationId: string; idTag: string; chargePointId: string; lastSeenAt: string; count: number }
     >();
+    const inboundAuthTagByMessageId = new Map<string, string>();
     for (const tr of traces) {
-      if (tr.direction === "inbound" && tr.action === "Authorize" && tr.payload && typeof tr.payload === "object") {
+      if (
+        tr.direction === "inbound" &&
+        tr.messageType === "CALL" &&
+        (tr.action === "Authorize" || tr.action === "StartTransaction") &&
+        tr.payload &&
+        typeof tr.payload === "object"
+      ) {
         const rawTag = String((tr.payload as Record<string, unknown>).idTag ?? "").toUpperCase();
-        const tagKey = `${tr.organizationId}::${rawTag}`;
-        if (rawTag && !knownTagSet.has(tagKey)) {
-          const existing = unrecognizedMap.get(tagKey);
-          if (existing) {
-            existing.count += 1;
-          } else {
-            unrecognizedMap.set(tagKey, {
-              organizationId: tr.organizationId,
-              idTag: rawTag,
-              chargePointId: tr.chargePointId,
-              lastSeenAt: tr.timestamp,
-              count: 1,
-            });
+        if (rawTag) {
+          inboundAuthTagByMessageId.set(`${tr.organizationId}::${tr.chargePointId}::${tr.messageId}`, rawTag);
+        }
+        if (tr.action === "Authorize") {
+          const tagKey = `${tr.organizationId}::${rawTag}`;
+          if (rawTag && !knownTagSet.has(tagKey)) {
+            const existing = unrecognizedMap.get(tagKey);
+            if (existing) {
+              existing.count += 1;
+            } else {
+              unrecognizedMap.set(tagKey, {
+                organizationId: tr.organizationId,
+                idTag: rawTag,
+                chargePointId: tr.chargePointId,
+                lastSeenAt: tr.timestamp,
+                count: 1,
+              });
+            }
           }
         }
       }
     }
+
+    const authRejectLabels: Record<string, string> = {
+      ConcurrentTx: "同卡已在其他充电桩使用（并发冲突）",
+      Blocked: "卡片已停用或预付余额不足安全垫",
+      Invalid: "未登记或无效 RFID 卡片",
+      Expired: "RFID 卡片已过期",
+    };
+    const failedStartAttempts: Array<{
+      id: string;
+      organizationId: string;
+      chargePointId: string;
+      source: "rfid";
+      action: "Authorize" | "StartTransaction";
+      idTag: string;
+      status: string;
+      reasonLabel: string;
+      occurredAt: string;
+    }> = [];
+    for (const tr of traces) {
+      if (
+        tr.direction === "outbound" &&
+        tr.messageType === "CALLRESULT" &&
+        (tr.action === "Authorize" || tr.action === "StartTransaction") &&
+        tr.payload &&
+        typeof tr.payload === "object"
+      ) {
+        const idTagInfo = (tr.payload as { idTagInfo?: { status?: unknown } }).idTagInfo;
+        const status = typeof idTagInfo?.status === "string" ? idTagInfo.status : undefined;
+        if (!status || status === "Accepted") continue;
+        const idTag =
+          inboundAuthTagByMessageId.get(`${tr.organizationId}::${tr.chargePointId}::${tr.messageId}`) ??
+          "UNKNOWN";
+        failedStartAttempts.push({
+          id: tr.id,
+          organizationId: tr.organizationId,
+          chargePointId: tr.chargePointId,
+          source: "rfid",
+          action: tr.action,
+          idTag,
+          status,
+          reasonLabel: authRejectLabels[status] ?? `刷卡鉴权被拒绝（${status}）`,
+          occurredAt: tr.timestamp,
+        });
+      }
+    }
+    failedStartAttempts.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
 
     const totalRecordedWh = sessions.reduce(
       (sum, s) => sum + Math.max(0, (s.meterStopWh ?? s.lastMeterWh) - s.meterStartWh),
@@ -2575,6 +2639,7 @@ export function mountCommercialRoutes(
       refunds: orgRefunds,
       idTags,
       unrecognizedSwipes: Array.from(unrecognizedMap.values()),
+      failedStartAttempts: failedStartAttempts.slice(0, 50),
       settlement,
       daily: {
         kwh: todayKwh,
@@ -2671,7 +2736,11 @@ export function mountCommercialRoutes(
         const currentOrder = orders.get(outTradeNo);
         if (currentOrder && currentOrder.status === "STARTING") {
           currentOrder.status = "START_FAILED";
+          currentOrder.startFailed = true;
           currentOrder.stopReason = "START_TIMEOUT_45S";
+          currentOrder.stopReasonLabel = stopReasonLabel(currentOrder.stopReason);
+          currentOrder.startFailureReason = currentOrder.stopReasonLabel ?? currentOrder.stopReason;
+          currentOrder.stoppedAt = new Date().toISOString();
           triggerRefund(currentOrder, currentOrder.prepaidFen, "START_FAILED");
         }
       }, 45_000);
@@ -2691,7 +2760,11 @@ export function mountCommercialRoutes(
         if (existingTimer) clearTimeout(existingTimer);
         startTimers.delete(outTradeNo);
         order.status = "START_FAILED";
+        order.startFailed = true;
         order.stopReason = `REMOTE_START_${String(remoteRes?.status ?? "REJECTED").toUpperCase()}`;
+        order.stopReasonLabel = stopReasonLabel(order.stopReason);
+        order.startFailureReason = order.stopReasonLabel ?? order.stopReason;
+        order.stoppedAt = new Date().toISOString();
         triggerRefund(order, order.prepaidFen, "START_FAILED");
         return c.json(
           { ok: false, error: order.stopReason, order: sanitizePublicOrder(order), driverToken },
@@ -2705,7 +2778,11 @@ export function mountCommercialRoutes(
       if (timer) clearTimeout(timer);
       startTimers.delete(outTradeNo);
       order.status = "START_FAILED";
+      order.startFailed = true;
       order.stopReason = err instanceof Error ? err.message : "Start failed";
+      order.stopReasonLabel = stopReasonLabel(order.stopReason);
+      order.startFailureReason = order.stopReasonLabel ?? order.stopReason;
+      order.stoppedAt = new Date().toISOString();
       triggerRefund(order, order.prepaidFen, "START_FAILED");
       return c.json(
         { ok: false, error: order.stopReason, order: sanitizePublicOrder(order), driverToken },

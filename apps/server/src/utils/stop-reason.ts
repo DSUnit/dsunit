@@ -16,6 +16,9 @@ const STOP_REASON_LABELS: Record<string, string> = {
   Other: "断电/异常停止",
   Normal: "正常停止",
   STOP_TIMEOUT_30S: "停止指令超时",
+  START_TIMEOUT_45S: "启桩超时（45 秒未收到桩端启动响应）",
+  REMOTE_START_REJECTED: "充电桩拒绝远程启动",
+  SERVER_RESTARTED_BEFORE_SESSION_START: "启桩期间服务重启中断",
 };
 
 export function stopReasonLabel(reason: string | undefined): string | undefined {

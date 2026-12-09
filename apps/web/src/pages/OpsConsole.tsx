@@ -85,7 +85,9 @@ interface ChargeSession {
 
 interface PaymentOrder {
   outTradeNo: string;
+  organizationId?: string;
   chargePointId: string;
+  ocppTransactionId?: number;
   status: string;
   prepaidFen: number;
   elecFeeFen: number;
@@ -97,6 +99,8 @@ interface PaymentOrder {
   stoppedAt?: string;
   stopReason?: string;
   stopReasonLabel?: string;
+  startFailed?: boolean;
+  startFailureReason?: string;
 }
 
 interface RfidCard {
@@ -105,6 +109,18 @@ interface RfidCard {
   active: boolean;
   billingMode?: "postpaid" | "prepaid";
   balanceFen?: number;
+}
+
+interface FailedStartAttempt {
+  id: string;
+  organizationId: string;
+  chargePointId: string;
+  source: "rfid";
+  action: "Authorize" | "StartTransaction";
+  idTag: string;
+  status: string;
+  reasonLabel: string;
+  occurredAt: string;
 }
 
 interface Overview {
@@ -122,6 +138,7 @@ interface Overview {
     lastSeenAt: string;
     count: number;
   }>;
+  failedStartAttempts?: FailedStartAttempt[];
   rules: {
     safetyBufferFen: number;
     minFeePerChargerFen: number;
@@ -1854,8 +1871,14 @@ interface AllSitesRevenueSummary {
 }
 
 function AllSitesBillingSummary({
+  orders,
+  attempts,
+  organizations,
   onSelectOrg,
 }: {
+  orders: PaymentOrder[];
+  attempts: FailedStartAttempt[];
+  organizations: Organization[];
   onSelectOrg?: (orgId: string) => void;
 }) {
   const [summary, setSummary] = useState<AllSitesRevenueSummary | null>(null);
@@ -2016,7 +2039,172 @@ function AllSitesBillingSummary({
           </TableContainer>
         )}
       </Card>
+
+      <FailedStartOrdersCard orders={orders} attempts={attempts} organizations={organizations} showSite />
     </div>
+  );
+}
+
+function isFailedStartOrder(order: PaymentOrder): boolean {
+  return (
+    order.startFailed === true ||
+    order.status === "START_FAILED" ||
+    (!order.ocppTransactionId && Boolean(order.stopReason))
+  );
+}
+
+function formatStartFailureReason(order: PaymentOrder): { label: string; code?: string } {
+  const raw = order.stopReason ?? "";
+  const label =
+    order.startFailureReason ??
+    order.stopReasonLabel ??
+    (raw === "START_TIMEOUT_45S"
+      ? "启桩超时（45 秒未收到桩端启动响应）"
+      : raw === "REMOTE_START_REJECTED"
+        ? "充电桩拒绝远程启动"
+        : raw === "SERVER_RESTARTED_BEFORE_SESSION_START"
+          ? "启桩期间服务重启中断"
+          : raw || "充电桩启动失败");
+  return { label, code: raw && raw !== label ? raw : undefined };
+}
+
+function FailedStartOrdersCard({
+  orders,
+  attempts,
+  organizations,
+  showSite = false,
+}: {
+  orders: PaymentOrder[];
+  attempts: FailedStartAttempt[];
+  organizations: Organization[];
+  showSite?: boolean;
+}) {
+  const orgNameMap = new Map(organizations.map((org) => [org.id, org.name]));
+  const rows = [
+    ...orders.filter(isFailedStartOrder).map((order) => {
+      const reason = formatStartFailureReason(order);
+      const statusText =
+        order.status === "COMPLETED" && order.refundFen >= order.prepaidFen
+          ? "启动失败 · 已全额退款"
+          : order.status === "REFUNDING"
+            ? "启动失败 · 退款中"
+            : order.status === "REFUND_FAILED"
+              ? "启动失败 · 退款异常"
+              : "启动失败";
+      const statusTone =
+        order.status === "COMPLETED"
+          ? "warning"
+          : order.status === "REFUNDING"
+            ? "pending"
+            : "error";
+      return {
+        key: `order:${order.outTradeNo}`,
+        refId: order.outTradeNo,
+        sourceLabel: "扫码预付",
+        chargePointId: order.chargePointId,
+        organizationId: order.organizationId,
+        prepaidFen: order.prepaidFen,
+        refundFen: order.refundFen,
+        statusText,
+        statusTone,
+        reasonLabel: reason.label,
+        reasonCode: reason.code,
+        occurredAt: order.stoppedAt ?? order.createdAt,
+      };
+    }),
+    ...attempts.map((attempt) => ({
+      key: `rfid:${attempt.id}`,
+      refId: attempt.idTag,
+      sourceLabel: "RFID 刷卡",
+      chargePointId: attempt.chargePointId,
+      organizationId: attempt.organizationId,
+      prepaidFen: undefined as number | undefined,
+      refundFen: undefined as number | undefined,
+      statusText: attempt.action === "Authorize" ? "鉴权拒绝" : "启充拒绝",
+      statusTone: "error",
+      reasonLabel: attempt.reasonLabel,
+      reasonCode: `${attempt.action}: ${attempt.status}`,
+      occurredAt: attempt.occurredAt,
+    })),
+  ].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+
+  return (
+    <Card className="overflow-hidden border-[#DCE4F0]">
+      <CardHeading
+        title="启动失败订单与会话记录"
+        detail="记录扫码预付启桩失败（超时/拒启/离线）及 RFID 刷卡鉴权/启充被拒明细与原因"
+      />
+      {rows.length === 0 ? (
+        <EmptyState
+          title="暂无启动失败记录"
+          detail="当扫码预付启桩失败或 RFID 刷卡鉴权被拒绝（并发冲突、余额不足、未登记卡等）时，记录会显示在此处。"
+        />
+      ) : (
+        <TableContainer>
+          <table className="w-full min-w-[920px] text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">单号 / 卡号</th>
+                <th className="px-4 py-3 font-medium">来源</th>
+                <th className="px-4 py-3 font-medium">设备编号</th>
+                {showSite && <th className="px-4 py-3 font-medium">所属场站</th>}
+                <th className="px-4 py-3 text-right font-medium">预付 / 退款</th>
+                <th className="px-4 py-3 font-medium">处理状态</th>
+                <th className="px-4 py-3 font-medium">失败原因</th>
+                <th className="px-4 py-3 font-medium">发生时间</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((row) => {
+                const siteLabel = row.organizationId
+                  ? (orgNameMap.get(row.organizationId) ?? row.organizationId)
+                  : "—";
+                return (
+                  <tr key={row.key}>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-800">{row.refId}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="rounded-full border border-[#DCE4F0] bg-[#F2F6FC] px-2 py-0.5 text-[11px] font-medium text-[#163A70]">
+                        {row.sourceLabel}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-800">{row.chargePointId}</td>
+                    {showSite && (
+                      <td className="px-4 py-3 text-xs text-slate-600">{siteLabel}</td>
+                    )}
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                      {row.prepaidFen !== undefined ? (
+                        <>
+                          <div>{money(row.prepaidFen)}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-400">
+                            退 {money(row.refundFen)}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge status={row.statusTone}>{row.statusText}</StatusBadge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="text-xs font-medium text-red-700">{row.reasonLabel}</div>
+                      {row.reasonCode && (
+                        <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                          {row.reasonCode}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap text-slate-500">
+                      {time(row.occurredAt)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableContainer>
+      )}
+    </Card>
   );
 }
 
@@ -2041,7 +2229,14 @@ function BillingModule({
   onSelectOrg?: (orgId: string) => void;
 }) {
   if (user.role === "super_admin" && orgId === "all") {
-    return <AllSitesBillingSummary onSelectOrg={onSelectOrg} />;
+    return (
+      <AllSitesBillingSummary
+        orders={overview?.orders ?? []}
+        attempts={overview?.failedStartAttempts ?? []}
+        organizations={overview?.organizations ?? []}
+        onSelectOrg={onSelectOrg}
+      />
+    );
   }
   return (
     <SingleSiteBillingModule
@@ -2449,6 +2644,12 @@ function SingleSiteBillingModule({
           />
         )}
       </Card>
+
+      <FailedStartOrdersCard
+        orders={orders}
+        attempts={overview?.failedStartAttempts ?? []}
+        organizations={overview?.organizations ?? []}
+      />
       {user.role === "super_admin" && (
         <p className="text-xs text-slate-500">
           总控账号当前查看场站：<span className="font-mono tabular-nums">{orgId}</span>
@@ -3236,26 +3437,30 @@ function WorkOrdersModule({
         <h2 className="text-sm font-semibold text-slate-800">新建服务工单</h2>
         <p className="mt-1 text-xs text-slate-500">场站范围：{orgId}{user.orgId ? "（由登录账号锁定）" : ""}</p>
         <form onSubmit={(event) => void createOrder(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="form-input" value={type} onChange={(event) => setType(event.target.value as WorkOrderType)}>
-            <option value="install">报装 / 安装</option>
-            <option value="repair">故障维修</option>
-          </select>
           <label className="block text-xs font-medium text-slate-600">
-            充电桩编号（可多选）
+            工单类型
             <select
-              multiple
-              required={!generalFault}
-              size={Math.min(5, Math.max(2, chargers.length + 1))}
-              className="form-input mt-1 min-h-24"
-              value={generalFault ? ["__general__"] : chargePointIds}
+              className="form-input mt-1"
+              value={type}
+              onChange={(event) => setType(event.target.value as WorkOrderType)}
+            >
+              <option value="install">报装 / 安装</option>
+              <option value="repair">故障维修</option>
+            </select>
+          </label>
+          <label className="block text-xs font-medium text-slate-600">
+            充电桩编号
+            <select
+              className="form-input mt-1"
+              value={generalFault ? "__general__" : (chargePointIds[0] ?? "__general__")}
               onChange={(event) => {
-                const values = Array.from(event.currentTarget.selectedOptions, (option) => option.value);
-                if (values.includes("__general__")) {
+                const value = event.target.value;
+                if (value === "__general__") {
                   setGeneralFault(true);
                   setChargePointIds([]);
                 } else {
                   setGeneralFault(false);
-                  setChargePointIds(values);
+                  setChargePointIds([value]);
                 }
               }}
             >
@@ -3264,9 +3469,6 @@ function WorkOrdersModule({
                 <option key={chargerId} value={chargerId}>{chargerId}</option>
               ))}
             </select>
-            <span className="mt-1 block font-normal text-slate-500">
-              默认选择「通用」；选择具体桩号会清空「通用」，也可多选桩号。
-            </span>
           </label>
           <input required className="form-input sm:col-span-2" placeholder="工单标题" value={title} onChange={(event) => setTitle(event.target.value)} />
           <textarea required rows={3} className="form-input sm:col-span-2" placeholder="故障现象、安装需求或现场说明" value={description} onChange={(event) => setDescription(event.target.value)} />
