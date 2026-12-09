@@ -82,6 +82,7 @@ export interface LabRepository {
   getSession(id: string): Promise<LabSessionRecord | undefined>;
   listSessions(): Promise<LabSessionRecord[]>;
   saveSession(session: LabSessionRecord): Promise<void>;
+  renameSessionOwner?(oldUsername: string, newUsername: string): Promise<number>;
   createReport(report: LabReportSnapshot): Promise<void>;
   getReport(id: string): Promise<LabReportRecord | undefined>;
   listReports(): Promise<LabReportRecord[]>;

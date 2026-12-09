@@ -67,7 +67,6 @@ dialog.ds-dialog {
   padding: 0;
   border: 0;
   background: transparent;
-  max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 2rem);
   color: var(--ds-ink);
   opacity: 0;

@@ -10,6 +10,7 @@ import type {
   PersistentDataTable,
   StorageRepository,
 } from "../storage/types.js";
+import type { LabRepository } from "../storage/lab-types.js";
 import type { TariffSnapshot, TariffSlotRule } from "../db/schema.js";
 import {
   applyMeterSample,
@@ -131,6 +132,7 @@ interface ActiveCardSessionTracker {
 }
 
 interface OpsUserAccount {
+  accountId?: string;
   username: string;
   password: string;
   displayName: string;
@@ -146,6 +148,7 @@ interface PersistedStoreData {
   provisionedChargers: ProvisionedCharger[];
   disabledUsernames: string[];
   disabledOrgIds: string[];
+  replacedBuiltinUsernames: string[];
 }
 
 const PRESET_ORGS: Array<{ id: string; name: string }> = [
@@ -235,15 +238,17 @@ const DEMO_ACCOUNTS: OpsUserAccount[] = [
     orgId: "meizhou-hotel-01",
   },
   {
+    accountId: "PT-001",
     username: "partner_mz",
     password: hashPassword(process.env.PARTNER_PASSWORD ?? "123456"),
     displayName: "梅州演示电工",
     role: "partner",
   },
   {
+    accountId: "IT-001",
     username: "vendor_demo",
     password: hashPassword(process.env.VENDOR_PASSWORD ?? "vendor2026"),
-    displayName: "DSUnit 桩企测试演示账号",
+    displayName: "DSUnit 集成测试演示账号",
     role: "vendor",
   },
 ];
@@ -282,6 +287,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
   const provisionedChargers: ProvisionedCharger[] = [];
   const disabledUsernames: string[] = [];
   const disabledOrgIds: string[] = [];
+  const replacedBuiltinUsernames: string[] = [];
 
   try {
     const raw = readFileSync(CONFIG_FILE, "utf-8");
@@ -333,6 +339,11 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
         if (typeof id === "string" && id.trim()) disabledOrgIds.push(id.trim());
       }
     }
+    if (Array.isArray(parsed.replacedBuiltinUsernames)) {
+      for (const u of parsed.replacedBuiltinUsernames as unknown[]) {
+        if (typeof u === "string" && u.trim()) replacedBuiltinUsernames.push(u.trim());
+      }
+    }
   } catch {
     // fallback to defaults
   }
@@ -346,6 +357,7 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     provisionedChargers.length = 0;
     disabledUsernames.length = 0;
     disabledOrgIds.length = 0;
+    replacedBuiltinUsernames.length = 0;
     for (const { key, value } of persistedConfigs) {
       if (key.startsWith("org:")) {
         const config = value as PersistedCommercialConfig;
@@ -362,6 +374,9 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
       } else if (key === "disabled-orgs") {
         const items = (value as { items?: string[] }).items;
         if (Array.isArray(items)) disabledOrgIds.push(...items);
+      } else if (key === "replaced-builtin-accounts") {
+        const items = (value as { items?: string[] }).items;
+        if (Array.isArray(items)) replacedBuiltinUsernames.push(...items);
       }
     }
     for (const { value } of persistedAccounts) {
@@ -370,12 +385,28 @@ function loadPersistedStore(repo: StorageRepository): PersistedStoreData {
     }
   } else if (repo.upsertPersistentData) {
     savePersistedStore(
-      { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames, disabledOrgIds },
+      {
+        byOrg,
+        customOrgs,
+        customAccounts,
+        provisionedChargers,
+        disabledUsernames,
+        disabledOrgIds,
+        replacedBuiltinUsernames,
+      },
       repo
     );
   }
 
-  return { byOrg, customOrgs, customAccounts, provisionedChargers, disabledUsernames, disabledOrgIds };
+  return {
+    byOrg,
+    customOrgs,
+    customAccounts,
+    provisionedChargers,
+    disabledUsernames,
+    disabledOrgIds,
+    replacedBuiltinUsernames,
+  };
 }
 
 function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository): void {
@@ -398,6 +429,9 @@ function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository)
     repo.upsertPersistentData("commercial_configs", "disabled-orgs", {
       items: store.disabledOrgIds,
     });
+    repo.upsertPersistentData("commercial_configs", "replaced-builtin-accounts", {
+      items: store.replacedBuiltinUsernames,
+    });
     for (const account of store.customAccounts) {
       repo.upsertPersistentData("ops_accounts", account.username, account);
     }
@@ -418,6 +452,7 @@ function savePersistedStore(store: PersistedStoreData, repo?: StorageRepository)
           provisionedChargers: store.provisionedChargers,
           disabledUsernames: store.disabledUsernames,
           disabledOrgIds: store.disabledOrgIds,
+          replacedBuiltinUsernames: store.replacedBuiltinUsernames,
         },
         null,
         2
@@ -468,7 +503,8 @@ export function mountCommercialRoutes(
   gateway: OcppGateway,
   eventBus: EventBus,
   authSessions: AuthSessionStore,
-  localAuthResolver?: LocalAuthResolver
+  localAuthResolver?: LocalAuthResolver,
+  labRepo?: LabRepository
 ): void {
   const orders = createPersistentMap<PaymentOrderState>(
     repo,
@@ -699,7 +735,76 @@ export function mountCommercialRoutes(
   }
 
   function getAllAccounts(): OpsUserAccount[] {
-    return [...DEMO_ACCOUNTS, ...store.customAccounts];
+    const byUsername = new Map<string, OpsUserAccount>();
+    for (const acc of DEMO_ACCOUNTS) {
+      if (!store.replacedBuiltinUsernames.includes(acc.username)) {
+        byUsername.set(acc.username, acc);
+      }
+    }
+    for (const acc of store.customAccounts) {
+      if (acc.accountId) {
+        for (const [uname, existing] of byUsername.entries()) {
+          if (existing.accountId === acc.accountId && uname !== acc.username) {
+            byUsername.delete(uname);
+          }
+        }
+      }
+      byUsername.set(acc.username, acc);
+    }
+    return Array.from(byUsername.values());
+  }
+
+  function nextAccountId(role: "partner" | "vendor"): string {
+    const prefix = role === "partner" ? "PT-" : "IT-";
+    const pattern = role === "partner" ? /^PT-(\d+)$/ : /^IT-(\d+)$/;
+    let maxNum = 0;
+    for (const acc of getAllAccounts()) {
+      const m = acc.accountId ? pattern.exec(acc.accountId) : null;
+      if (m?.[1]) {
+        maxNum = Math.max(maxNum, Number(m[1]));
+      }
+    }
+    return `${prefix}${String(maxNum + 1).padStart(3, "0")}`;
+  }
+
+  function ensureAccountIdsBackfilled(): void {
+    let changed = false;
+    for (const acc of store.customAccounts) {
+      if ((acc.role === "partner" || acc.role === "vendor") && !acc.accountId) {
+        acc.accountId = nextAccountId(acc.role);
+        changed = true;
+      }
+    }
+    if (changed) {
+      savePersistedStore(store, repo);
+    }
+  }
+  ensureAccountIdsBackfilled();
+
+  function upsertCustomAccount(nextAccount: OpsUserAccount, previousUsername?: string): void {
+    if (previousUsername && previousUsername !== nextAccount.username) {
+      if (
+        DEMO_ACCOUNTS.some((a) => a.username === previousUsername) &&
+        !store.replacedBuiltinUsernames.includes(previousUsername)
+      ) {
+        store.replacedBuiltinUsernames.push(previousUsername);
+      }
+      const oldIdx = store.customAccounts.findIndex((a) => a.username === previousUsername);
+      if (oldIdx >= 0) {
+        store.customAccounts.splice(oldIdx, 1);
+      }
+      const disabledIdx = store.disabledUsernames.indexOf(previousUsername);
+      if (disabledIdx >= 0) {
+        store.disabledUsernames[disabledIdx] = nextAccount.username;
+      }
+      repo.deletePersistentData?.("ops_accounts", previousUsername);
+    }
+    const idx = store.customAccounts.findIndex((a) => a.username === nextAccount.username);
+    if (idx >= 0) {
+      store.customAccounts[idx] = nextAccount;
+    } else {
+      store.customAccounts.push(nextAccount);
+    }
   }
 
   function isAccountActive(account: OpsUserAccount): boolean {
@@ -1291,6 +1396,124 @@ export function mountCommercialRoutes(
     });
   });
 
+  app.patch("/api/ops/orgs/:orgId", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅东山优能总控管理员可修改场站信息" }, 403);
+    }
+    const targetOrgId = c.req.param("orgId").trim();
+    const existingOrg = listOrganizations().find((o) => o.id === targetOrgId);
+    if (!existingOrg) {
+      return c.json({ ok: false, error: `未找到场站 ${targetOrgId}` }, 404);
+    }
+
+    const body = (await c.req.json()) as {
+      name?: string;
+      adminUsername?: string;
+      adminDisplayName?: string;
+      newPassword?: string;
+      adminPassword?: string;
+    };
+    const nextName = typeof body.name === "string" ? body.name.trim() : existingOrg.name;
+    if (!nextName) {
+      return c.json({ ok: false, error: "场站名称不能为空" }, 400);
+    }
+    const requestedAdminUsername =
+      typeof body.adminUsername === "string" ? body.adminUsername.trim() : "";
+    const nextAdminDisplayName =
+      typeof body.adminDisplayName === "string" ? body.adminDisplayName.trim() : undefined;
+    const rawPassword =
+      typeof body.newPassword === "string"
+        ? body.newPassword
+        : typeof body.adminPassword === "string"
+          ? body.adminPassword
+          : "";
+    const nextAdminPassword = rawPassword.trim();
+    if (nextAdminPassword && nextAdminPassword.length < 6) {
+      return c.json({ ok: false, error: "管理员新密码至少需要 6 位" }, 400);
+    }
+
+    const primaryAdmin = getAllAccounts().find(
+      (a) => a.role === "tenant_admin" && a.orgId === targetOrgId
+    );
+
+    if (!primaryAdmin) {
+      // Unbound org: optionally bind a new tenant_admin when adminUsername is supplied
+      if (requestedAdminUsername) {
+        if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedAdminUsername)) {
+          return c.json({ ok: false, error: "场站管理员账号仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
+        }
+        if (getAllAccounts().some((a) => a.username === requestedAdminUsername)) {
+          return c.json({ ok: false, error: `登录账号 ${requestedAdminUsername} 已被占用` }, 409);
+        }
+        if (nextAdminPassword.length < 6) {
+          return c.json({ ok: false, error: "为未绑定场站新建管理员时必须提供至少 6 位初始密码" }, 400);
+        }
+        upsertCustomAccount({
+          username: requestedAdminUsername,
+          password: hashPassword(nextAdminPassword),
+          displayName: nextAdminDisplayName || `${nextName} · 场站管理员`,
+          role: "tenant_admin",
+          orgId: targetOrgId,
+          active: true,
+        });
+      }
+    } else {
+      const renameAdmin =
+        Boolean(requestedAdminUsername) && requestedAdminUsername !== primaryAdmin.username;
+      if (renameAdmin) {
+        if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedAdminUsername)) {
+          return c.json({ ok: false, error: "场站管理员账号仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
+        }
+        if (getAllAccounts().some((a) => a.username === requestedAdminUsername)) {
+          return c.json({ ok: false, error: `登录账号 ${requestedAdminUsername} 已被占用` }, 409);
+        }
+      }
+      if (renameAdmin || nextAdminDisplayName !== undefined || nextAdminPassword) {
+        const oldUsername = primaryAdmin.username;
+        const updatedAdmin: OpsUserAccount = {
+          ...primaryAdmin,
+          username: renameAdmin ? requestedAdminUsername : primaryAdmin.username,
+          displayName: nextAdminDisplayName || primaryAdmin.displayName,
+          password: nextAdminPassword ? hashPassword(nextAdminPassword) : primaryAdmin.password,
+        };
+        upsertCustomAccount(updatedAdmin, renameAdmin ? oldUsername : undefined);
+        if (renameAdmin || nextAdminPassword) {
+          authSessions.revokeByUsername(oldUsername);
+        }
+      }
+    }
+
+    const existingCustomIdx = store.customOrgs.findIndex((o) => o.id === targetOrgId);
+    if (existingCustomIdx >= 0) {
+      store.customOrgs[existingCustomIdx] = { id: targetOrgId, name: nextName };
+    } else {
+      store.customOrgs.push({ id: targetOrgId, name: nextName });
+    }
+
+    savePersistedStore(store, repo);
+    const active = isOrgActive(targetOrgId);
+    const updatedAdmins = getAllAccounts()
+      .filter((a) => a.role === "tenant_admin" && a.orgId === targetOrgId)
+      .map((a) => ({
+        username: a.username,
+        displayName: a.displayName,
+        active: isAccountActive(a),
+      }));
+
+    return c.json({
+      ok: true,
+      org: {
+        id: targetOrgId,
+        name: nextName,
+        active,
+        status: active ? "active" : "disabled",
+        admins: updatedAdmins,
+      },
+    });
+  });
+
   app.post("/api/ops/orgs", async (c) => {
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -1361,6 +1584,7 @@ export function mountCommercialRoutes(
       .filter((a) => a.role === "partner" || a.role === "vendor")
       .filter((a) => !roleFilter || a.role === roleFilter)
       .map((a) => ({
+        accountId: a.accountId ?? "",
         username: a.username,
         displayName: a.displayName,
         role: a.role,
@@ -1374,7 +1598,7 @@ export function mountCommercialRoutes(
     const session = getAuthSession(c);
     if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
     if (session.role !== "super_admin") {
-      return c.json({ ok: false, error: "仅平台总控管理员可新建服务商与桩企账号" }, 403);
+      return c.json({ ok: false, error: "仅平台总控管理员可新建服务商与集成测试账号" }, 403);
     }
     const body = (await c.req.json()) as {
       username?: string;
@@ -1394,7 +1618,7 @@ export function mountCommercialRoutes(
       return c.json({ ok: false, error: "请填写显示名称或机构名称" }, 400);
     }
     if (!role) {
-      return c.json({ ok: false, error: "角色仅支持 partner（维护商）或 vendor（桩企测试方）" }, 400);
+      return c.json({ ok: false, error: "角色仅支持 partner（安装维护商）或 vendor（集成测试账号）" }, 400);
     }
     if (password.length < 6) {
       return c.json({ ok: false, error: "初始密码至少需要 6 位" }, 400);
@@ -1403,7 +1627,9 @@ export function mountCommercialRoutes(
       return c.json({ ok: false, error: `账号 ${username} 已存在` }, 409);
     }
 
+    const accountId = nextAccountId(role);
     const created: OpsUserAccount = {
+      accountId,
       username,
       password: hashPassword(password),
       displayName,
@@ -1416,6 +1642,7 @@ export function mountCommercialRoutes(
       {
         ok: true,
         account: {
+          accountId: created.accountId,
           username: created.username,
           displayName: created.displayName,
           role: created.role,
@@ -1433,39 +1660,139 @@ export function mountCommercialRoutes(
     if (session.role !== "super_admin") {
       return c.json({ ok: false, error: "仅平台总控管理员可启停账号" }, 403);
     }
-    const targetUsername = c.req.param("username").trim();
+    const targetKey = c.req.param("username").trim();
     const body = (await c.req.json()) as { active?: boolean };
     if (typeof body.active !== "boolean") {
       return c.json({ ok: false, error: "active 必须为布尔值" }, 400);
     }
     const account = getAllAccounts().find(
-      (a) => a.username === targetUsername && (a.role === "partner" || a.role === "vendor")
+      (a) =>
+        (a.role === "partner" || a.role === "vendor") &&
+        (a.username === targetKey || (a.accountId && a.accountId === targetKey))
     );
     if (!account) {
-      return c.json({ ok: false, error: "未找到该维护商或桩企账号" }, 404);
+      return c.json({ ok: false, error: "未找到该安装维护商或集成测试账号" }, 404);
     }
 
-    const custom = store.customAccounts.find((a) => a.username === targetUsername);
+    const custom = store.customAccounts.find((a) => a.username === account.username);
     if (custom) {
       custom.active = body.active;
     }
-    const idx = store.disabledUsernames.indexOf(targetUsername);
+    const idx = store.disabledUsernames.indexOf(account.username);
     if (body.active && idx >= 0) {
       store.disabledUsernames.splice(idx, 1);
     } else if (!body.active && idx < 0) {
-      store.disabledUsernames.push(targetUsername);
+      store.disabledUsernames.push(account.username);
     }
     savePersistedStore(store, repo);
     if (!body.active) {
-      authSessions.revokeByUsername(targetUsername);
+      authSessions.revokeByUsername(account.username);
     }
     return c.json({
       ok: true,
       account: {
+        accountId: account.accountId ?? "",
         username: account.username,
         displayName: account.displayName,
         role: account.role,
         active: isAccountActive(account),
+      },
+    });
+  });
+
+  app.patch("/api/ops/accounts/:idOrUsername", async (c) => {
+    const session = getAuthSession(c);
+    if (!session) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (session.role !== "super_admin") {
+      return c.json({ ok: false, error: "仅平台总控管理员可修改服务商与集成测试账号" }, 403);
+    }
+    const targetKey = c.req.param("idOrUsername").trim();
+    const account = getAllAccounts().find(
+      (a) =>
+        (a.role === "partner" || a.role === "vendor") &&
+        (a.username === targetKey || (a.accountId && a.accountId === targetKey))
+    );
+    if (!account) {
+      return c.json({ ok: false, error: "未找到该安装维护商或集成测试账号" }, 404);
+    }
+
+    const body = (await c.req.json()) as {
+      username?: string;
+      displayName?: string;
+      newPassword?: string;
+      password?: string;
+    };
+    const oldUsername = account.username;
+    const requestedUsername =
+      typeof body.username === "string" ? body.username.trim() : oldUsername;
+    const isRenaming = requestedUsername !== oldUsername;
+    if (isRenaming) {
+      if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedUsername)) {
+        return c.json({ ok: false, error: "用户名仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
+      }
+      if (getAllAccounts().some((a) => a.username === requestedUsername)) {
+        return c.json({ ok: false, error: `账号 ${requestedUsername} 已存在` }, 409);
+      }
+    }
+
+    const nextDisplayName =
+      typeof body.displayName === "string" ? body.displayName.trim() : account.displayName;
+    if (!nextDisplayName) {
+      return c.json({ ok: false, error: "显示名称或机构名称不能为空" }, 400);
+    }
+    const rawPassword =
+      typeof body.newPassword === "string"
+        ? body.newPassword
+        : typeof body.password === "string"
+          ? body.password
+          : "";
+    const nextPassword = rawPassword.trim();
+    if (nextPassword && nextPassword.length < 6) {
+      return c.json({ ok: false, error: "新密码至少需要 6 位" }, 400);
+    }
+
+    const stableAccountId =
+      account.accountId ?? nextAccountId(account.role as "partner" | "vendor");
+    const updated: OpsUserAccount = {
+      ...account,
+      accountId: stableAccountId,
+      username: requestedUsername,
+      displayName: nextDisplayName,
+      password: nextPassword ? hashPassword(nextPassword) : account.password,
+    };
+    upsertCustomAccount(updated, isRenaming ? oldUsername : undefined);
+    savePersistedStore(store, repo);
+
+    // Sync related work orders / lab sessions when renaming or changing partner display name
+    if (account.role === "partner" && (isRenaming || nextDisplayName !== account.displayName)) {
+      const nowIso = new Date().toISOString();
+      for (const wo of repo.listWorkOrders()) {
+        if (wo.assigneePartner === oldUsername) {
+          repo.upsertWorkOrder({
+            ...wo,
+            assigneePartner: requestedUsername,
+            partnerName: nextDisplayName,
+            updatedAt: nowIso,
+          });
+        }
+      }
+    }
+    if (account.role === "vendor" && isRenaming && labRepo?.renameSessionOwner) {
+      await labRepo.renameSessionOwner(oldUsername, requestedUsername);
+    }
+
+    if (isRenaming || nextPassword) {
+      authSessions.revokeByUsername(oldUsername);
+    }
+
+    return c.json({
+      ok: true,
+      account: {
+        accountId: updated.accountId,
+        username: updated.username,
+        displayName: updated.displayName,
+        role: updated.role,
+        active: isAccountActive(updated),
       },
     });
   });

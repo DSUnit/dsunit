@@ -2032,6 +2032,387 @@ describe("OCPP 1.6J end-to-end flows", () => {
       ).status
     ).toBe(403);
   }, 15_000);
+
+  it("edits organizations and partner/vendor accounts with password reset session revocation and exposes bound offline chargers to tenant work orders", async () => {
+    const loginCookie = async (username: string, password: string): Promise<string> => {
+      const res = await fetch(`${baseUrl}/api/ops/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      expect(res.status).toBe(200);
+      return res.headers.get("set-cookie")?.split(";")[0] ?? "";
+    };
+
+    const orgId = "site-edit-e2e";
+    const tenantUser = "tenant_edit_e2e";
+    const oldTenantPwd = "oldpass123";
+    const newTenantPwd = "newpass456";
+
+    // Create org + register an offline (PENDING) charger for it
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/orgs`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({
+            orgId,
+            name: "待修改测试场站",
+            billingMode: "b2c",
+            adminUsername: tenantUser,
+            adminPassword: oldTenantPwd,
+          }),
+        })
+      ).status
+    ).toBe(200);
+
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/chargers/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({
+            orgId,
+            chargePointId: "CP-OFFLINE-WO-01",
+            spotLabel: "B1-08",
+            model: "DS-AC7K-3C",
+            ratedKw: 7,
+          }),
+        })
+      ).status
+    ).toBe(200);
+
+    const oldTenantCookie = await loginCookie(tenantUser, oldTenantPwd);
+
+    // Tenant sees bound offline charger in overview for work-order dropdown
+    const tenantOverviewRes = await fetch(`${baseUrl}/api/ops/overview?orgId=${orgId}`, {
+      headers: { Cookie: oldTenantCookie },
+    });
+    expect(tenantOverviewRes.status).toBe(200);
+    const tenantOverview = (await tenantOverviewRes.json()) as {
+      chargers: Array<{ organizationId: string; chargePointId: string; online: boolean }>;
+    };
+    expect(
+      tenantOverview.chargers.some(
+        (cp) => cp.organizationId === orgId && cp.chargePointId === "CP-OFFLINE-WO-01" && !cp.online
+      )
+    ).toBe(true);
+
+    // tenant_admin cannot edit org or accounts (403)
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/orgs/${orgId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: oldTenantCookie },
+          body: JSON.stringify({ name: "越权改名" }),
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/partner_mz`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: oldTenantCookie },
+          body: JSON.stringify({ displayName: "越权改名" }),
+        })
+      ).status
+    ).toBe(403);
+
+    // super_admin edits org name, admin displayName, and resets admin password
+    const editOrgRes = await fetch(`${baseUrl}/api/ops/orgs/${orgId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        name: "已修改测试场站",
+        adminDisplayName: "新场站负责人",
+        adminPassword: newTenantPwd,
+      }),
+    });
+    expect(editOrgRes.status).toBe(200);
+    const editOrgPayload = (await editOrgRes.json()) as {
+      ok: boolean;
+      org: { id: string; name: string; admins: Array<{ username: string; displayName: string }> };
+    };
+    expect(editOrgPayload.org.id).toBe(orgId);
+    expect(editOrgPayload.org.name).toBe("已修改测试场站");
+    expect(editOrgPayload.org.admins[0]).toMatchObject({
+      username: tenantUser,
+      displayName: "新场站负责人",
+    });
+
+    // Old tenant session immediately invalidated (401) & old password rejected (401)
+    expect(
+      (await fetch(`${baseUrl}/api/ops/overview?orgId=${orgId}`, { headers: { Cookie: oldTenantCookie } })).status
+    ).toBe(401);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: tenantUser, password: oldTenantPwd }),
+        })
+      ).status
+    ).toBe(401);
+
+    // New password logs in successfully
+    const newTenantCookie = await loginCookie(tenantUser, newTenantPwd);
+    expect(
+      (await fetch(`${baseUrl}/api/ops/overview?orgId=${orgId}`, { headers: { Cookie: newTenantCookie } })).status
+    ).toBe(200);
+
+    // Create & edit partner + vendor accounts with password reset
+    const pUser = "partner_edit_e2e";
+    const vUser = "vendor_edit_e2e";
+    await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: pUser,
+        displayName: "原维护商名称",
+        role: "partner",
+        password: "p_old_123",
+      }),
+    });
+    await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: vUser,
+        displayName: "原集成测试名称",
+        role: "vendor",
+        password: "v_old_123",
+      }),
+    });
+
+    const oldPCookie = await loginCookie(pUser, "p_old_123");
+    const oldVCookie = await loginCookie(vUser, "v_old_123");
+
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/${pUser}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ displayName: "新维护商名称", password: "p_new_456" }),
+        })
+      ).status
+    ).toBe(200);
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/${vUser}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ displayName: "新集成测试名称", password: "v_new_456" }),
+        })
+      ).status
+    ).toBe(200);
+
+    // Old sessions invalidated immediately
+    expect(
+      (await fetch(`${baseUrl}/api/partner/work-orders`, { headers: { Cookie: oldPCookie } })).status
+    ).toBe(401);
+    expect(
+      (await fetch(`${baseUrl}/api/ops/auth/me`, { headers: { Cookie: oldVCookie } })).status
+    ).toBe(401);
+
+    // New passwords work and displayName updated
+    const newPCookie = await loginCookie(pUser, "p_new_456");
+    const newVCookie = await loginCookie(vUser, "v_new_456");
+    const pMe = (await (await fetch(`${baseUrl}/api/ops/auth/me`, { headers: { Cookie: newPCookie } })).json()) as {
+      user: { displayName: string };
+    };
+    const vMe = (await (await fetch(`${baseUrl}/api/ops/auth/me`, { headers: { Cookie: newVCookie } })).json()) as {
+      user: { displayName: string };
+    };
+    expect(pMe.user.displayName).toBe("新维护商名称");
+    expect(vMe.user.displayName).toBe("新集成测试名称");
+  }, 15_000);
+
+  it("assigns immutable accountIds, migrates work orders and lab sessions on username rename, and binds/renames org admins", async () => {
+    const loginCookie = async (username: string, password: string): Promise<string> => {
+      const res = await fetch(`${baseUrl}/api/ops/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      expect(res.status).toBe(200);
+      return res.headers.get("set-cookie")?.split(";")[0] ?? "";
+    };
+
+    // 1. Verify builtin partner/vendor have deterministic PT-001 / IT-001 accountIds
+    const listAccountsRes = await fetch(`${baseUrl}/api/ops/accounts`, {
+      headers: { Cookie: authCookie },
+    });
+    expect(listAccountsRes.status).toBe(200);
+    const listAccountsPayload = (await listAccountsRes.json()) as {
+      accounts: Array<{ accountId: string; username: string; role: string }>;
+    };
+    expect(listAccountsPayload.accounts.find((a) => a.username === "partner_mz")?.accountId).toBe("PT-001");
+    expect(listAccountsPayload.accounts.find((a) => a.username === "vendor_demo")?.accountId).toBe("IT-001");
+
+    // 2. Create partner + assign a work order, then rename partner by accountId
+    const pOld = "partner_rename_old";
+    const pNew = "partner_rename_new";
+    const createPRes = await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: pOld,
+        displayName: "重命名前维护商",
+        role: "partner",
+        password: "rename123",
+      }),
+    });
+    expect(createPRes.status).toBe(201);
+    const createdP = ((await createPRes.json()) as { account: { accountId: string } }).account;
+    expect(createdP.accountId).toMatch(/^PT-\d{3}$/);
+
+    // Create & assign work order to pOld
+    const woRes = await fetch(`${baseUrl}/api/ops/work-orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        organizationId: "default-org",
+        generalFault: true,
+        type: "repair",
+        title: "重命名归属迁移测试工单",
+        description: "验证维护商改名后工单归属不断链",
+      }),
+    });
+    expect(woRes.status).toBe(201);
+    const wo = (await woRes.json()) as { id: string };
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/work-orders/${wo.id}/assign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ assigneePartner: pOld }),
+        })
+      ).status
+    ).toBe(200);
+
+    const oldPCookie = await loginCookie(pOld, "rename123");
+
+    // Duplicate username conflict -> 409
+    expect(
+      (
+        await fetch(`${baseUrl}/api/ops/accounts/${createdP.accountId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: authCookie },
+          body: JSON.stringify({ username: "partner_mz", displayName: "冲突名" }),
+        })
+      ).status
+    ).toBe(409);
+
+    // Rename pOld -> pNew via accountId (keeping password unchanged)
+    const renamePRes = await fetch(`${baseUrl}/api/ops/accounts/${createdP.accountId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({ username: pNew, displayName: "重命名后维护商" }),
+    });
+    expect(renamePRes.status).toBe(200);
+    const renamedP = ((await renamePRes.json()) as { account: { accountId: string; username: string } }).account;
+    expect(renamedP.accountId).toBe(createdP.accountId);
+    expect(renamedP.username).toBe(pNew);
+
+    // Old session immediately invalidated (401); new username logs in with original password & sees migrated work order
+    expect(
+      (await fetch(`${baseUrl}/api/partner/work-orders`, { headers: { Cookie: oldPCookie } })).status
+    ).toBe(401);
+    const newPCookie = await loginCookie(pNew, "rename123");
+    const partnerOrders = (await (
+      await fetch(`${baseUrl}/api/partner/work-orders`, { headers: { Cookie: newPCookie } })
+    ).json()) as Array<{ id: string; assigneePartner?: string }>;
+    expect(partnerOrders.some((item) => item.id === wo.id && item.assigneePartner === pNew)).toBe(true);
+
+    // 3. Create vendor + lab session, then rename vendor by accountId and verify session ownership migrates
+    const vOld = "vendor_rename_old";
+    const vNew = "vendor_rename_new";
+    const createVRes = await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: vOld,
+        displayName: "重命名前集成账号",
+        role: "vendor",
+        password: "vrename123",
+      }),
+    });
+    expect(createVRes.status).toBe(201);
+    const createdV = ((await createVRes.json()) as { account: { accountId: string } }).account;
+    expect(createdV.accountId).toMatch(/^IT-\d{3}$/);
+
+    const oldVCookie = await loginCookie(vOld, "vrename123");
+    const labSessionRes = await fetch(`${baseUrl}/api/lab/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: oldVCookie },
+      body: JSON.stringify({ vendor: "MigrateOEM", model: "M-9", firmwareVersion: "1.0" }),
+    });
+    expect(labSessionRes.status).toBe(201);
+    const labSession = (await labSessionRes.json()) as { id: string };
+
+    const renameVRes = await fetch(`${baseUrl}/api/ops/accounts/${createdV.accountId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({ username: vNew, displayName: "重命名后集成账号" }),
+    });
+    expect(renameVRes.status).toBe(200);
+    expect(
+      ((await renameVRes.json()) as { account: { accountId: string } }).account.accountId
+    ).toBe(createdV.accountId);
+
+    // Old vendor session invalidated; new vendor username accesses migrated lab session
+    expect(
+      (await fetch(`${baseUrl}/api/lab/sessions/${labSession.id}`, { headers: { Cookie: oldVCookie } })).status
+    ).toBe(401);
+    const newVCookie = await loginCookie(vNew, "vrename123");
+    expect(
+      (await fetch(`${baseUrl}/api/lab/sessions/${labSession.id}`, { headers: { Cookie: newVCookie } })).status
+    ).toBe(200);
+
+    // 4. Unbound org (auto-discovered via charger) -> bind new admin -> rename admin username
+    const unboundOrgId = "auto-unbound-org";
+    const autoCharger = new VirtualCharger(baseUrl, "CP-UNBOUND-01", unboundOrgId);
+    try {
+      await autoCharger.connect();
+      const bindRes = await fetch(`${baseUrl}/api/ops/orgs/${unboundOrgId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: authCookie },
+        body: JSON.stringify({
+          name: "补绑管理员场站",
+          adminUsername: "unbound_admin_1",
+          adminDisplayName: "补绑负责人",
+          newPassword: "bindpass123",
+        }),
+      });
+      expect(bindRes.status).toBe(200);
+
+      const boundCookie1 = await loginCookie("unbound_admin_1", "bindpass123");
+      expect(
+        (await fetch(`${baseUrl}/api/ops/overview?orgId=${unboundOrgId}`, { headers: { Cookie: boundCookie1 } })).status
+      ).toBe(200);
+
+      // Rename bound org admin username -> old session revoked, new username logs in
+      const renameOrgAdminRes = await fetch(`${baseUrl}/api/ops/orgs/${unboundOrgId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: authCookie },
+        body: JSON.stringify({
+          name: "补绑管理员场站(更名)",
+          adminUsername: "unbound_admin_2",
+        }),
+      });
+      expect(renameOrgAdminRes.status).toBe(200);
+
+      expect(
+        (await fetch(`${baseUrl}/api/ops/overview?orgId=${unboundOrgId}`, { headers: { Cookie: boundCookie1 } })).status
+      ).toBe(401);
+      const boundCookie2 = await loginCookie("unbound_admin_2", "bindpass123");
+      expect(
+        (await fetch(`${baseUrl}/api/ops/overview?orgId=${unboundOrgId}`, { headers: { Cookie: boundCookie2 } })).status
+      ).toBe(200);
+    } finally {
+      await autoCharger.close();
+    }
+  }, 20_000);
 });
 
 function getChargingLimit(payload: JsonRecord): number {

@@ -118,6 +118,14 @@ export class PostgresLabRepository implements LabRepository {
     return result.rows[0] ? jsonValue<LabSessionRecord>(result.rows[0].data) : undefined;
   }
 
+  async renameSessionOwner(oldUsername: string, newUsername: string): Promise<number> {
+    const result = await this.pool.query(
+      "UPDATE lab_sessions SET data = jsonb_set(data, '{ownerUsername}', to_jsonb($2::text), true) WHERE data->>'ownerUsername' = $1",
+      [oldUsername, newUsername]
+    );
+    return result.rowCount ?? 0;
+  }
+
   async listSessions(): Promise<LabSessionRecord[]> {
     const result = await this.pool.query<{ data: unknown }>(
       "SELECT data FROM lab_sessions ORDER BY data->>'createdAt' DESC"

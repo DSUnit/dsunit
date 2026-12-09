@@ -203,7 +203,7 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={descId}
-      className="ds-dialog w-full max-w-md"
+      className="ds-dialog m-auto w-[calc(100%-2rem)] max-w-md"
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={(event) => {
         const dialog = event.currentTarget;
@@ -249,6 +249,79 @@ export function ConfirmDialog({
             </button>
           </form>
         </div>
+      </div>
+    </dialog>
+  );
+}
+
+export function FormDialog({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useDialogLightDismissFallback(dialogRef, open);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        dialog.returnValue = "";
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close("");
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      className="ds-dialog m-auto w-[calc(100%-2rem)] max-w-md"
+      {...({ closedby: "any" } as Record<string, string>)}
+      onClose={(event) => {
+        event.currentTarget.returnValue = "";
+        onCloseRef.current();
+      }}
+    >
+      <div className="overflow-hidden rounded-xl border border-[#DCE4F0] bg-white shadow-xl">
+        <div className="flex items-start justify-between gap-3 border-b border-[#EDF2F8] bg-[#F6F8FC] px-5 py-4">
+          <div className="min-w-0">
+            <h1 id={titleId} className="text-base font-semibold text-slate-900">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="关闭弹窗"
+            className="rounded-md px-2 py-1 text-base leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            onClick={() => dialogRef.current?.close("close")}
+          >
+            ×
+          </button>
+        </div>
+        <div className="px-5 py-4">{children}</div>
       </div>
     </dialog>
   );

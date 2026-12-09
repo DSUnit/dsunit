@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  FormDialog,
   StatusBadge,
   TableContainer,
   Toast,
@@ -606,13 +607,13 @@ export function OpsConsole({ user }: { user: User }) {
           key={effectiveSingleOrgId}
           orgId={effectiveSingleOrgId}
           user={user}
-          chargers={(overview?.chargers ?? [])
-            .filter(
-              (charger) =>
-                charger.organizationId === effectiveSingleOrgId &&
-                charger.provisionStatus !== "AUTO_DISCOVERED"
+          chargers={Array.from(
+            new Set(
+              (overview?.chargers ?? [])
+                .filter((charger) => charger.organizationId === effectiveSingleOrgId)
+                .map((charger) => charger.chargePointId)
             )
-            .map((charger) => charger.chargePointId)}
+          ).sort((a, b) => a.localeCompare(b))}
           runMutation={runMutation}
           busyKey={busyKey}
         />
@@ -1442,6 +1443,7 @@ function OverviewModule({
 }
 
 interface ManagedAccount {
+  accountId: string;
   username: string;
   displayName: string;
   role: "partner" | "vendor";
@@ -1489,6 +1491,12 @@ function SitesManagementModule({
   const [submitting, setSubmitting] = useState(false);
   const [togglingOrgId, setTogglingOrgId] = useState("");
   const [pendingDisableOrg, setPendingDisableOrg] = useState<ManagedOrganization | null>(null);
+  const [editingOrg, setEditingOrg] = useState<ManagedOrganization | null>(null);
+  const [editOrgName, setEditOrgName] = useState("");
+  const [editAdminUsername, setEditAdminUsername] = useState("");
+  const [editAdminDisplayName, setEditAdminDisplayName] = useState("");
+  const [editAdminPassword, setEditAdminPassword] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const reqRef = useRef(0);
 
   const loadOrgs = useCallback(async () => {
@@ -1550,6 +1558,61 @@ function SitesManagementModule({
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function openEditOrg(org: ManagedOrganization) {
+    setEditingOrg(org);
+    setEditOrgName(org.name);
+    setEditAdminUsername(org.admins[0]?.username ?? "");
+    setEditAdminDisplayName(org.admins[0]?.displayName ?? "");
+    setEditAdminPassword("");
+  }
+
+  async function handleSaveOrgEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingOrg) return;
+    setSavingEdit(true);
+    try {
+      const hasBoundAdmin = editingOrg.admins.length > 0;
+      const trimmedAdminUser = editAdminUsername.trim();
+      const trimmedPassword = editAdminPassword.trim();
+      const payload: Record<string, string> = {
+        name: editOrgName.trim(),
+      };
+      if (trimmedAdminUser) {
+        payload.adminUsername = trimmedAdminUser;
+      }
+      if (editAdminDisplayName.trim()) {
+        payload.adminDisplayName = editAdminDisplayName.trim();
+      }
+      if (trimmedPassword) {
+        payload.newPassword = trimmedPassword;
+      }
+      await apiClient(`/api/ops/orgs/${encodeURIComponent(editingOrg.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      const renamedOrReset =
+        hasBoundAdmin &&
+        (trimmedAdminUser !== (editingOrg.admins[0]?.username ?? "") || Boolean(trimmedPassword));
+      onNotice({
+        message: !hasBoundAdmin && trimmedAdminUser
+          ? `场站「${editOrgName.trim()}」已更新，并成功绑定管理员 ${trimmedAdminUser}`
+          : renamedOrReset
+            ? `场站「${editOrgName.trim()}」已更新，原管理员登录会话已失效`
+            : `场站「${editOrgName.trim()}」信息已更新`,
+        tone: "success",
+      });
+      setEditingOrg(null);
+      await Promise.all([loadOrgs(), onOrgChanged()]);
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : "修改场站信息失败",
+        tone: "error",
+      });
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -1718,24 +1781,33 @@ function SitesManagementModule({
                       </StatusBadge>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Button
-                        variant="secondary"
-                        className={`px-2.5 py-1 text-xs ${org.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
-                        disabled={togglingOrgId === org.id}
-                        onClick={() => {
-                          if (org.active) {
-                            setPendingDisableOrg(org);
-                          } else {
-                            void executeToggleOrg(org, true);
-                          }
-                        }}
-                      >
-                        {togglingOrgId === org.id
-                          ? "处理中…"
-                          : org.active
-                            ? "停用场站"
-                            : "启用场站"}
-                      </Button>
+                      <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
+                        <Button
+                          variant="secondary"
+                          className="shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
+                          onClick={() => openEditOrg(org)}
+                        >
+                          修改
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className={`shrink-0 whitespace-nowrap px-2.5 py-1 text-xs ${org.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
+                          disabled={togglingOrgId === org.id}
+                          onClick={() => {
+                            if (org.active) {
+                              setPendingDisableOrg(org);
+                            } else {
+                              void executeToggleOrg(org, true);
+                            }
+                          }}
+                        >
+                          {togglingOrgId === org.id
+                            ? "处理中…"
+                            : org.active
+                              ? "停用场站"
+                              : "启用场站"}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1744,6 +1816,97 @@ function SitesManagementModule({
           </TableContainer>
         )}
       </Card>
+
+      <FormDialog
+        open={editingOrg !== null}
+        title="修改场站信息"
+        subtitle={editingOrg ? `场站 ID：${editingOrg.id}（不可变更）` : undefined}
+        onClose={() => setEditingOrg(null)}
+      >
+        <form onSubmit={(event) => void handleSaveOrgEdit(event)} className="space-y-3.5">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">场站 ID</span>
+            <input
+              disabled
+              className="form-input h-10 bg-slate-50 font-mono text-slate-500"
+              value={editingOrg?.id ?? ""}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">场站名称</span>
+            <input
+              required
+              className="form-input h-10"
+              value={editOrgName}
+              onChange={(event) => setEditOrgName(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">场站管理员登录名</span>
+            <input
+              required={Boolean(editingOrg && editingOrg.admins.length > 0)}
+              minLength={editAdminUsername.trim() ? 3 : undefined}
+              maxLength={40}
+              pattern={editAdminUsername.trim() ? "[a-zA-Z0-9_\\-]+" : undefined}
+              className="form-input h-10 font-mono"
+              placeholder={
+                editingOrg && editingOrg.admins.length === 0
+                  ? "选填，填写后可为该场站新建并绑定管理员"
+                  : "英文 / 数字 / - / _"
+              }
+              value={editAdminUsername}
+              onChange={(event) => setEditAdminUsername(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">管理员显示名称</span>
+            <input
+              required={Boolean(editingOrg && editingOrg.admins.length > 0)}
+              className="form-input h-10"
+              placeholder="例如：XX 场站管理员（选填）"
+              value={editAdminDisplayName}
+              onChange={(event) => setEditAdminDisplayName(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">管理员密码</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              required={Boolean(
+                editingOrg && editingOrg.admins.length === 0 && editAdminUsername.trim()
+              )}
+              minLength={
+                editAdminPassword.trim() ||
+                (editingOrg && editingOrg.admins.length === 0 && editAdminUsername.trim())
+                  ? 6
+                  : undefined
+              }
+              className="form-input h-10"
+              placeholder={
+                editingOrg && editingOrg.admins.length === 0
+                  ? "绑定新管理员时必填（至少 6 位）"
+                  : "留空则不修改"
+              }
+              value={editAdminPassword}
+              onChange={(event) => setEditAdminPassword(event.target.value)}
+            />
+          </label>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3.5 py-1.5 text-xs"
+              onClick={() => setEditingOrg(null)}
+            >
+              取消
+            </Button>
+            <Button className="px-4 py-1.5 text-xs" disabled={savingEdit}>
+              {savingEdit ? "保存中…" : "保存修改"}
+            </Button>
+          </div>
+        </form>
+      </FormDialog>
 
       <ConfirmDialog
         open={pendingDisableOrg !== null}
@@ -1784,6 +1947,11 @@ function ManagedRoleAccountsModule({
   const [submitting, setSubmitting] = useState(false);
   const [togglingUser, setTogglingUser] = useState("");
   const [pendingDisableAccount, setPendingDisableAccount] = useState<ManagedAccount | null>(null);
+  const [editingAccount, setEditingAccount] = useState<ManagedAccount | null>(null);
+  const [editUsername, setEditUsername] = useState("");
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const reqRef = useRef(0);
 
   const loadAccounts = useCallback(async () => {
@@ -1841,6 +2009,51 @@ function ManagedRoleAccountsModule({
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function openEditAccount(account: ManagedAccount) {
+    setEditingAccount(account);
+    setEditUsername(account.username);
+    setEditDisplayName(account.displayName);
+    setEditPassword("");
+  }
+
+  async function handleSaveAccountEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingAccount) return;
+    setSavingEdit(true);
+    try {
+      const nextUsername = editUsername.trim();
+      const nextPassword = editPassword.trim();
+      const payload: Record<string, string> = {
+        username: nextUsername,
+        displayName: editDisplayName.trim(),
+      };
+      if (nextPassword) {
+        payload.newPassword = nextPassword;
+      }
+      const targetKey = editingAccount.accountId || editingAccount.username;
+      await apiClient(`/api/ops/accounts/${encodeURIComponent(targetKey)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      const renamedOrReset = nextUsername !== editingAccount.username || Boolean(nextPassword);
+      onNotice({
+        message: renamedOrReset
+          ? `账号 ${nextUsername} 已更新，原登录会话已失效`
+          : `账号 ${nextUsername} 信息已更新`,
+        tone: "success",
+      });
+      setEditingAccount(null);
+      await loadAccounts();
+    } catch (err) {
+      onNotice({
+        message: err instanceof Error ? err.message : `修改${label}失败`,
+        tone: "error",
+      });
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -1950,6 +2163,7 @@ function ManagedRoleAccountsModule({
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#DCE4F0] bg-[#F6F8FC] text-xs font-medium text-slate-500">
+                  <th scope="col" className="px-4 py-3">账号 ID</th>
                   <th scope="col" className="px-4 py-3">登录用户名</th>
                   <th scope="col" className="px-4 py-3">{isPartner ? "机构 / 显示名称" : "厂商 / 显示名称"}</th>
                   <th scope="col" className="px-4 py-3">访问入口</th>
@@ -1959,8 +2173,11 @@ function ManagedRoleAccountsModule({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {accounts.map((account) => (
-                  <tr key={account.username} className="hover:bg-[#F8FAFD]">
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-[#163A70]">
+                  <tr key={account.accountId || account.username} className="hover:bg-[#F8FAFD]">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums text-[#163A70]">
+                      {account.accountId || "—"}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-slate-800">
                       {account.username}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-900">
@@ -1977,24 +2194,33 @@ function ManagedRoleAccountsModule({
                       </StatusBadge>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Button
-                        variant="secondary"
-                        className={`px-2.5 py-1 text-xs ${account.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
-                        disabled={togglingUser === account.username}
-                        onClick={() => {
-                          if (account.active) {
-                            setPendingDisableAccount(account);
-                          } else {
-                            void executeToggle(account, true);
-                          }
-                        }}
-                      >
-                        {togglingUser === account.username
-                          ? "处理中…"
-                          : account.active
-                            ? "停用账号"
-                            : "启用账号"}
-                      </Button>
+                      <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
+                        <Button
+                          variant="secondary"
+                          className="shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
+                          onClick={() => openEditAccount(account)}
+                        >
+                          修改
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className={`shrink-0 whitespace-nowrap px-2.5 py-1 text-xs ${account.active ? "text-red-700 hover:bg-red-50" : "text-[#163A70]"}`}
+                          disabled={togglingUser === account.username}
+                          onClick={() => {
+                            if (account.active) {
+                              setPendingDisableAccount(account);
+                            } else {
+                              void executeToggle(account, true);
+                            }
+                          }}
+                        >
+                          {togglingUser === account.username
+                            ? "处理中…"
+                            : account.active
+                              ? "停用账号"
+                              : "启用账号"}
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -2003,6 +2229,72 @@ function ManagedRoleAccountsModule({
           </TableContainer>
         )}
       </Card>
+
+      <FormDialog
+        open={editingAccount !== null}
+        title={`修改${label}`}
+        subtitle={editingAccount ? `账号 ID：${editingAccount.accountId}（不可变更）` : undefined}
+        onClose={() => setEditingAccount(null)}
+      >
+        <form onSubmit={(event) => void handleSaveAccountEdit(event)} className="space-y-3.5">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">账号 ID</span>
+            <input
+              disabled
+              className="form-input h-10 bg-slate-50 font-mono text-slate-500"
+              value={editingAccount?.accountId ?? ""}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">登录用户名</span>
+            <input
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9_\-]+"
+              className="form-input h-10 font-mono"
+              value={editUsername}
+              onChange={(event) => setEditUsername(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              {isPartner ? "机构 / 显示名称" : "厂商 / 显示名称"}
+            </span>
+            <input
+              required
+              className="form-input h-10"
+              value={editDisplayName}
+              onChange={(event) => setEditDisplayName(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-slate-600">新密码</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={editPassword ? 6 : undefined}
+              className="form-input h-10"
+              placeholder="留空则不修改"
+              value={editPassword}
+              onChange={(event) => setEditPassword(event.target.value)}
+            />
+          </label>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3.5 py-1.5 text-xs"
+              onClick={() => setEditingAccount(null)}
+            >
+              取消
+            </Button>
+            <Button className="px-4 py-1.5 text-xs" disabled={savingEdit}>
+              {savingEdit ? "保存中…" : "保存修改"}
+            </Button>
+          </div>
+        </form>
+      </FormDialog>
 
       <ConfirmDialog
         open={pendingDisableAccount !== null}
@@ -2172,7 +2464,7 @@ function ChargerConfigStickerModal({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="ds-dialog w-full max-w-4xl"
+      className="ds-dialog m-auto w-[calc(100%-2rem)] max-w-xl"
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={(event) => {
         event.currentTarget.returnValue = "";
@@ -2180,51 +2472,51 @@ function ChargerConfigStickerModal({
       }}
     >
       <Card className="w-full overflow-hidden border-[#DCE4F0] bg-white shadow-xl">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DCE4F0] bg-[#F6F8FC] px-6 py-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#DCE4F0] bg-[#F6F8FC] px-5 py-3.5">
+          <div className="min-w-0">
             <p className="text-xs font-medium text-[#163A70]">平台总控 · 配置与桩贴</p>
-            <h1 id={titleId} className="mt-1 text-lg font-semibold text-slate-900">
+            <h1 id={titleId} className="mt-0.5 text-base font-semibold text-slate-900">
               {params.chargePointId}
             </h1>
             <p className="mt-0.5 text-xs text-slate-500">
               {params.siteName} · {params.spotLabel} · {params.model} ({params.ratedKw} kW)
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <a
               href={payUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-white px-3 py-2 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
+              className="inline-flex items-center rounded-md border border-[#DCE4F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#163A70] hover:bg-[#EBF2FA]"
             >
-              打开 H5 扫码测试页
+              H5 扫码测试页
             </a>
-            <Button variant="secondary" className="px-3 py-2 text-xs" onClick={printSticker}>
+            <Button variant="secondary" className="px-2.5 py-1.5 text-xs" onClick={printSticker}>
               打印桩贴
             </Button>
             <Button
               variant="secondary"
               autoFocus
-              className="px-3 py-2 text-xs"
+              className="px-2.5 py-1.5 text-xs"
               onClick={() => dialogRef.current?.close("close")}
             >
               关闭
             </Button>
           </div>
         </div>
-        <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_230px]">
+        <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_184px]">
           <div className="divide-y divide-[#EDF2F8]">
             {items.map((item) => (
-              <div key={item.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div key={item.key} className="flex items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-slate-500">{item.label}</p>
-                  <p className="mt-1 break-all rounded-md border border-[#DCE4F0] bg-[#F6F8FC] px-3 py-2 font-mono text-xs text-[#163A70]">
+                  <p className="text-[11px] font-medium text-slate-500">{item.label}</p>
+                  <p className="mt-1 break-all rounded-md border border-[#DCE4F0] bg-[#F6F8FC] px-2.5 py-1.5 font-mono text-[11px] text-[#163A70]">
                     {item.value}
                   </p>
                 </div>
                 <Button
                   variant="secondary"
-                  className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
+                  className="shrink-0 whitespace-nowrap px-2.5 py-1 text-xs"
                   onClick={() => void copyItem(item.key, item.label, item.value)}
                 >
                   {copiedKey === item.key ? "已复制" : "复制"}
@@ -2232,15 +2524,15 @@ function ChargerConfigStickerModal({
               </div>
             ))}
           </div>
-          <div className="flex flex-col items-center justify-between rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-4 text-center">
+          <div className="flex flex-col items-center justify-between rounded-xl border border-[#DCE4F0] bg-[#F8FAFD] p-3.5 text-center">
             <div>
               <p className="text-xs font-medium text-[#163A70]">扫码充电桩贴预览</p>
               <img
                 src={qrUrl}
                 alt={`${params.chargePointId} 桩贴二维码`}
-                width={176}
-                height={176}
-                className="mx-auto mt-3 aspect-square w-44 rounded-md border border-[#DCE4F0] bg-white p-2"
+                width={144}
+                height={144}
+                className="mx-auto mt-2.5 aspect-square w-36 rounded-md border border-[#DCE4F0] bg-white p-1.5"
               />
               <p className="mt-2.5 font-mono text-xs font-semibold text-[#163A70]">
                 {params.chargePointId}
@@ -3805,7 +4097,39 @@ function WorkOrdersModule({
   const [partnerByOrder, setPartnerByOrder] = useState<Record<string, string>>({});
   const [reasonByOrder, setReasonByOrder] = useState<Record<string, string>>({});
   const [partners, setPartners] = useState<ManagedAccount[]>([]);
+  const [fetchedChargers, setFetchedChargers] = useState<string[]>([]);
   const ordersReqRef = useRef(0);
+  const chargersReqRef = useRef(0);
+
+  useEffect(() => {
+    setFetchedChargers([]);
+    if (chargers.length > 0) return;
+    const seq = ++chargersReqRef.current;
+    apiClient<Overview>(`/api/ops/overview?orgId=${encodeURIComponent(orgId)}`)
+      .then((res) => {
+        if (seq !== chargersReqRef.current) return;
+        const ids = Array.from(
+          new Set(
+            (res.chargers ?? [])
+              .filter((cp) => cp.organizationId === orgId)
+              .map((cp) => cp.chargePointId)
+          )
+        ).sort((a, b) => a.localeCompare(b));
+        setFetchedChargers(ids);
+      })
+      .catch(() => undefined);
+    return () => {
+      chargersReqRef.current += 1;
+    };
+  }, [chargers.length, orgId]);
+
+  const availableChargers = useMemo(
+    () =>
+      Array.from(new Set([...chargers, ...fetchedChargers])).sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    [chargers, fetchedChargers]
+  );
 
   useEffect(() => {
     if (user.role !== "super_admin") return;
@@ -3873,7 +4197,7 @@ function WorkOrdersModule({
     const defaultPartner = partners[0]?.username ?? "";
     const assigneePartner = partnerByOrder[order.id] || order.assigneePartner || defaultPartner;
     if (!assigneePartner) {
-      setError("当前无可用的已启用维护商账号，请先在总览页创建维护商账号。");
+      setError("当前无可用的已启用维护商账号，请先在「安装维护商」页创建维护商账号。");
       return;
     }
     const success = await runMutation(
@@ -3940,7 +4264,7 @@ function WorkOrdersModule({
               }}
             >
               <option value="__general__">通用</option>
-              {chargers.map((chargerId) => (
+              {availableChargers.map((chargerId) => (
                 <option key={chargerId} value={chargerId}>{chargerId}</option>
               ))}
             </select>

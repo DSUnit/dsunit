@@ -66,6 +66,20 @@ export class JsonLabRepository implements LabRepository {
     await this.persist();
   }
 
+  async renameSessionOwner(oldUsername: string, newUsername: string): Promise<number> {
+    let updated = 0;
+    for (const [id, session] of this.sessions.entries()) {
+      if (session.ownerUsername === oldUsername) {
+        this.sessions.set(id, { ...session, ownerUsername: newUsername });
+        updated += 1;
+      }
+    }
+    if (updated > 0) {
+      await this.persist();
+    }
+    return updated;
+  }
+
   async createReport(report: LabReportSnapshot): Promise<void> {
     if (this.reports.has(report.id)) throw new Error("Lab report already exists");
     if (Array.from(this.reports.values()).some((item) => item.sessionId === report.sessionId)) {

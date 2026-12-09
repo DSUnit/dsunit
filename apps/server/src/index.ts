@@ -69,7 +69,7 @@ async function main() {
   const authSessions = new AuthSessionStore();
   const app = createApiApp(repo, gateway, inspector, authSessions);
   mountLabRoutes(app, labRepo, labGateway, authSessions);
-  mountCommercialRoutes(app, repo, gateway, eventBus, authSessions, localAuthResolver);
+  mountCommercialRoutes(app, repo, gateway, eventBus, authSessions, localAuthResolver, labRepo);
   mountWebFrontend(app);
 
   const server = serve({
