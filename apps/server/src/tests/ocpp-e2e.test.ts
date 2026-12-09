@@ -2292,16 +2292,40 @@ describe("OCPP 1.6J end-to-end flows", () => {
 
     const oldPCookie = await loginCookie(pOld, "rename123");
 
-    // Duplicate username conflict -> 409
-    expect(
-      (
-        await fetch(`${baseUrl}/api/ops/accounts/${createdP.accountId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", Cookie: authCookie },
-          body: JSON.stringify({ username: "partner_mz", displayName: "冲突名" }),
-        })
-      ).status
-    ).toBe(409);
+    // Duplicate username conflict -> 409 with specific occupying role/name
+    const conflictPartnerRes = await fetch(`${baseUrl}/api/ops/accounts/${createdP.accountId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({ username: "partner_mz", displayName: "冲突名" }),
+    });
+    expect(conflictPartnerRes.status).toBe(409);
+    expect(((await conflictPartnerRes.json()) as { error?: string }).error).toContain("安装维护商：梅州演示电工");
+
+    const conflictVendorRes = await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: "vendor_demo",
+        displayName: "重复测试",
+        role: "partner",
+        password: "secret123",
+      }),
+    });
+    expect(conflictVendorRes.status).toBe(409);
+    expect(((await conflictVendorRes.json()) as { error?: string }).error).toContain("集成测试账号：");
+
+    const conflictSiteRes = await fetch(`${baseUrl}/api/ops/accounts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: authCookie },
+      body: JSON.stringify({
+        username: "pilot_mz",
+        displayName: "重复测试",
+        role: "vendor",
+        password: "secret123",
+      }),
+    });
+    expect(conflictSiteRes.status).toBe(409);
+    expect(((await conflictSiteRes.json()) as { error?: string }).error).toContain("场站：");
 
     // Rename pOld -> pNew via accountId (keeping password unchanged)
     const renamePRes = await fetch(`${baseUrl}/api/ops/accounts/${createdP.accountId}`, {

@@ -807,6 +807,22 @@ export function mountCommercialRoutes(
     }
   }
 
+  function formatUsernameConflict(username: string): string | null {
+    const existing = getAllAccounts().find((a) => a.username === username);
+    if (!existing) return null;
+    if (existing.role === "partner") {
+      return `登录账号 ${username} 已被占用（安装维护商：${existing.displayName}）`;
+    }
+    if (existing.role === "vendor") {
+      return `登录账号 ${username} 已被占用（集成测试账号：${existing.displayName}）`;
+    }
+    if (existing.role === "tenant_admin") {
+      const siteLabel = existing.orgId ? getSiteName(existing.orgId) : existing.displayName;
+      return `登录账号 ${username} 已被占用（场站：${siteLabel}）`;
+    }
+    return `登录账号 ${username} 已被占用（平台总控管理员：${existing.displayName}）`;
+  }
+
   function isAccountActive(account: OpsUserAccount): boolean {
     if (account.active === false) return false;
     return !store.disabledUsernames.includes(account.username);
@@ -1444,8 +1460,9 @@ export function mountCommercialRoutes(
         if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedAdminUsername)) {
           return c.json({ ok: false, error: "场站管理员账号仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
         }
-        if (getAllAccounts().some((a) => a.username === requestedAdminUsername)) {
-          return c.json({ ok: false, error: `登录账号 ${requestedAdminUsername} 已被占用` }, 409);
+        const conflict = formatUsernameConflict(requestedAdminUsername);
+        if (conflict) {
+          return c.json({ ok: false, error: conflict }, 409);
         }
         if (nextAdminPassword.length < 6) {
           return c.json({ ok: false, error: "为未绑定场站新建管理员时必须提供至少 6 位初始密码" }, 400);
@@ -1466,8 +1483,9 @@ export function mountCommercialRoutes(
         if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedAdminUsername)) {
           return c.json({ ok: false, error: "场站管理员账号仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
         }
-        if (getAllAccounts().some((a) => a.username === requestedAdminUsername)) {
-          return c.json({ ok: false, error: `登录账号 ${requestedAdminUsername} 已被占用` }, 409);
+        const conflict = formatUsernameConflict(requestedAdminUsername);
+        if (conflict) {
+          return c.json({ ok: false, error: conflict }, 409);
         }
       }
       if (renameAdmin || nextAdminDisplayName !== undefined || nextAdminPassword) {
@@ -1549,8 +1567,9 @@ export function mountCommercialRoutes(
     if (adminPassword.length < 6) {
       return c.json({ ok: false, error: "场站管理员初始密码至少需要 6 位" }, 400);
     }
-    if (getAllAccounts().some((a) => a.username === adminUsername)) {
-      return c.json({ ok: false, error: `甲方登录账号 ${adminUsername} 已被占用` }, 409);
+    const adminConflict = formatUsernameConflict(adminUsername);
+    if (adminConflict) {
+      return c.json({ ok: false, error: adminConflict }, 409);
     }
 
     store.customAccounts.push({
@@ -1623,8 +1642,9 @@ export function mountCommercialRoutes(
     if (password.length < 6) {
       return c.json({ ok: false, error: "初始密码至少需要 6 位" }, 400);
     }
-    if (getAllAccounts().some((a) => a.username === username)) {
-      return c.json({ ok: false, error: `账号 ${username} 已存在` }, 409);
+    const accountConflict = formatUsernameConflict(username);
+    if (accountConflict) {
+      return c.json({ ok: false, error: accountConflict }, 409);
     }
 
     const accountId = nextAccountId(role);
@@ -1730,8 +1750,9 @@ export function mountCommercialRoutes(
       if (!/^[a-zA-Z0-9_-]{3,40}$/.test(requestedUsername)) {
         return c.json({ ok: false, error: "用户名仅支持 3-40 位字母、数字、下划线或短横线" }, 400);
       }
-      if (getAllAccounts().some((a) => a.username === requestedUsername)) {
-        return c.json({ ok: false, error: `账号 ${requestedUsername} 已存在` }, 409);
+      const renameConflict = formatUsernameConflict(requestedUsername);
+      if (renameConflict) {
+        return c.json({ ok: false, error: renameConflict }, 409);
       }
     }
 
