@@ -50,11 +50,110 @@ body {
   position: relative;
 }
 
-.ds-status-pulse::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background: currentColor;
-  animation: ds-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .ds-status-pulse::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: currentColor;
+    animation: ds-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  }
+}
+
+/* Native <dialog> modal styling: scroll containment, backdrop, and top-layer transitions */
+dialog.ds-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  color: var(--ds-ink);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ds-dialog {
+    transform: scale(0.97);
+  }
+}
+
+dialog.ds-dialog[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.ds-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ds-dialog[open] {
+    transform: scale(1);
+  }
+
+  @starting-style {
+    dialog.ds-dialog[open] {
+      transform: scale(0.97);
+    }
+  }
+}
+
+dialog.ds-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ds-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(15 23 42 / 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.ds-dialog[open]::backdrop {
+  background-color: rgb(15 23 42 / 0.45);
+}
+
+@starting-style {
+  dialog.ds-dialog[open]::backdrop {
+    background-color: rgb(15 23 42 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.ds-dialog,
+  dialog.ds-dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Container Query adaptive layout for composite KPI cards (Baseline Widely Available) */
+.ds-kpi-card {
+  container-type: inline-size;
+}
+
+.ds-kpi-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@container (min-width: 360px) {
+  .ds-kpi-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ds-kpi-split > :nth-child(2) {
+    border-left: 1px solid var(--ds-hairline);
+    padding-left: 1.25rem;
+  }
 }

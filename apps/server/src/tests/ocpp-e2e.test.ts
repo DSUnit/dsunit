@@ -513,11 +513,24 @@ describe("OCPP 1.6J end-to-end flows", () => {
 
     if (frontendBuilt) {
       expect(pageResponse.status).toBe(200);
+      expect(pageResponse.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(pageResponse.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+      expect(pageResponse.headers.get("x-frame-options")).toBe("DENY");
+      expect(pageResponse.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(await pageResponse.text()).toContain('<div id="root"></div>');
     } else {
       expect(pageResponse.status).toBe(404);
     }
     expect(apiResponse.status).toBe(401);
+
+    const h5Response = await fetch(`${baseUrl}/m/pay/CP-H5-CSP?orgId=default-org`);
+    expect(h5Response.status).toBe(200);
+    expect(h5Response.headers.get("x-content-type-options")).toBe("nosniff");
+    const h5Csp = h5Response.headers.get("content-security-policy") ?? "";
+    const nonceMatch = /script-src 'nonce-([^']+)'/.exec(h5Csp);
+    expect(nonceMatch).not.toBeNull();
+    const h5Html = await h5Response.text();
+    expect(h5Html).toContain(`<script nonce="${nonceMatch![1]}">`);
   });
 
   it.skipIf(!existsSync(join(rootDir, "apps/web/dist/index.html")))(
@@ -1230,6 +1243,16 @@ describe("OCPP 1.6J end-to-end flows", () => {
         body: JSON.stringify({ orgId: "default-org", chargePointId: cpSiteA }),
       });
       expect(tenantRemoteStart.status).toBe(403);
+
+      const tenantLegacyRemoteStart = await fetch(
+        `${baseUrl}/api/chargers/default-org/${cpSiteA}/command`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: tenantCookie },
+          body: JSON.stringify({ action: "RemoteStartTransaction", payload: { connectorId: 1, idTag: "TEST" } }),
+        }
+      );
+      expect(tenantLegacyRemoteStart.status).toBe(403);
 
       // Reject orgId="all" on single-charger endpoints (400)
       const allParamsRes = await fetch(

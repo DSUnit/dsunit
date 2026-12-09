@@ -1,5 +1,5 @@
 {
-  "nextTransactionId": 1047,
+  "nextTransactionId": 1050,
   "chargers": [
     {
       "id": "eb42986f-15d7-47e9-8186-a3d2c59a05d1",
@@ -293,14 +293,14 @@
       "chargePointId": "CP-TEST-01",
       "name": "CP-TEST-01",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.710Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.159Z",
       "connectors": {
         "1": {
           "connectorId": 1,
-          "status": "Faulted",
-          "errorCode": "HighTemperature",
-          "updatedAt": "2026-12-09T20:41:08.561Z"
+          "status": "Available",
+          "errorCode": "NoError",
+          "updatedAt": "2026-12-09T20:58:53.069Z"
         }
       },
       "chaosConfig": {
@@ -311,7 +311,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.715Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.168Z"
     },
     {
       "id": "42624d1b-feef-4d44-94a1-e7bb276fc45b",
@@ -319,14 +319,14 @@
       "chargePointId": "CP-TEST-02",
       "name": "CP-TEST-02",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.784Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.311Z",
       "connectors": {
         "1": {
           "connectorId": 1,
-          "status": "Available",
+          "status": "Charging",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.796Z"
+          "updatedAt": "2026-12-09T20:58:59.979Z"
         }
       },
       "chaosConfig": {
@@ -337,7 +337,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.792Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.312Z"
     },
     {
       "id": "8459d89b-feee-4aaa-9df6-01bf94d1a4b8",
@@ -345,14 +345,14 @@
       "chargePointId": "CP-TEST-03",
       "name": "CP-TEST-03",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.722Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.453Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.725Z"
+          "updatedAt": "2026-12-09T20:57:12.457Z"
         }
       },
       "chaosConfig": {
@@ -363,7 +363,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.724Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.455Z"
     },
     {
       "id": "194cbce5-8f90-4991-9ad0-598a37e87927",
@@ -371,14 +371,14 @@
       "chargePointId": "CP-TEST-04",
       "name": "CP-TEST-04",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.789Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.596Z",
       "connectors": {
         "1": {
           "connectorId": 1,
-          "status": "Available",
+          "status": "Charging",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.806Z"
+          "updatedAt": "2026-12-09T20:59:03.214Z"
         }
       },
       "chaosConfig": {
@@ -389,7 +389,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.800Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.598Z"
     },
     {
       "id": "18eccf92-1890-4f57-bfa3-daf74538a796",
@@ -397,14 +397,14 @@
       "chargePointId": "CP-TEST-05",
       "name": "CP-TEST-05",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.783Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.793Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.795Z"
+          "updatedAt": "2026-12-09T20:57:12.798Z"
         }
       },
       "chaosConfig": {
@@ -415,7 +415,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.791Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.796Z"
     },
     {
       "id": "7c5e643f-c04e-4965-9c70-052e08454c00",
@@ -423,14 +423,14 @@
       "chargePointId": "CP-TEST-06",
       "name": "CP-TEST-06",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.782Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:12.905Z",
       "connectors": {
         "1": {
           "connectorId": 1,
-          "status": "Unavailable",
+          "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:41:35.287Z"
+          "updatedAt": "2026-12-09T20:57:12.908Z"
         }
       },
       "chaosConfig": {
@@ -441,7 +441,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.800Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:12.907Z"
     },
     {
       "id": "7da033bd-8353-4752-b57e-bbecf054a2a6",
@@ -449,14 +449,14 @@
       "chargePointId": "CP-TEST-07",
       "name": "CP-TEST-07",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.781Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:13.048Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.793Z"
+          "updatedAt": "2026-12-09T20:57:13.052Z"
         }
       },
       "chaosConfig": {
@@ -467,7 +467,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.790Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:13.051Z"
     },
     {
       "id": "9f93fbbe-5a54-41c6-8de6-7495b221e5d5",
@@ -475,14 +475,14 @@
       "chargePointId": "CP-TEST-08",
       "name": "CP-TEST-08",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.780Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:13.207Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.804Z"
+          "updatedAt": "2026-12-09T20:58:06.596Z"
         }
       },
       "chaosConfig": {
@@ -493,7 +493,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.799Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:13.209Z"
     },
     {
       "id": "fd46b92b-e41f-46c2-b771-d6305cc4f248",
@@ -501,14 +501,14 @@
       "chargePointId": "CP-TEST-09",
       "name": "CP-TEST-09",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.778Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:13.365Z",
       "connectors": {
         "1": {
           "connectorId": 1,
           "status": "Available",
           "errorCode": "NoError",
-          "updatedAt": "2026-12-09T20:38:43.808Z"
+          "updatedAt": "2026-12-09T20:57:13.368Z"
         }
       },
       "chaosConfig": {
@@ -519,7 +519,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.798Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:13.366Z"
     },
     {
       "id": "67f8e07e-7e33-4244-a9f6-35046b221d08",
@@ -527,14 +527,14 @@
       "chargePointId": "CP-TEST-10",
       "name": "CP-TEST-10",
       "authMode": "whitelist",
-      "online": false,
-      "connectedAt": "2026-12-09T20:38:43.777Z",
+      "online": true,
+      "connectedAt": "2026-12-09T20:57:13.494Z",
       "connectors": {
         "1": {
           "connectorId": 1,
-          "status": "Faulted",
-          "errorCode": "HighTemperature",
-          "updatedAt": "2026-12-09T20:41:05.074Z"
+          "status": "Available",
+          "errorCode": "NoError",
+          "updatedAt": "2026-12-09T20:57:13.500Z"
         }
       },
       "chaosConfig": {
@@ -545,7 +545,7 @@
       "vendor": "DongshanYouneng",
       "model": "DS-AC7K-3C",
       "firmwareVersion": "1.6J-MZ-FLEET",
-      "lastHeartbeatAt": "2026-12-09T20:38:43.797Z"
+      "lastHeartbeatAt": "2026-12-09T20:57:13.498Z"
     }
   ],
   "idTags": [
@@ -600,8 +600,8 @@
       "label": "员工-EF01",
       "active": true,
       "billingMode": "prepaid",
-      "balanceFen": 50000,
-      "activeTxId": 1047,
+      "balanceFen": 39221,
+      "activeTxId": null,
       "createdAt": "2026-12-09T20:26:58.759Z"
     }
   ],
@@ -627,6 +627,18 @@
       "operator": "admin",
       "remark": "后台充值/发放补贴",
       "createdAt": "2026-12-09T20:27:26.555Z"
+    },
+    {
+      "id": "ldg-48ef9012-1b42-4960-b103-49a9b0a57175",
+      "organizationId": "123",
+      "tagId": "DEADBEEF01",
+      "type": "CONSUME",
+      "deltaFen": -10779,
+      "balanceAfterFen": 39221,
+      "refTxId": 1047,
+      "operator": "system_billing",
+      "remark": "充电会话 #1047 扣减 (FORCE_CLOSED_BY_OPS)",
+      "createdAt": "2026-12-09T20:58:06.591Z"
     }
   ],
   "sessions": [
@@ -1403,1462 +1415,62 @@
       "lastMeterWh": 221319,
       "startedAt": "2026-12-09T20:27:33.578Z",
       "currentPowerW": 7040,
-      "estimatedCost": 107.79
+      "estimatedCost": 107.79,
+      "meterStopWh": 221319,
+      "stoppedAt": "2026-12-09T20:58:06.588Z",
+      "stopReason": "FORCE_CLOSED_BY_OPS",
+      "stopReasonLabel": "强制停止"
+    },
+    {
+      "id": "5e08b428-d68e-4829-9408-b7431d8bda44",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "transactionId": 1048,
+      "connectorId": 1,
+      "idTag": "DSUNIT-ADMIN-TEST",
+      "triggerSource": "cpo_ui",
+      "externalRefId": "admin-test-1796849921153",
+      "meterStartWh": 11469,
+      "lastMeterWh": 17469,
+      "startedAt": "2026-12-09T20:58:41.158Z",
+      "currentPowerW": 0,
+      "estimatedCost": 3.1,
+      "stopReason": "Remote",
+      "stopReasonLabel": "远程主动停止",
+      "meterStopWh": 17469,
+      "stoppedAt": "2026-12-09T20:58:49.440Z"
+    },
+    {
+      "id": "08c6123f-9d2f-4a62-aa05-d0c8e24e645b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "transactionId": 1049,
+      "connectorId": 1,
+      "idTag": "DSUNIT-ADMIN-TEST",
+      "triggerSource": "cpo_ui",
+      "externalRefId": "admin-test-1796849939974",
+      "meterStartWh": 14684,
+      "lastMeterWh": 16184,
+      "startedAt": "2026-12-09T20:58:59.976Z",
+      "currentPowerW": 7040,
+      "estimatedCost": 0.78
+    },
+    {
+      "id": "62adbf59-268d-45e4-a74d-71c43185cff5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "transactionId": 1050,
+      "connectorId": 1,
+      "idTag": "DSUNIT-ADMIN-TEST",
+      "triggerSource": "cpo_ui",
+      "externalRefId": "admin-test-1796849943212",
+      "meterStartWh": 14076,
+      "lastMeterWh": 14076,
+      "startedAt": "2026-12-09T20:59:03.214Z"
     }
   ],
   "workOrders": [],
   "traces": [
-    {
-      "id": "0c84ebcc-799b-410e-965d-bb72be1c75e6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "fe69086a-fca7-4dd9-bfc4-29b229de54d7",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1023,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:17.574Z",
-            "sampledValue": [
-              {
-                "value": "60163",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:17.581Z"
-    },
-    {
-      "id": "8d22f7d5-1910-464f-ab8a-3eb9a751be04",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "fe69086a-fca7-4dd9-bfc4-29b229de54d7",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:17.581Z"
-    },
-    {
-      "id": "e9d35282-110f-4f78-a290-b056242ccdc7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "22de30da-3562-4612-826f-b2c8a266584b",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1016,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "138650",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.577Z"
-    },
-    {
-      "id": "d0beaf7d-9905-4c95-af90-c949cd8abc99",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "22de30da-3562-4612-826f-b2c8a266584b",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.577Z"
-    },
-    {
-      "id": "5a49bee2-ff8e-475f-9ebb-7362ad91225e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "33bf4226-f2b3-4dec-bc64-dbff635cef99",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1018,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "95442",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.578Z"
-    },
-    {
-      "id": "3adda7a1-3a36-4898-ac94-e24eb2a2e876",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "33bf4226-f2b3-4dec-bc64-dbff635cef99",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.578Z"
-    },
-    {
-      "id": "21e7e412-b238-45c0-808d-544ef000481c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "5a712fc8-7214-4dba-810d-087f635c9797",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1019,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "47312",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.581Z"
-    },
-    {
-      "id": "878a82c7-6df3-4533-94c2-602a34ebdfdf",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "5a712fc8-7214-4dba-810d-087f635c9797",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.581Z"
-    },
-    {
-      "id": "d2f92ff4-9a1a-4d2b-9cab-756d1cb95fc6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "7ffc23a0-a227-4a43-b330-5aa7ed244514",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1021,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "157061",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.581Z"
-    },
-    {
-      "id": "eee61256-5e0a-4cde-9b33-2bf1f5af8fd9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "7ffc23a0-a227-4a43-b330-5aa7ed244514",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.582Z"
-    },
-    {
-      "id": "989a0715-0931-483d-ab2c-2979c9bb716d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "abd0487f-826a-4bac-8dc0-c87779e91d3c",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1022,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "139368",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.582Z"
-    },
-    {
-      "id": "61105276-8fd3-4425-9652-62f4356c9703",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "abd0487f-826a-4bac-8dc0-c87779e91d3c",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.582Z"
-    },
-    {
-      "id": "8a3fdab4-cebe-400e-bb6c-8f5da60c28d1",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "0f622e30-3959-4ef6-94ea-c64169fd7939",
-      "action": "MeterValues",
-      "payload": {
-        "connectorId": 1,
-        "transactionId": 1023,
-        "meterValue": [
-          {
-            "timestamp": "2026-12-05T22:39:19.576Z",
-            "sampledValue": [
-              {
-                "value": "61663",
-                "measurand": "Energy.Active.Import.Register",
-                "unit": "Wh"
-              },
-              {
-                "value": "7000",
-                "measurand": "Power.Active.Import",
-                "unit": "W"
-              }
-            ]
-          }
-        ]
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.583Z"
-    },
-    {
-      "id": "efb631a7-8092-4775-8009-416b231da20d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "0f622e30-3959-4ef6-94ea-c64169fd7939",
-      "action": "MeterValues",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:19.583Z"
-    },
-    {
-      "id": "7dce8962-ae23-4f87-9643-ccd778e2e438",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "4d3ff4ba-af30-4a9d-b848-6cce9568566c",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1021,
-        "meterStop": 157061,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.035Z"
-    },
-    {
-      "id": "95698277-5f4a-4c9b-aee3-5db6f1be61f8",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "a63d9e1c-20e4-4be3-98c9-c766febe4aaa",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.036Z"
-    },
-    {
-      "id": "4886166b-8973-4317-b74e-709977774731",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "a63d9e1c-20e4-4be3-98c9-c766febe4aaa",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.037Z"
-    },
-    {
-      "id": "e12c13c6-9fec-41ea-8507-272864928f6e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "4d3ff4ba-af30-4a9d-b848-6cce9568566c",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.037Z"
-    },
-    {
-      "id": "f5c64a5b-c83e-44cf-b13c-a822e903bc10",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "6c4e6f4b-e024-43a2-bd25-a786a3fd8148",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1022,
-        "meterStop": 139368,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.037Z"
-    },
-    {
-      "id": "f2c917af-e112-45ac-a01c-8bb4ea387487",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "135b9479-acdb-4a46-b35c-1121e392aa9a",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.038Z"
-    },
-    {
-      "id": "07ee185b-c00e-4b60-aa0c-cc5eef9a9c51",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "135b9479-acdb-4a46-b35c-1121e392aa9a",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.038Z"
-    },
-    {
-      "id": "ce67b93c-30f7-4393-a9f1-78f81e48220a",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "6c4e6f4b-e024-43a2-bd25-a786a3fd8148",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.038Z"
-    },
-    {
-      "id": "920267f2-2c7a-4890-9fc1-7a27ef24ccb6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "5a7da43a-9450-442c-8ab5-aa76e8ccf1b9",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1018,
-        "meterStop": 95442,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.038Z"
-    },
-    {
-      "id": "4707ee2c-a42b-40df-a8d3-0d84d895f088",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "74770728-6b16-450c-aa01-047db48652fb",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.039Z"
-    },
-    {
-      "id": "4adc189a-d866-4675-98fc-134e3cdc753d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "74770728-6b16-450c-aa01-047db48652fb",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.039Z"
-    },
-    {
-      "id": "5f0c4466-ccf6-46f8-b5da-9f9271d5295c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "5a7da43a-9450-442c-8ab5-aa76e8ccf1b9",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.039Z"
-    },
-    {
-      "id": "6e89da9c-5b71-4c33-a470-bef3f545bd85",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "080e70b8-c1e0-4867-83ad-5d4f9ede0c4a",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1023,
-        "meterStop": 61663,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.039Z"
-    },
-    {
-      "id": "770078d5-8321-43c4-815c-5489e487c906",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "d4fe84c4-fddd-4d2b-b835-00f30947d010",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.040Z"
-    },
-    {
-      "id": "2d7db7c6-aa46-40ff-9b80-8015a285d7b9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "d4fe84c4-fddd-4d2b-b835-00f30947d010",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.040Z"
-    },
-    {
-      "id": "32c2387d-30b5-422c-a80c-57dd7a98f00f",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-05",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "080e70b8-c1e0-4867-83ad-5d4f9ede0c4a",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.040Z"
-    },
-    {
-      "id": "ec7c30f9-7e23-40ac-a2a3-0bdd6da41211",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "eab6c85d-e8dc-4d03-83d2-907f6c5a68ab",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1016,
-        "meterStop": 138650,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.041Z"
-    },
-    {
-      "id": "5325f9fb-31d1-45b5-af58-d91c32b105c9",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "69a86ce2-82c5-4925-93e5-484149e883af",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.041Z"
-    },
-    {
-      "id": "410b42a2-c738-46fa-b799-c490ed2befdc",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "69a86ce2-82c5-4925-93e5-484149e883af",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.041Z"
-    },
-    {
-      "id": "1352a31b-719d-4e89-9bd7-29ea2702af45",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "eab6c85d-e8dc-4d03-83d2-907f6c5a68ab",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.042Z"
-    },
-    {
-      "id": "fb5841a7-e924-42df-8897-436874102799",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "14cba6ba-818e-47b8-9b3d-2b4dd1d442c3",
-      "action": "StopTransaction",
-      "payload": {
-        "transactionId": 1019,
-        "meterStop": 47312,
-        "timestamp": "2026-12-05T22:39:21.035Z",
-        "reason": "Local"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.042Z"
-    },
-    {
-      "id": "d13ac2f8-25e7-470e-a070-de8099b4aae3",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "43692060-67ad-481d-ba12-04eda4afd626",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Available",
-        "timestamp": "2026-12-05T22:39:21.035Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.042Z"
-    },
-    {
-      "id": "be49c9f3-a256-46f2-9f01-16d23d2f2825",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "43692060-67ad-481d-ba12-04eda4afd626",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.042Z"
-    },
-    {
-      "id": "2de40fba-edec-4e94-974f-da8718f15d57",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "14cba6ba-818e-47b8-9b3d-2b4dd1d442c3",
-      "action": "StopTransaction",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:21.042Z"
-    },
-    {
-      "id": "98ad15de-2b64-4197-b804-2970e39c42e0",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "23f827cb-7d7c-4b92-875a-fcd434547430",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "A1B21855"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.094Z"
-    },
-    {
-      "id": "10a0f224-1bd5-4b04-9a1c-84af3a59cf19",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "23f827cb-7d7c-4b92-875a-fcd434547430",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Invalid"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.095Z"
-    },
-    {
-      "id": "aaf38457-2bbf-4d2a-9dc3-1f1c2e486673",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "37d667cb-2522-40fe-9fc7-9363aedae63f",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "A1B25355"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.095Z"
-    },
-    {
-      "id": "5d2f2f0f-99d2-4d42-86ec-b4e18da0ce10",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-10",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "37d667cb-2522-40fe-9fc7-9363aedae63f",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Invalid"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.096Z"
-    },
-    {
-      "id": "c76ce187-5f3d-487c-91af-cd9865d049fb",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "1959a3d4-ff16-43b9-aad6-a55b1ce11c74",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.096Z"
-    },
-    {
-      "id": "de91c2f5-f671-44cd-a325-f345b132a5d6",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "5ba503f4-5976-49e0-9a5e-8c2fde9fc310",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.094Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.097Z"
-    },
-    {
-      "id": "46d85fc1-cded-4ca6-bff1-a008688be68c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "d2b6e531-04ab-4b17-be36-fb7c05361cc6",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 95442,
-        "timestamp": "2026-12-05T22:39:25.094Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.097Z"
-    },
-    {
-      "id": "73af69be-2a0b-414c-b47b-f97fe8d7160c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "139099ff-f346-4706-bcbd-ded7cf4d0206",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.097Z"
-    },
-    {
-      "id": "7d8f2e3f-2e70-4c82-8043-4f23cc8cac16",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "2bba32be-6647-4366-a641-f1e0fdbb2b37",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.097Z"
-    },
-    {
-      "id": "9205f390-af64-4d27-8bc7-8679146c7346",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "c13752a3-1e27-45b0-bac0-070d1933227f",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 95442,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.097Z"
-    },
-    {
-      "id": "dd462622-1a6b-4dc7-b8df-d442714e41da",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "5ba503f4-5976-49e0-9a5e-8c2fde9fc310",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.098Z"
-    },
-    {
-      "id": "31355ea0-d502-4ecc-9421-449b423a9241",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "2bba32be-6647-4366-a641-f1e0fdbb2b37",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.098Z"
-    },
-    {
-      "id": "970a1b4d-729e-4a55-89ef-f9a801ae3645",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "1959a3d4-ff16-43b9-aad6-a55b1ce11c74",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.099Z"
-    },
-    {
-      "id": "ee3d7bdb-3939-406c-a79b-d08d63975143",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "139099ff-f346-4706-bcbd-ded7cf4d0206",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.099Z"
-    },
-    {
-      "id": "af1e0f5b-7877-48fc-8ed0-a8fa9051df88",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "d2b6e531-04ab-4b17-be36-fb7c05361cc6",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1024,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.099Z"
-    },
-    {
-      "id": "e2829e3c-8554-45e0-a832-d772e59ee96c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-04",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "c13752a3-1e27-45b0-bac0-070d1933227f",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1025,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.099Z"
-    },
-    {
-      "id": "b92135f9-5092-48b6-874f-3513adae8f3f",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "d253c455-7767-472f-bfce-2b706a43ddc8",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.100Z"
-    },
-    {
-      "id": "a776a076-a148-4af3-a281-ee8749d488b7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "7930148f-0004-4457-9b4d-0c8bfd1c12a6",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.094Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.100Z"
-    },
-    {
-      "id": "94d15099-0644-41f9-8d7a-59075cc98f72",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "a0d0eca2-9838-4605-a0dd-01f45f623a2f",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 138650,
-        "timestamp": "2026-12-05T22:39:25.094Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.100Z"
-    },
-    {
-      "id": "fbdbed04-2782-41e0-b197-c58ec6aa986f",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "44dc478f-717b-42af-9e3d-543ad1c2d2ae",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.100Z"
-    },
-    {
-      "id": "d9bc52f1-6f2f-4e44-b78b-1a8d3a6cead7",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "3462b09a-bf28-42fc-8383-7f673e30e7d0",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.100Z"
-    },
-    {
-      "id": "d41af8d6-6999-4999-b02b-2a3e304fa91e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "a523c3e3-fccb-40aa-bdf0-12685541d528",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 138650,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.101Z"
-    },
-    {
-      "id": "772d42c8-c1e4-4005-a7a2-5b7b79f1b653",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "7930148f-0004-4457-9b4d-0c8bfd1c12a6",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.101Z"
-    },
-    {
-      "id": "6ae0d797-d329-4f21-bb3c-871b4947c6a3",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "3462b09a-bf28-42fc-8383-7f673e30e7d0",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.101Z"
-    },
-    {
-      "id": "bcad97c7-d53a-4f08-897a-36234fa47068",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "d253c455-7767-472f-bfce-2b706a43ddc8",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.102Z"
-    },
-    {
-      "id": "bcdc3c94-970c-46b9-a89b-fdc2728fd2ba",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "44dc478f-717b-42af-9e3d-543ad1c2d2ae",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.102Z"
-    },
-    {
-      "id": "692c4d83-63a5-42a5-a568-6599139e920d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "a0d0eca2-9838-4605-a0dd-01f45f623a2f",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1026,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.102Z"
-    },
-    {
-      "id": "9309c3a8-87c0-4e17-b500-cc0a2920d159",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-09",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "a523c3e3-fccb-40aa-bdf0-12685541d528",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1027,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.103Z"
-    },
-    {
-      "id": "6dae2bc9-0d86-4ce3-91c6-d4cb0bf14626",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "3598efc2-1ce2-4230-bf28-c8408b82660a",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.103Z"
-    },
-    {
-      "id": "93dcd0ab-39a8-4c6e-bd78-c8241f895e3d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "ac769874-2a36-4123-a29f-b76b38f20a31",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.103Z"
-    },
-    {
-      "id": "92449e55-09b4-4471-9ab1-60a5d130f67d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "cea7e06c-f3a4-4ba1-b257-9ad8ba600f77",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 157061,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.103Z"
-    },
-    {
-      "id": "dac537a0-a95b-4fd6-b64e-bd5ee24aadd0",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "ac769874-2a36-4123-a29f-b76b38f20a31",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.104Z"
-    },
-    {
-      "id": "3538ef77-55dc-4475-ab62-8de16d1af535",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "3598efc2-1ce2-4230-bf28-c8408b82660a",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.104Z"
-    },
-    {
-      "id": "d3127c86-7a73-413d-b7b0-481f642f353d",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-01",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "cea7e06c-f3a4-4ba1-b257-9ad8ba600f77",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1028,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.104Z"
-    },
-    {
-      "id": "84851d34-a77d-493d-acf8-9d96e6f43e4c",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "516631e7-a8e8-4ccb-aa53-22dcdccf14a8",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.104Z"
-    },
-    {
-      "id": "13094c43-8ca8-48b9-8d3a-a62b685bff4f",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "ea9d151e-e1a6-4686-a7e3-6f693f4a3e5f",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.105Z"
-    },
-    {
-      "id": "eb2a4e94-7bf2-4170-8e5b-49da704f3772",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "765225ea-b5c9-4033-a9c9-90cd44bee0e6",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 139368,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.105Z"
-    },
-    {
-      "id": "63b04607-0412-44fe-8a1c-0f2ecb6aa7e2",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "ea9d151e-e1a6-4686-a7e3-6f693f4a3e5f",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.105Z"
-    },
-    {
-      "id": "669b8a28-d72e-4aea-be87-b5de33e5f52f",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "516631e7-a8e8-4ccb-aa53-22dcdccf14a8",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.105Z"
-    },
-    {
-      "id": "c0b8d4ef-34a4-4b3c-9c3c-810b5f33d793",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-02",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "765225ea-b5c9-4033-a9c9-90cd44bee0e6",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1029,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.105Z"
-    },
-    {
-      "id": "08dfc7fe-4480-4bbc-9b1f-a9f442ede08e",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "6c1c5045-5f0e-424f-b026-86e00ecbc595",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.106Z"
-    },
-    {
-      "id": "06d9dabc-1974-4812-b6e5-901ae10b47c8",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "87c185b8-6804-4955-92e0-a48d86fe34ba",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.106Z"
-    },
-    {
-      "id": "dbd65ec2-5ad8-41cd-8d50-7e043b4a0678",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "e5dc925d-2506-4187-8532-484fba381e91",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 106241,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.106Z"
-    },
-    {
-      "id": "81d62621-58d1-4cd7-b469-5eab28c740bc",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "87c185b8-6804-4955-92e0-a48d86fe34ba",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.106Z"
-    },
-    {
-      "id": "3c74c34c-e000-4ff9-9886-d04121d27a5a",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "6c1c5045-5f0e-424f-b026-86e00ecbc595",
-      "action": "Authorize",
-      "payload": {
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.107Z"
-    },
-    {
-      "id": "3884d076-9527-4df9-9249-f6471b153496",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-08",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "e5dc925d-2506-4187-8532-484fba381e91",
-      "action": "StartTransaction",
-      "payload": {
-        "transactionId": 1030,
-        "idTagInfo": {
-          "status": "Accepted"
-        }
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.107Z"
-    },
-    {
-      "id": "aa6c503d-0b42-4018-9263-c55997d1ad65",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "6ba7087d-6b36-42ee-ac02-6db91bf57ff1",
-      "action": "Authorize",
-      "payload": {
-        "idTag": "DEADBEEF01"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.107Z"
-    },
-    {
-      "id": "2ba7768f-2707-4415-853b-d9416b5b8033",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "74b97ff3-fccf-40d5-a03a-04d3d1dd04ec",
-      "action": "StatusNotification",
-      "payload": {
-        "connectorId": 1,
-        "errorCode": "NoError",
-        "status": "Charging",
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.107Z"
-    },
-    {
-      "id": "51b57e60-3dae-4823-82f2-15f434b7a369",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "inbound",
-      "messageType": "CALL",
-      "messageId": "33c35f5d-8165-4e34-bfef-17da5646cf41",
-      "action": "StartTransaction",
-      "payload": {
-        "connectorId": 1,
-        "idTag": "DEADBEEF01",
-        "meterStart": 123278,
-        "timestamp": "2026-12-05T22:39:25.095Z"
-      },
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.107Z"
-    },
-    {
-      "id": "c5fab2f0-afa4-4af1-b095-5aa9c06d3449",
-      "organizationId": "default-org",
-      "chargePointId": "MEIZHOU-AC-03",
-      "direction": "outbound",
-      "messageType": "CALLRESULT",
-      "messageId": "74b97ff3-fccf-40d5-a03a-04d3d1dd04ec",
-      "action": "StatusNotification",
-      "payload": {},
-      "validationIssues": [],
-      "timestamp": "2026-12-05T22:39:25.108Z"
-    },
     {
       "id": "ff0bf0cc-2472-414b-813b-2a3d88b5dcb0",
       "organizationId": "default-org",
@@ -39991,6 +38603,1408 @@
       "payload": {},
       "validationIssues": [],
       "timestamp": "2026-12-09T20:41:35.288Z"
+    },
+    {
+      "id": "6973a40b-322d-47cb-92fb-74f86ea957b1",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "a78ba32c-4fa3-42d0-8a80-3fabe049d647",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.167Z"
+    },
+    {
+      "id": "ac003a9e-c832-4f5b-a259-5f10b8173b3b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "a78ba32c-4fa3-42d0-8a80-3fabe049d647",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.168Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.169Z"
+    },
+    {
+      "id": "a2a95168-f161-4bf9-a1ad-20d6f7bba4aa",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "856e86c4-674b-4498-9716-6236a656d029",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.170Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.172Z"
+    },
+    {
+      "id": "408df3c2-a89f-4a3a-884c-9c068bec71fb",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "856e86c4-674b-4498-9716-6236a656d029",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.173Z"
+    },
+    {
+      "id": "58a64098-3b40-4364-b221-10b3643ff33e",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "764f7e7b-0fc2-40bd-8dcf-3a69f1c843e0",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.312Z"
+    },
+    {
+      "id": "1a2acf68-a71c-4b70-8998-1ee84a667d6b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "764f7e7b-0fc2-40bd-8dcf-3a69f1c843e0",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.312Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.313Z"
+    },
+    {
+      "id": "9405a5e9-eed8-43e6-9a97-935cc47716be",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "385effa9-23d6-4b84-91ef-0fe142e888be",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.313Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.313Z"
+    },
+    {
+      "id": "6ea1d8ad-5034-4c3a-985d-e88f5ee16155",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "385effa9-23d6-4b84-91ef-0fe142e888be",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.314Z"
+    },
+    {
+      "id": "67eacd48-a734-4938-935a-7bb5f9f6ec39",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-03",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "c6820537-a8fc-4616-b47a-b3afcafc960c",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.454Z"
+    },
+    {
+      "id": "a48a6154-a9d1-4bde-a745-8380dcef28c2",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-03",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "c6820537-a8fc-4616-b47a-b3afcafc960c",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.455Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.456Z"
+    },
+    {
+      "id": "996dc1d3-7cff-40d5-9ca2-798395e1c063",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-03",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "50a4f178-06ab-4721-9fae-eba21159e2fa",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.456Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.456Z"
+    },
+    {
+      "id": "46d1ae9b-f444-4b56-b0ae-4f8b4a15a885",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-03",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "50a4f178-06ab-4721-9fae-eba21159e2fa",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.457Z"
+    },
+    {
+      "id": "82433dec-ce25-4c59-9258-57990ce970eb",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "8e9a1d40-a943-42fa-8ea4-0f51019159a1",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.597Z"
+    },
+    {
+      "id": "e332017a-e0b6-439a-bbcc-cf22cbdc7392",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "8e9a1d40-a943-42fa-8ea4-0f51019159a1",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.598Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.598Z"
+    },
+    {
+      "id": "be64410d-93ae-4540-893e-dec5b001ff92",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "f3ebff7c-6a8a-481f-98d3-7337977162e2",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.598Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.599Z"
+    },
+    {
+      "id": "273660d1-4f79-47e1-bd76-6027d3a13285",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "f3ebff7c-6a8a-481f-98d3-7337977162e2",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.600Z"
+    },
+    {
+      "id": "13ad41a7-692f-4ea6-bf77-56def410557b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-05",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "606aed79-482e-4888-80b8-94ca27ef89b6",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.796Z"
+    },
+    {
+      "id": "33fc904e-7e92-43cc-adc0-c20686d31a81",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-05",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "606aed79-482e-4888-80b8-94ca27ef89b6",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.796Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.797Z"
+    },
+    {
+      "id": "dd210ff0-5542-44c0-b862-ec3ad7e4fdf1",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-05",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e3129ec2-10e8-40c2-bc15-2eb3e1caecd2",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.797Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.798Z"
+    },
+    {
+      "id": "68e306b0-43c3-4d11-8725-b1503e56cf01",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-05",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e3129ec2-10e8-40c2-bc15-2eb3e1caecd2",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.799Z"
+    },
+    {
+      "id": "1445f62d-5cd0-4e1b-8e3e-8cb8806c5665",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-06",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "2b265c84-c582-42c1-bae0-1f45e1673fa5",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.906Z"
+    },
+    {
+      "id": "8999f6f6-d30a-45f6-bafb-10d256674c91",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-06",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "2b265c84-c582-42c1-bae0-1f45e1673fa5",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:12.907Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.907Z"
+    },
+    {
+      "id": "f802871d-3330-4330-bd79-35394ce59fd0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-06",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "1cbbcb79-45b2-4b40-9d0d-d831ff2f72e7",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:12.907Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.908Z"
+    },
+    {
+      "id": "7ba90cee-ca28-4b9d-b82e-c092b5ee0680",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-06",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "1cbbcb79-45b2-4b40-9d0d-d831ff2f72e7",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:12.908Z"
+    },
+    {
+      "id": "760a17fb-6eda-4b93-aa3f-3b61d869ff33",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-07",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ded3b145-2e14-405e-81ed-f76b042fdaa8",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.050Z"
+    },
+    {
+      "id": "df82429f-b108-4f1f-9d52-3049d5358f47",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-07",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ded3b145-2e14-405e-81ed-f76b042fdaa8",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:13.051Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.051Z"
+    },
+    {
+      "id": "080ffc30-5ea9-4025-86bf-deb1845f8c8c",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-07",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "0eedc8cd-9735-455f-a438-06c68e4b12fb",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:13.051Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.052Z"
+    },
+    {
+      "id": "0bb9febe-fc33-4766-a526-9afb62b13599",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-07",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "0eedc8cd-9735-455f-a438-06c68e4b12fb",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.053Z"
+    },
+    {
+      "id": "b2f33f06-b565-4563-b1f2-78afd90e25f4",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "59d3343f-a1ec-41d1-9d40-0df2a2288ccd",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.209Z"
+    },
+    {
+      "id": "510b79ec-c9ba-49e2-83cd-85952ed56b2f",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "59d3343f-a1ec-41d1-9d40-0df2a2288ccd",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:13.209Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.210Z"
+    },
+    {
+      "id": "08fb87c0-fb3f-440a-8154-e972ed5db472",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ba4d4955-9f92-4bec-8fbc-6f547e0c34d8",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:13.210Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.212Z"
+    },
+    {
+      "id": "5552c88d-8d66-4c72-a8e6-23f704f441e0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ba4d4955-9f92-4bec-8fbc-6f547e0c34d8",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.213Z"
+    },
+    {
+      "id": "3d6003da-4832-40c5-9807-f1ac200fc8c8",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-09",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "ede2ac69-72b2-481a-8be4-fd2e9ff6af42",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.366Z"
+    },
+    {
+      "id": "cda62848-0744-4fb4-8398-cc55d0d43bc4",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-09",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ede2ac69-72b2-481a-8be4-fd2e9ff6af42",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:13.366Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.367Z"
+    },
+    {
+      "id": "aa6f11d0-c199-4080-9cdc-fc7334da42e6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-09",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "d5319d5c-5bdb-4dc1-a397-3d1a120a1e00",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:13.367Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.367Z"
+    },
+    {
+      "id": "29ac8864-6e96-472f-9b5d-1eab41d387a9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-09",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "d5319d5c-5bdb-4dc1-a397-3d1a120a1e00",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.368Z"
+    },
+    {
+      "id": "cfcb8f57-d41d-4386-867f-667f6e5d924a",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-10",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "c731d232-36cc-4948-b59e-908d2e9fad59",
+      "action": "BootNotification",
+      "payload": {
+        "chargePointVendor": "DongshanYouneng",
+        "chargePointModel": "DS-AC7K-3C",
+        "firmwareVersion": "1.6J-MZ-FLEET"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.498Z"
+    },
+    {
+      "id": "c2178f6b-35e3-44b6-87dc-21af156260ef",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-10",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "c731d232-36cc-4948-b59e-908d2e9fad59",
+      "action": "BootNotification",
+      "payload": {
+        "status": "Accepted",
+        "currentTime": "2026-12-09T20:57:13.498Z",
+        "interval": 30
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.499Z"
+    },
+    {
+      "id": "41ff806d-743c-4dc3-9698-f16abafb2bf4",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-10",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "3a63ddcf-eae1-4280-a7d0-f806161fdd63",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:57:13.499Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.499Z"
+    },
+    {
+      "id": "827b48b4-9e4a-4eab-98b1-7bcc150654e4",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-10",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "3a63ddcf-eae1-4280-a7d0-f806161fdd63",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:57:13.500Z"
+    },
+    {
+      "id": "4cff9261-28a1-4a5d-946e-b4fecbc11e6f",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "67eb7b81-7cb5-4e00-873b-6f3cefefd4b7",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "transactionId": 1047
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.589Z"
+    },
+    {
+      "id": "cfc7bf9f-a5cf-456a-b726-d4efda025112",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "67eb7b81-7cb5-4e00-873b-6f3cefefd4b7",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.593Z"
+    },
+    {
+      "id": "2d7ce5a9-ebc8-4b94-9f33-2cc7850f1a05",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "78c7c54b-4af1-49b3-a583-cc2fd11a1170",
+      "action": "StopTransaction",
+      "payload": {
+        "transactionId": 1047,
+        "meterStop": 13578,
+        "timestamp": "2026-12-09T20:58:06.590Z",
+        "reason": "Remote"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.595Z"
+    },
+    {
+      "id": "4b38843d-abdf-45fb-9416-29c366e5bdf5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b66af922-90a4-4956-8fdf-b3bf80ee12ce",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:58:06.590Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.596Z"
+    },
+    {
+      "id": "2822f9c2-580b-4967-acad-6f88d076e192",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "78c7c54b-4af1-49b3-a583-cc2fd11a1170",
+      "action": "StopTransaction",
+      "payload": {
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.604Z"
+    },
+    {
+      "id": "faa3efa1-d557-43c8-9565-452a678d6814",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-08",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b66af922-90a4-4956-8fdf-b3bf80ee12ce",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:06.605Z"
+    },
+    {
+      "id": "11544bab-de60-4daf-ac11-54d540f1c1f8",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "5f518f28-9bf1-424f-8b87-c4f3aa4d5928",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.156Z"
+    },
+    {
+      "id": "483bff9e-1d10-4f0c-8602-7cc8590ae306",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "5f518f28-9bf1-424f-8b87-c4f3aa4d5928",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.157Z"
+    },
+    {
+      "id": "80e6f3ff-63c0-4e76-a8ab-4090239999fb",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "cf7955c3-bc82-4ad5-8a78-148dec6b6101",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-09T20:58:41.157Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.158Z"
+    },
+    {
+      "id": "8ecd2009-dcbb-4238-8958-68ce06783f30",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "5d4ae5ef-f346-4b12-a924-2769db713280",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST",
+        "meterStart": 11469,
+        "timestamp": "2026-12-09T20:58:41.158Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.158Z"
+    },
+    {
+      "id": "b60a2aeb-6af0-41a8-b9f9-6918ff0ef983",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "cf7955c3-bc82-4ad5-8a78-148dec6b6101",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.162Z"
+    },
+    {
+      "id": "2b805be9-3fe6-45a8-ab3b-ef3d32b6f55f",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "5d4ae5ef-f346-4b12-a924-2769db713280",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1048,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:41.162Z"
+    },
+    {
+      "id": "13864b73-026e-4269-b117-914857414548",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "5928d5bc-5fe6-4466-bc68-b8e654d99b76",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1048,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-09T20:58:43.170Z",
+            "sampledValue": [
+              {
+                "value": "12969",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:43.171Z"
+    },
+    {
+      "id": "25e84699-d463-494e-b4f7-cf38fb226ec5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "5928d5bc-5fe6-4466-bc68-b8e654d99b76",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:43.172Z"
+    },
+    {
+      "id": "46db5165-19a0-4ba1-8ba1-245a8619bff0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "8942c916-89cc-4c91-8ca7-c6b45ae07492",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1048,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-09T20:58:45.171Z",
+            "sampledValue": [
+              {
+                "value": "14469",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:45.171Z"
+    },
+    {
+      "id": "335c88a0-6ae7-4fd8-8ebe-e1a7cfd706d6",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "8942c916-89cc-4c91-8ca7-c6b45ae07492",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:45.172Z"
+    },
+    {
+      "id": "fb28473e-43cc-49f1-a273-52fb038ee293",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "6e3adfbe-2dca-4afd-84fc-d42a38aaae99",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1048,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-09T20:58:47.172Z",
+            "sampledValue": [
+              {
+                "value": "15969",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:47.175Z"
+    },
+    {
+      "id": "9ed01fb1-76d4-4f7f-b273-00cd0b221260",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "6e3adfbe-2dca-4afd-84fc-d42a38aaae99",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:47.176Z"
+    },
+    {
+      "id": "112ce976-0e86-4cfa-bb0c-d3e4fc35b420",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b206f5bd-359f-4963-8559-93e9dafc4d68",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1048,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-09T20:58:49.176Z",
+            "sampledValue": [
+              {
+                "value": "17469",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.176Z"
+    },
+    {
+      "id": "c407ffd3-e2da-4883-b24b-481f2a2758bd",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b206f5bd-359f-4963-8559-93e9dafc4d68",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.178Z"
+    },
+    {
+      "id": "6476d6b4-098c-4b17-a91c-afd3cd56008a",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "6beb5436-79fb-4938-95a5-eb9d58437da7",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "transactionId": 1048
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.439Z"
+    },
+    {
+      "id": "fbb6a36a-b181-4964-9b82-236b0f2730e5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "6beb5436-79fb-4938-95a5-eb9d58437da7",
+      "action": "RemoteStopTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.447Z"
+    },
+    {
+      "id": "7b469688-e7b5-46c5-ac66-6c7526f8da9e",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "eaa9b452-c693-4114-810d-00ac7ceb9fbb",
+      "action": "StopTransaction",
+      "payload": {
+        "transactionId": 1048,
+        "meterStop": 17469,
+        "timestamp": "2026-12-09T20:58:49.440Z",
+        "reason": "Remote"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.448Z"
+    },
+    {
+      "id": "fb64e27e-6769-4bb7-8be2-bd66b4a1e6dd",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "e2d4a01b-f830-4eca-9493-6ef06fd38bad",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:58:49.443Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.455Z"
+    },
+    {
+      "id": "1f944f0a-186e-4a22-b6da-4f4ca90b3142",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e2d4a01b-f830-4eca-9493-6ef06fd38bad",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.456Z"
+    },
+    {
+      "id": "a15410be-6dd6-43a3-b164-46e22e63979b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "eaa9b452-c693-4114-810d-00ac7ceb9fbb",
+      "action": "StopTransaction",
+      "payload": {
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:49.461Z"
+    },
+    {
+      "id": "8b464d12-6671-4d54-81d8-0faa736b5bd0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "e94c098f-7faa-4562-8cf5-ff97707c64e8",
+      "action": "ChangeAvailability",
+      "payload": {
+        "connectorId": 0,
+        "type": "Inoperative"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:51.446Z"
+    },
+    {
+      "id": "87e8f6cb-a78e-4f01-a957-2e3c214cc60b",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "e94c098f-7faa-4562-8cf5-ff97707c64e8",
+      "action": "ChangeAvailability",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:51.447Z"
+    },
+    {
+      "id": "a0ff4bb0-0d8a-4b16-8739-da674cf42f37",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "a819d9ae-9689-4f0e-87f1-069c5a078e67",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Unavailable",
+        "timestamp": "2026-12-09T20:58:51.447Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:51.448Z"
+    },
+    {
+      "id": "aba65e10-a122-4382-bf18-bec45e2d1a6d",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "a819d9ae-9689-4f0e-87f1-069c5a078e67",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:51.449Z"
+    },
+    {
+      "id": "199d3130-1c43-4137-b44c-eabc1941c22c",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "ff9c703d-15ee-4cfe-97de-9868dae6ca3a",
+      "action": "ChangeAvailability",
+      "payload": {
+        "connectorId": 0,
+        "type": "Operative"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:53.068Z"
+    },
+    {
+      "id": "28ebfc63-cef2-45de-a5d4-ec9ca757bbd0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "ff9c703d-15ee-4cfe-97de-9868dae6ca3a",
+      "action": "ChangeAvailability",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:53.068Z"
+    },
+    {
+      "id": "9a752797-e726-4c21-b689-706783440887",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "2de4bdb1-2beb-4a7a-bdfd-bd08111b72d6",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Available",
+        "timestamp": "2026-12-09T20:58:53.069Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:53.069Z"
+    },
+    {
+      "id": "7d89bc22-0c74-45d5-88dc-2c2eb94fdd8e",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-01",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "2de4bdb1-2beb-4a7a-bdfd-bd08111b72d6",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:53.070Z"
+    },
+    {
+      "id": "02df8201-e700-4e20-a3a8-350919449000",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "72dec24d-74cc-4b85-941b-5c46b9f05a41",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.975Z"
+    },
+    {
+      "id": "34607e94-1dc4-4258-8c89-a08627019ee0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "72dec24d-74cc-4b85-941b-5c46b9f05a41",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.975Z"
+    },
+    {
+      "id": "71e504da-bfee-417f-b0c7-afc543727008",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "3fd8ad83-853d-48e9-b182-2b97c877fbcb",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-09T20:58:59.975Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.977Z"
+    },
+    {
+      "id": "05dc5889-01d4-40c4-83a9-505d72b410ad",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "b7bdc2ca-6b92-476e-97a1-11884aa8c3a2",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST",
+        "meterStart": 14684,
+        "timestamp": "2026-12-09T20:58:59.976Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.979Z"
+    },
+    {
+      "id": "857f6db8-f526-472e-81e2-d553498cdf8a",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "3fd8ad83-853d-48e9-b182-2b97c877fbcb",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.982Z"
+    },
+    {
+      "id": "efdf62e4-9199-42ae-8a12-6a270809fdb5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "b7bdc2ca-6b92-476e-97a1-11884aa8c3a2",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1049,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:58:59.983Z"
+    },
+    {
+      "id": "8bb781fe-83b6-4f58-8d45-623fc2cc3ca1",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "5de17afc-4c71-4a7e-9170-0bb5947da42e",
+      "action": "MeterValues",
+      "payload": {
+        "connectorId": 1,
+        "transactionId": 1049,
+        "meterValue": [
+          {
+            "timestamp": "2026-12-09T20:59:01.988Z",
+            "sampledValue": [
+              {
+                "value": "16184",
+                "measurand": "Energy.Active.Import.Register",
+                "unit": "Wh"
+              },
+              {
+                "value": "7040",
+                "measurand": "Power.Active.Import",
+                "unit": "W"
+              }
+            ]
+          }
+        ]
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:01.988Z"
+    },
+    {
+      "id": "f0251dc6-c1ef-49c5-bf30-48e2c7f4a750",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-02",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "5de17afc-4c71-4a7e-9170-0bb5947da42e",
+      "action": "MeterValues",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:01.989Z"
+    },
+    {
+      "id": "e8eb293b-4f41-454d-8af5-488cb0178638",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "outbound",
+      "messageType": "CALL",
+      "messageId": "8410ffe9-4939-4e8c-8152-c60244fc5ef9",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.213Z"
+    },
+    {
+      "id": "f675378f-5c21-42be-9bf4-4c07c4b8d1b9",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "inbound",
+      "messageType": "CALLRESULT",
+      "messageId": "8410ffe9-4939-4e8c-8152-c60244fc5ef9",
+      "action": "RemoteStartTransaction",
+      "payload": {
+        "status": "Accepted"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.213Z"
+    },
+    {
+      "id": "540e7a22-d913-4009-90fd-cd43f235a660",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "97cc3869-d89a-4070-81ba-4075eddc3f95",
+      "action": "StatusNotification",
+      "payload": {
+        "connectorId": 1,
+        "errorCode": "NoError",
+        "status": "Charging",
+        "timestamp": "2026-12-09T20:59:03.213Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.214Z"
+    },
+    {
+      "id": "f3d7ab05-ef39-4296-86eb-539f5fc8c4b0",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "inbound",
+      "messageType": "CALL",
+      "messageId": "f805b006-1404-492b-9b6e-9e5aa0f411c3",
+      "action": "StartTransaction",
+      "payload": {
+        "connectorId": 1,
+        "idTag": "DSUNIT-ADMIN-TEST",
+        "meterStart": 14076,
+        "timestamp": "2026-12-09T20:59:03.214Z"
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.214Z"
+    },
+    {
+      "id": "4d3182d9-b6ad-44c4-884c-e9f60d7721f5",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "97cc3869-d89a-4070-81ba-4075eddc3f95",
+      "action": "StatusNotification",
+      "payload": {},
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.216Z"
+    },
+    {
+      "id": "3664cab1-06ae-4e03-821d-b29efc20f291",
+      "organizationId": "123",
+      "chargePointId": "CP-TEST-04",
+      "direction": "outbound",
+      "messageType": "CALLRESULT",
+      "messageId": "f805b006-1404-492b-9b6e-9e5aa0f411c3",
+      "action": "StartTransaction",
+      "payload": {
+        "transactionId": 1050,
+        "idTagInfo": {
+          "status": "Accepted"
+        }
+      },
+      "validationIssues": [],
+      "timestamp": "2026-12-09T20:59:03.262Z"
     }
   ],
   "persistentData": {
@@ -41624,341 +41638,38 @@
       }
     },
     "billing_sessions": {
-      "1047": {
+      "1049": {
         "accumulator": {
-          "totalEnergyWh": 208500,
-          "elecCostLi": 66095,
-          "svcCostLi": 41700,
-          "elecCostWhLi": 66094500,
-          "svcCostWhLi": 41700000,
-          "chargingDurationSec": 278,
+          "totalEnergyWh": 1500,
+          "elecCostLi": 476,
+          "svcCostLi": 300,
+          "elecCostWhLi": 475500,
+          "svcCostWhLi": 300000,
+          "chargingDurationSec": 2,
           "idleDurationSec": 0,
-          "lastMeterWh": 221319,
-          "lastSampledAt": "2026-12-09T20:32:12.546Z",
+          "lastMeterWh": 16184,
+          "lastSampledAt": "2026-12-09T20:59:01.988Z",
           "slicesBySlot": {
-            "8": {
-              "deltaWh": 108000,
-              "elecLi": 34236,
-              "svcLi": 21600
-            },
             "9": {
-              "deltaWh": 100500,
-              "elecLi": 31859,
-              "svcLi": 20100
+              "deltaWh": 1500,
+              "elecLi": 476,
+              "svcLi": 300
             }
           }
-        },
-        "cardTracker": {
-          "organizationId": "123",
-          "chargePointId": "CP-TEST-08",
-          "tagId": "DEADBEEF01",
-          "tariffSnapshot": {
-            "tariffId": "tariff-meizhou-default",
-            "version": 1,
-            "name": "梅州工商业48时段(B2C标准)",
-            "timezoneOffsetMinutes": 480,
-            "slots": [
-              {
-                "slot": 0,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 1,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 2,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 3,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 4,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 5,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 6,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 7,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 8,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 9,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 10,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 11,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 12,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 13,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 14,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 15,
-                "period": "valley",
-                "elecPriceLi": 317,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 16,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 17,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 18,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 19,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 20,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 21,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 22,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 23,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 24,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 25,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 26,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 27,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 28,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 29,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 30,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 31,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 32,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 33,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 34,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 35,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 36,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 37,
-                "period": "peak",
-                "elecPriceLi": 1088,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 38,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 39,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 40,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 41,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 42,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 43,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 44,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 45,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 46,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              },
-              {
-                "slot": 47,
-                "period": "flat",
-                "elecPriceLi": 679,
-                "svcPriceLi": 200
-              }
-            ],
-            "timeStepSec": 0,
-            "timeStepPriceLi": 0,
-            "idleGraceSec": 1800,
-            "idlePricePerMinLi": 0,
-            "idleCapFen": 2000,
-            "idleFreeStartHour": 22,
-            "idleFreeEndHour": 8,
-            "flatFeeFen": 0
-          },
-          "lastActualFen": 10779,
-          "autoStopTriggered": false,
-          "settled": false
+        }
+      },
+      "1050": {
+        "accumulator": {
+          "totalEnergyWh": 0,
+          "elecCostLi": 0,
+          "svcCostLi": 0,
+          "elecCostWhLi": 0,
+          "svcCostWhLi": 0,
+          "chargingDurationSec": 0,
+          "idleDurationSec": 0,
+          "lastMeterWh": 14076,
+          "lastSampledAt": "2026-12-09T20:59:03.215Z",
+          "slicesBySlot": {}
         }
       }
     }

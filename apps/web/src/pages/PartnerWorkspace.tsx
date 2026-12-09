@@ -188,8 +188,11 @@ export function PartnerWorkspace({ user }: { user: User }) {
       </div>
 
       {loading && !orders ? (
-        <Card className="p-10 text-center text-sm text-slate-500">
-          <span className="mx-auto mb-3 block h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-[#163A70]" />
+        <Card role="status" className="p-10 text-center text-sm text-slate-500">
+          <span
+            aria-hidden="true"
+            className="mx-auto mb-3 block h-5 w-5 rounded-full border-2 border-slate-300 border-t-[#163A70] motion-safe:animate-spin"
+          />
           正在加载您的工单…
         </Card>
       ) : (

@@ -1561,7 +1561,22 @@ export function mountCommercialRoutes(
       (p) => p.organizationId === orgId && p.chargePointId === cpId
     );
     const siteDisplay = prov ? `${getSiteName(orgId)} · ${prov.spotLabel}` : getSiteName(orgId);
-    return c.html(renderMobilePayHtml({ orgId, siteName: siteDisplay, cpId }));
+    const cspNonce = randomBytes(16).toString("base64");
+    c.header(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        `script-src 'nonce-${cspNonce}' 'self'`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "connect-src 'self' ws: wss:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+      ].join("; ")
+    );
+    return c.html(renderMobilePayHtml({ orgId, siteName: siteDisplay, cpId, cspNonce }));
   });
 
   app.get("/api/mobile/charger-state", (c) => {
@@ -2000,7 +2015,10 @@ export function mountCommercialRoutes(
 
         const settledStatuses = new Set<OrderStatus>(["COMPLETED", "REFUNDING", "REFUND_FAILED", "SETTLING"]);
         const siteOrders = Array.from(orders.values()).filter(
-          (order) => order.organizationId === org.id && settledStatuses.has(order.status)
+          (order) =>
+            order.organizationId === org.id &&
+            !order.startFailed &&
+            settledStatuses.has(order.status)
         );
         let b2cElecFen = 0;
         let b2cSvcFen = 0;
@@ -2176,7 +2194,7 @@ export function mountCommercialRoutes(
 
     const settledOrderStatuses = new Set<OrderStatus>(["COMPLETED", "REFUNDING", "REFUND_FAILED", "SETTLING"]);
     const orgOrders = Array.from(orders.values()).filter(
-      (o) => o.organizationId === orgId && settledOrderStatuses.has(o.status)
+      (o) => o.organizationId === orgId && !o.startFailed && settledOrderStatuses.has(o.status)
     );
     let b2cElecFen = 0;
     let b2cSvcFen = 0;

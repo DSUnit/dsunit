@@ -10,6 +10,19 @@ import {
 } from "./auth-session.js";
 import { hasWebBuild, readWebIndex } from "../web-frontend.js";
 
+const DEFAULT_SPA_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://api.qrserver.com",
+  "font-src 'self' data:",
+  "connect-src 'self' ws: wss:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join("; ");
+
 export function createApiApp(
   repo: StorageRepository,
   gateway: OcppGateway,
@@ -17,6 +30,20 @@ export function createApiApp(
   authSessions: AuthSessionStore
 ): Hono {
   const app = new Hono();
+
+  // Baseline security headers & starter CSP (compatible with React SPA, inline SVG, WebSocket, and QR stickers)
+  app.use("*", async (c, next) => {
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.header("X-Frame-Options", "DENY");
+    c.header("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+    c.header("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    if (!c.req.path.startsWith("/m/pay/")) {
+      c.header("Content-Security-Policy", DEFAULT_SPA_CSP);
+    }
+    await next();
+  });
+
   installPartnerApiGuard(app, authSessions);
 
   function requireOpsSession(c: Context): AuthSession | Response {
@@ -131,6 +158,9 @@ export function createApiApp(
 
     try {
       if (body.action === "RemoteStartTransaction") {
+        if (session.role !== "super_admin") {
+          return c.json({ ok: false, error: "仅平台总控管理员可执行测试远程启动" }, 403);
+        }
         const result = await gateway.remoteStart({
           organizationId: orgId,
           chargePointId: cpId,

@@ -396,27 +396,33 @@ function LoginPage({
               请使用运营、服务伙伴或桩企测试账号继续
             </p>
             <form className="mt-7 space-y-4" onSubmit={(event) => void submit(event)}>
-            <label className="block">
+            <label htmlFor="login-username" className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">
                 用户名
               </span>
               <input
+                id="login-username"
                 autoComplete="username"
                 required
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 className="h-11 w-full rounded-md border border-[#DCE4F0] bg-white px-3 text-sm outline-none transition focus:border-[#163A70] focus:ring-2 focus:ring-[#163A70]/10"
                 placeholder="请输入用户名"
               />
             </label>
-            <label className="block">
+            <label htmlFor="login-password" className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">
                 密码
               </span>
               <input
+                id="login-password"
                 type="password"
                 autoComplete="current-password"
                 required
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "login-error" : undefined}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 className="h-11 w-full rounded-md border border-[#DCE4F0] bg-white px-3 text-sm outline-none transition focus:border-[#163A70] focus:ring-2 focus:ring-[#163A70]/10"
@@ -424,7 +430,7 @@ function LoginPage({
               />
             </label>
             {error && (
-              <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p id="login-error" role="alert" aria-live="assertive" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
               </p>
             )}
@@ -468,8 +474,11 @@ function LoginPage({
 function LoadingPage() {
   return (
     <main className="grid min-h-screen place-items-center">
-      <div className="flex items-center gap-3 text-sm text-slate-500">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#163A70]" />
+      <div role="status" className="flex items-center gap-3 text-sm text-slate-500">
+        <span
+          aria-hidden="true"
+          className="h-4 w-4 rounded-full border-2 border-slate-300 border-t-[#163A70] motion-safe:animate-spin"
+        />
         正在连接 DSUnit…
       </div>
     </main>
